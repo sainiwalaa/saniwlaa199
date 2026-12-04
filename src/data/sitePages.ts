@@ -120,10 +120,8 @@ export function getInfoPageSections(
         {
           heading: 'Website Inquiries & Feedback',
           paragraphs: [
-            'We welcome general feedback, bug reports, broken link notices, and website-related inquiries regarding SAINIWALAA Deals. Reviewing visitor feedback helps us keep product links accurate and improve browsing across categories.'
-          ],
-          notice:
-            'Verified Contact Details Pending: No public support email address, phone number, or office address has been configured in the project yet. Please confirm your official contact email before publishing.'
+            'For general questions, suggestions, or brand collaboration inquiries, please contact us through our official social media channels. Official contact details will be updated here soon.'
+          ]
         },
         {
           heading: 'Orders, Delivery & Return Support',
