@@ -3,8 +3,24 @@ import { getStableId } from './productUtils';
 
 export const SITE_ORIGIN = 'https://sainiwalaa-deals-27762.web.app';
 
+export type InfoPageSlug =
+  | 'about-us'
+  | 'contact-us'
+  | 'privacy-policy'
+  | 'affiliate-disclosure'
+  | 'terms-and-conditions';
+
+export const INFO_PAGE_SLUGS: InfoPageSlug[] = [
+  'about-us',
+  'contact-us',
+  'privacy-policy',
+  'affiliate-disclosure',
+  'terms-and-conditions'
+];
+
 export type AppRoute =
   | { type: 'home' }
+  | { type: 'page'; slug: InfoPageSlug }
   | { type: 'category'; param: string }
   | { type: 'product'; param: string };
 
@@ -24,6 +40,10 @@ export function getCategorySlug(category: string): string {
 export function getCategoryPath(category: string): string {
   const s = getCategorySlug(category);
   return s ? `/category/${s}` : '/';
+}
+
+export function getInfoPagePath(slug: InfoPageSlug): string {
+  return `/${slug}`;
 }
 
 export function getProductUrlSlug(product: Product, index: number): string {
@@ -115,6 +135,12 @@ export function findCategoryByUrlParam(categories: string[], rawParam: string): 
 
 export function parseRouteFromPathname(pathname: string): AppRoute {
   const clean = pathname.replace(/\/+$/, '') || '/';
+  const lowerClean = clean.toLowerCase();
+
+  const matchedSlug = INFO_PAGE_SLUGS.find(slug => lowerClean === `/${slug}`);
+  if (matchedSlug) {
+    return { type: 'page', slug: matchedSlug };
+  }
 
   if (clean.startsWith('/product/')) {
     const param = clean.slice('/product/'.length).replace(/\/+$/, '');

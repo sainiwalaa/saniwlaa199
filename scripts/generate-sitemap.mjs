@@ -100,12 +100,24 @@ async function generate() {
     // 1. Homepage
     urls.set(`${SITE_ORIGIN}/`, { changefreq: 'daily', priority: '1.0' });
 
-    // 2. Real populated category pages
+    // 2. Public information & policy pages
+    const infoPages = [
+      '/about-us',
+      '/contact-us',
+      '/privacy-policy',
+      '/affiliate-disclosure',
+      '/terms-and-conditions'
+    ];
+    for (const pagePath of infoPages) {
+      urls.set(`${SITE_ORIGIN}${pagePath}`, { changefreq: 'monthly', priority: '0.6' });
+    }
+
+    // 3. Real populated category pages
     for (const catPath of Array.from(indexableCategoryPaths).sort()) {
       urls.set(`${SITE_ORIGIN}${catPath}`, { changefreq: 'daily', priority: '0.8' });
     }
 
-    // 3. Visible products with non-empty names
+    // 4. Visible products with non-empty names
     visibleProducts.forEach((product, idx) => {
       if (!String(product?.NAME || '').trim()) return;
       const prodPath = getProductPath(product, idx);

@@ -2,10 +2,12 @@ import React, { useEffect } from 'react';
 import { useDeals } from './hooks/useDeals';
 import { Header } from './components/Header';
 import { CategoryNav } from './components/CategoryNav';
+import { CategoryIntroBanner } from './components/CategoryIntroBanner';
 import { HeroSlider } from './components/HeroSlider';
 import { DealSection } from './components/DealSection';
 import { ProductCard } from './components/ProductCard';
 import { ProductDetailModal } from './components/ProductDetailModal';
+import { InfoPageView } from './components/InfoPageView';
 import { FooterModal } from './components/FooterModal';
 import { Footer } from './components/Footer';
 import { LoadingSkeleton } from './components/LoadingSkeleton';
@@ -30,6 +32,7 @@ export const App: React.FC = () => {
     headerCategories,
     footerPages,
     categories,
+    liveMarkets,
     isKnownCategory,
     searchQuery,
     setSearchQuery,
@@ -44,6 +47,8 @@ export const App: React.FC = () => {
     onlyWishlist,
     setOnlyWishlist,
     resetFilters,
+    activeInfoPage,
+    navigateToInfoPage,
     wishlist,
     toggleWishlist,
     selectedProduct,
@@ -59,6 +64,14 @@ export const App: React.FC = () => {
     selectedMarket !== 'All' ||
     onlyTopPicks ||
     onlyWishlist;
+
+  const showCategoryIntro =
+    selectedCategory !== 'All' &&
+    isKnownCategory &&
+    !searchQuery.trim() &&
+    selectedMarket === 'All' &&
+    !onlyTopPicks &&
+    !onlyWishlist;
 
   const sortOptions: { id: SortOption; label: string }[] = [
     { id: 'smart', label: 'Featured / Smart' },
@@ -76,6 +89,7 @@ export const App: React.FC = () => {
     updateDocumentSeo({
       selectedProduct,
       selectedProductIndex,
+      activeInfoPage,
       selectedCategory,
       selectedMarket,
       searchQuery,
@@ -89,6 +103,7 @@ export const App: React.FC = () => {
   }, [
     selectedProduct,
     selectedProductIndex,
+    activeInfoPage,
     selectedCategory,
     selectedMarket,
     searchQuery,
@@ -159,11 +174,26 @@ export const App: React.FC = () => {
 
       {/* Main Content Area */}
       <main style={{ flexGrow: 1 }}>
-        {isLoading ? (
+        {activeInfoPage && !isFiltering ? (
+          <InfoPageView
+            slug={activeInfoPage}
+            liveCategories={categories.filter(c => c !== 'All')}
+            liveMarkets={liveMarkets}
+            onBackHome={handleLogoClick}
+            onNavigatePage={navigateToInfoPage}
+          />
+        ) : isLoading ? (
           <LoadingSkeleton />
         ) : isFiltering ? (
           /* Active Search / Filter Results View */
           <div style={{ maxWidth: '1280px', margin: '20px auto', padding: '0 16px' }}>
+            {showCategoryIntro && (
+              <CategoryIntroBanner
+                category={selectedCategory}
+                products={filteredProducts}
+              />
+            )}
+
             {/* Filter Status Bar */}
             <div style={{
               display: 'flex',
@@ -378,6 +408,7 @@ export const App: React.FC = () => {
       <Footer
         footerPages={footerPages}
         onSelectPage={setSelectedFooterPage}
+        onNavigateInfoPage={navigateToInfoPage}
       />
     </div>
   );

@@ -1,13 +1,36 @@
 import React from 'react';
 import { FooterItem } from '../types/deals';
+import { INFO_PAGES_META } from '../data/sitePages';
+import { getInfoPagePath, INFO_PAGE_SLUGS, InfoPageSlug } from '../utils/urlUtils';
 import { ShoppingBag, ShieldCheck } from 'lucide-react';
 
 interface FooterProps {
   footerPages: FooterItem[];
   onSelectPage: (p: FooterItem) => void;
+  onNavigateInfoPage: (slug: InfoPageSlug) => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({ footerPages, onSelectPage }) => {
+const COVERED_SHEET_NAMES = new Set([
+  'about',
+  'about us',
+  'contact',
+  'contact us',
+  'privacy policy',
+  'affiliate disclosure',
+  'terms and conditions',
+  'terms & conditions'
+]);
+
+export const Footer: React.FC<FooterProps> = ({
+  footerPages,
+  onSelectPage,
+  onNavigateInfoPage
+}) => {
+  const extraSheetPages = footerPages.filter(page => {
+    const name = (page['PAGE NAME'] || '').trim().toLowerCase();
+    return Boolean(name) && !COVERED_SHEET_NAMES.has(name);
+  });
+
   return (
     <footer style={{
       backgroundColor: 'var(--color-navy-dark)',
@@ -42,33 +65,58 @@ export const Footer: React.FC<FooterProps> = ({ footerPages, onSelectPage }) => 
           Amazon, Flipkart &amp; Meesho ke behtareen products aur trending deals ek hi jagah. Shop smarter, save more every day.
         </p>
 
-        {/* Footer Page Links */}
-        {footerPages.length > 0 && (
-          <div style={{
+        {/* Footer Page Links: Indexable public pages + extra Google Sheet modals (e.g. Disclaimer) */}
+        <nav
+          aria-label="Footer navigation"
+          style={{
             display: 'flex',
             flexWrap: 'wrap',
             justifyContent: 'center',
             gap: '16px',
             marginBottom: '24px'
-          }}>
-            {footerPages.map((page, idx) => (
-              <button
-                key={idx}
-                onClick={() => onSelectPage(page)}
+          }}
+        >
+          {INFO_PAGE_SLUGS.map(slug => {
+            const pageMeta = INFO_PAGES_META[slug];
+            return (
+              <a
+                key={slug}
+                href={getInfoPagePath(slug)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigateInfoPage(slug);
+                }}
                 style={{
                   color: '#cbd5e1',
                   fontSize: '0.85rem',
                   fontWeight: 500,
                   transition: 'color 0.15s ease'
                 }}
-                onMouseEnter={(e) => ((e.target as HTMLElement).style.color = '#F59E0B')}
-                onMouseLeave={(e) => ((e.target as HTMLElement).style.color = '#cbd5e1')}
+                onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = '#F59E0B')}
+                onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = '#cbd5e1')}
               >
-                {page['PAGE NAME']}
-              </button>
-            ))}
-          </div>
-        )}
+                {pageMeta.navLabel}
+              </a>
+            );
+          })}
+
+          {extraSheetPages.map((page, idx) => (
+            <button
+              key={idx}
+              onClick={() => onSelectPage(page)}
+              style={{
+                color: '#cbd5e1',
+                fontSize: '0.85rem',
+                fontWeight: 500,
+                transition: 'color 0.15s ease'
+              }}
+              onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = '#F59E0B')}
+              onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = '#cbd5e1')}
+            >
+              {page['PAGE NAME']}
+            </button>
+          ))}
+        </nav>
 
         <div style={{ height: '1px', backgroundColor: '#1e293b', maxWidth: '400px', margin: '0 auto 20px' }} />
 

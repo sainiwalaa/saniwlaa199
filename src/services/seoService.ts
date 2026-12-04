@@ -1,4 +1,5 @@
 import { Product } from '../types/deals';
+import { INFO_PAGES_META } from '../data/sitePages';
 import {
   formatPrice,
   getCategories,
@@ -7,11 +8,18 @@ import {
   hasValidLink,
   normalizeMarket
 } from '../utils/productUtils';
-import { getCategoryPath, getProductPath, SITE_ORIGIN } from '../utils/urlUtils';
+import {
+  getCategoryPath,
+  getInfoPagePath,
+  getProductPath,
+  InfoPageSlug,
+  SITE_ORIGIN
+} from '../utils/urlUtils';
 
 interface SeoUpdateInput {
   selectedProduct: Product | null;
   selectedProductIndex: number;
+  activeInfoPage: InfoPageSlug | null;
   selectedCategory: string;
   selectedMarket: string;
   searchQuery: string;
@@ -67,6 +75,7 @@ function upsertJsonLd(data: Record<string, unknown>) {
 export function updateDocumentSeo({
   selectedProduct,
   selectedProductIndex,
+  activeInfoPage,
   selectedCategory,
   selectedMarket,
   searchQuery,
@@ -185,6 +194,38 @@ export function updateDocumentSeo({
     description = `Deals matching "${searchQuery.trim()}" on SAINIWALAA Deals.`;
     robots = 'noindex, follow';
     canonicalUrl = `${SITE_ORIGIN}/`;
+  } else if (activeInfoPage && !hasLowValueFilter) {
+    const pageMeta = INFO_PAGES_META[activeInfoPage];
+    const pagePath = getInfoPagePath(activeInfoPage);
+    title = pageMeta.seoTitle;
+    description = pageMeta.seoDescription;
+    canonicalUrl = `${SITE_ORIGIN}${pagePath}`;
+    robots = 'index, follow';
+    ogType = 'website';
+
+    graph.push({
+      '@type': pageMeta.schemaType,
+      name: pageMeta.title,
+      description: pageMeta.seoDescription,
+      url: canonicalUrl
+    });
+    graph.push({
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        {
+          '@type': 'ListItem',
+          position: 1,
+          name: 'Home',
+          item: `${SITE_ORIGIN}/`
+        },
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: pageMeta.navLabel,
+          item: canonicalUrl
+        }
+      ]
+    });
   } else if (selectedCategory !== 'All') {
     const catPath = getCategoryPath(selectedCategory);
     canonicalUrl = `${SITE_ORIGIN}${catPath}`;
@@ -194,7 +235,6 @@ export function updateDocumentSeo({
         ? `Browse ${filteredCount} ${selectedCategory} deals and offers from Amazon, Flipkart, Meesho & AJIO on SAINIWALAA Deals.`
         : `Explore ${selectedCategory} deals on SAINIWALAA Deals.`;
 
-    // Avoid indexing empty views, unknown non-API categories, or extra sub-filters
     if (hasLowValueFilter || (!isLoading && (filteredCount === 0 || !isKnownCategory))) {
       robots = 'noindex, follow';
     } else {
