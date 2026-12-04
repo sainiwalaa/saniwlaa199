@@ -48,7 +48,7 @@ export const Header: React.FC<HeaderProps> = ({
       >
         <div
           style={{
-            maxWidth: '1280px',
+            maxWidth: '1440px',
             margin: '0 auto',
             padding: '5px 16px',
             display: 'flex',
@@ -104,7 +104,7 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Main Dark Navy Header Bar */}
-      <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '12px 16px' }}>
+      <div style={{ maxWidth: '1440px', margin: '0 auto', padding: '12px 16px' }}>
         <div className="header-main-row">
           {/* Brand Logo */}
           <button

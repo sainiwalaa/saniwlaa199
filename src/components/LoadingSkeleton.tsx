@@ -2,7 +2,7 @@ import React from 'react';
 
 export const LoadingSkeleton: React.FC = () => {
   return (
-    <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '16px' }}>
+    <div style={{ maxWidth: '1440px', margin: '0 auto', padding: '16px' }}>
       {/* Hero Banner Skeleton */}
       <div
         className="skeleton-shimmer"
@@ -33,7 +33,7 @@ export const LoadingSkeleton: React.FC = () => {
 
       {/* Grid of Product Skeletons */}
       <div className="products-grid">
-        {Array.from({ length: 8 }).map((_, idx) => (
+        {Array.from({ length: 12 }).map((_, idx) => (
           <div
             key={idx}
             style={{

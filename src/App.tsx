@@ -262,7 +262,7 @@ export const App: React.FC = () => {
           <LoadingSkeleton />
         ) : isFiltering ? (
           /* Active Search / Category / Store Filter Results View */
-          <div style={{ maxWidth: '1280px', margin: '12px auto 28px', padding: '0 16px' }}>
+          <div style={{ maxWidth: '1440px', margin: '12px auto 28px', padding: '0 16px' }}>
             {showCategoryIntro && (
               <CategoryIntroBanner
                 category={selectedCategory}
@@ -455,8 +455,8 @@ export const App: React.FC = () => {
               />
             )}
 
-            {/* 5. Main Product Discovery Grid (3 Columns Desktop) */}
-            <div id="explore-deals" style={{ maxWidth: '1280px', margin: '26px auto 20px', padding: '0 16px' }}>
+            {/* 5. Main Product Discovery Grid (6 Columns Desktop) */}
+            <div id="explore-deals" style={{ maxWidth: '1440px', margin: '26px auto 20px', padding: '0 16px' }}>
               <div
                 style={{
                   backgroundColor: '#ffffff',

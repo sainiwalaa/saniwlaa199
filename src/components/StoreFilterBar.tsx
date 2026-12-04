@@ -42,7 +42,7 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
   const storeOptions = [...KNOWN_STORES, ...extraStores];
 
   return (
-    <div style={{ maxWidth: '1280px', margin: '16px auto 12px', padding: '0 16px' }}>
+    <div style={{ maxWidth: '1440px', margin: '16px auto 12px', padding: '0 16px' }}>
       <div
         style={{
           backgroundColor: '#ffffff',

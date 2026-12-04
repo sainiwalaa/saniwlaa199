@@ -96,7 +96,7 @@ export const Footer: React.FC<FooterProps> = ({
         borderTop: '1px solid #1e293b'
       }}
     >
-      <div style={{ maxWidth: '1280px', margin: '0 auto' }}>
+      <div style={{ maxWidth: '1440px', margin: '0 auto' }}>
         {/* Row 1: 4 Feature Highlight Cards */}
         <div className="footer-highlights-grid">
           {FOOTER_HIGHLIGHTS.map(card => {

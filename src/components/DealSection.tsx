@@ -28,7 +28,7 @@ export const DealSection: React.FC<DealSectionProps> = ({
   if (products.length === 0) return null;
 
   return (
-    <section style={{ maxWidth: '1280px', margin: '24px auto', padding: '0 16px' }}>
+    <section style={{ maxWidth: '1440px', margin: '24px auto', padding: '0 16px' }}>
       {/* Section Header */}
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: '12px' }}>
         <div>

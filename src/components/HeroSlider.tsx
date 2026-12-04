@@ -72,7 +72,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
   if (validItems.length === 0) {
     // Royal Branded Fallback Hero
     return (
-      <div style={{ maxWidth: '1280px', margin: '14px auto', padding: '0 16px' }}>
+      <div style={{ maxWidth: '1440px', margin: '14px auto', padding: '0 16px' }}>
         <div style={{
           borderRadius: '16px',
           background: 'linear-gradient(135deg, #0F111A 0%, #1E1B2E 50%, #2A1725 100%)',
@@ -201,7 +201,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
 
   return (
     <div
-      style={{ maxWidth: '1280px', margin: '14px auto', padding: '0 16px' }}
+      style={{ maxWidth: '1440px', margin: '14px auto', padding: '0 16px' }}
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >

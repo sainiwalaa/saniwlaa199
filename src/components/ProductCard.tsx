@@ -173,9 +173,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       </div>
 
       {/* Card Content */}
-      <div style={{ padding: '12px', display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
+      <div style={{ padding: '10px 11px 11px', display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
         {/* Rating and Custom Sheet Badge */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', marginBottom: '5px' }}>
           <div style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -183,22 +183,26 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             backgroundColor: '#FEF3C7',
             padding: '2px 6px',
             borderRadius: '4px',
-            fontSize: '0.7rem',
+            fontSize: '0.68rem',
             fontWeight: 700,
             color: 'var(--color-text-main)'
           }}>
-            <Star size={11} fill="#F59E0B" color="#F59E0B" />
+            <Star size={10} fill="#F59E0B" color="#F59E0B" />
             <span>{rating.toFixed(1)}</span>
           </div>
 
           {product.BADGE && (
             <span style={{
-              fontSize: '0.65rem',
+              fontSize: '0.62rem',
               fontWeight: 700,
               color: 'var(--color-jaipur-rose)',
               backgroundColor: 'var(--color-jaipur-rose-light)',
-              padding: '2px 6px',
-              borderRadius: '4px'
+              padding: '2px 5px',
+              borderRadius: '4px',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              maxWidth: '90px'
             }}>
               {product.BADGE.toUpperCase()}
             </span>
@@ -207,7 +211,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
         {/* Product Name */}
         <h3 style={{
-          fontSize: '0.85rem',
+          fontSize: '0.8rem',
           fontWeight: 600,
           color: 'var(--color-text-main)',
           lineHeight: '1.3',
@@ -216,19 +220,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           display: '-webkit-box',
           WebkitLineClamp: 2,
           WebkitBoxOrient: 'vertical',
-          marginBottom: '8px'
+          marginBottom: '6px'
         }}>
           {product.NAME || 'Untitled Product'}
         </h3>
 
         {/* Price and MRP Row */}
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: 'auto', marginBottom: '4px' }}>
-          <span style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--color-text-main)' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: '5px', marginTop: 'auto', marginBottom: '4px' }}>
+          <span style={{ fontSize: '1.02rem', fontWeight: 800, color: 'var(--color-text-main)' }}>
             {priceStr}
           </span>
           {mrpStr && (
             <span style={{
-              fontSize: '0.75rem',
+              fontSize: '0.72rem',
               color: 'var(--color-text-light)',
               textDecoration: 'line-through'
             }}>
@@ -239,9 +243,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
         {/* Discount Pill */}
         {discount > 0 && (
-          <div style={{ marginBottom: '10px' }}>
+          <div style={{ marginBottom: '8px' }}>
             <span style={{
-              fontSize: '0.7rem',
+              fontSize: '0.68rem',
               fontWeight: 700,
               backgroundColor: 'var(--color-discount-green-bg)',
               color: 'var(--color-discount-green)',
@@ -267,13 +271,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '6px',
+              gap: '5px',
               width: '100%',
-              height: '38px',
+              height: '34px',
               backgroundColor: 'var(--color-saffron)',
               color: '#0f172a',
               borderRadius: '8px',
-              fontSize: '0.82rem',
+              fontSize: '0.78rem',
               fontWeight: 800,
               transition: 'background-color 0.15s ease',
               textDecoration: 'none'
@@ -290,7 +294,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             }}
           >
             <span>Buy Now</span>
-            <ExternalLink size={13} />
+            <ExternalLink size={12} />
           </a>
         ) : (
           <button

@@ -47,7 +47,7 @@ export const CategoryNav: React.FC<CategoryNavProps> = ({
     >
       <div
         style={{
-          maxWidth: '1280px',
+          maxWidth: '1440px',
           margin: '0 auto',
           display: 'flex',
           alignItems: 'center',
