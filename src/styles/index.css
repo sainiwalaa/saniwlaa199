@@ -119,6 +119,16 @@ button {
   animation: shimmer 1.5s infinite;
 }
 
+/* Refresh Spin Animation */
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* Card hover micro-interaction */
 .product-card-hover {
   transition: transform 0.18s ease, box-shadow 0.18s ease;

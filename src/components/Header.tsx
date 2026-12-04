@@ -11,6 +11,7 @@ interface HeaderProps {
   onToggleWishlist: () => void;
   isRefreshing: boolean;
   onRefresh: () => void;
+  onLogoClick: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -22,7 +23,8 @@ export const Header: React.FC<HeaderProps> = ({
   onlyWishlist,
   onToggleWishlist,
   isRefreshing,
-  onRefresh
+  onRefresh,
+  onLogoClick
 }) => {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -43,7 +45,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Top Branding Row */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', marginBottom: '10px' }}>
           {/* Logo & Taglines */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }} onClick={() => onSearchChange('')}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }} onClick={onLogoClick}>
             <div style={{
               width: '42px',
               height: '42px',

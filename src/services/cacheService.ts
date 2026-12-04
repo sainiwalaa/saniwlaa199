@@ -9,12 +9,19 @@ interface CachedEnvelope {
   data: ApiResponse;
 }
 
-export function getCachedApiResponse(): ApiResponse | null {
+export function getCachedApiResponse(allowExpired = false): ApiResponse | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return null;
     const envelope: CachedEnvelope = JSON.parse(raw);
-    return envelope.data || null;
+    if (!envelope || typeof envelope.timestamp !== 'number' || !envelope.data) {
+      return null;
+    }
+    const isExpired = Date.now() - envelope.timestamp > CACHE_TTL_MS;
+    if (isExpired && !allowExpired) {
+      return null;
+    }
+    return envelope.data;
   } catch (e) {
     console.warn('Failed to read from cache:', e);
     return null;

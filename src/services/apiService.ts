@@ -50,8 +50,8 @@ export async function fetchDealsApi(retries = 2): Promise<ApiResponse> {
     }
   }
 
-  // If network failed, try to fallback to cached response
-  const cached = getCachedApiResponse();
+  // If network failed, try to fallback to cached response (including stale cache)
+  const cached = getCachedApiResponse(true);
   if (cached && (cached.products?.length || cached.hero?.length)) {
     console.warn('Network failed, falling back to cached response');
     return cached;

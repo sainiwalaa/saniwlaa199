@@ -65,7 +65,10 @@ export function useDeals() {
   }, []);
 
   useEffect(() => {
-    loadData(false);
+    // Only fetch automatically if cache is missing or expired (15-min TTL)
+    if (!initialCacheRef.current) {
+      loadData(false);
+    }
   }, [loadData]);
 
   // Raw visible lists

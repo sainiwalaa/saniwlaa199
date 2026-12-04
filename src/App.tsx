@@ -26,6 +26,7 @@ export const App: React.FC = () => {
     topPicks,
     bestDiscounts,
     heroItems,
+    headerCategories,
     footerPages,
     categories,
     searchQuery,
@@ -68,6 +69,13 @@ export const App: React.FC = () => {
     ? getStableId(selectedProduct, Math.max(0, allProducts.indexOf(selectedProduct)))
     : null;
 
+  const handleLogoClick = () => {
+    resetFilters();
+    setSelectedProduct(null);
+    setSelectedFooterPage(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       {/* Unified Sticky Header + Category Navigation */}
@@ -82,10 +90,12 @@ export const App: React.FC = () => {
           onToggleWishlist={() => setOnlyWishlist(!onlyWishlist)}
           isRefreshing={isRefreshing}
           onRefresh={refresh}
+          onLogoClick={handleLogoClick}
         />
 
         <CategoryNav
           categories={categories}
+          headerCategories={headerCategories}
           selectedCategory={selectedCategory}
           onSelectCategory={setSelectedCategory}
           onlyTopPicks={onlyTopPicks}

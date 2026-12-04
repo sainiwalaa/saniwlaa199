@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { HeroItem } from '../types/deals';
+import { hasValidLink } from '../utils/productUtils';
 import { ChevronLeft, ChevronRight, ExternalLink, Sparkles } from 'lucide-react';
 
 interface HeroSliderProps {
@@ -7,10 +8,58 @@ interface HeroSliderProps {
   onExploreClick: () => void;
 }
 
+function getValidCssColor(raw?: string | null): string | null {
+  const val = (raw || '').trim();
+  if (!val) return null;
+  const lower = val.toLowerCase();
+  if (lower === 'transparent' || lower === 'inherit' || lower === 'initial' || lower === 'unset') {
+    return null;
+  }
+  if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function') {
+    return CSS.supports('color', val) ? val : null;
+  }
+  if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(val)) return val;
+  if (/^(rgb|rgba|hsl|hsla)\(\s*[\d.,%\s]+\)$/.test(val)) return val;
+  return null;
+}
+
+function colorWithAlpha(color: string, alpha: number): string {
+  const hex3 = /^#([0-9a-fA-F]{3})$/.exec(color);
+  if (hex3) {
+    const [r, g, b] = hex3[1].split('').map(c => parseInt(c + c, 16));
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+  const hex6 = /^#([0-9a-fA-F]{6})$/.exec(color);
+  if (hex6) {
+    const v = hex6[1];
+    const r = parseInt(v.slice(0, 2), 16);
+    const g = parseInt(v.slice(2, 4), 16);
+    const b = parseInt(v.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+  const rgbMatch = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(color);
+  if (rgbMatch) {
+    return `rgba(${rgbMatch[1]}, ${rgbMatch[2]}, ${rgbMatch[3]}, ${alpha})`;
+  }
+  return `color-mix(in srgb, ${color} ${Math.round(alpha * 100)}%, transparent)`;
+}
+
 export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClick }) => {
   const validItems = heroItems.filter(h => (h.IMAGE && h.IMAGE.trim()) || (h.TAXT && h.TAXT.trim()));
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
+  const touchEndX = useRef<number | null>(null);
+  const touchEndY = useRef<number | null>(null);
+  const didSwipeRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (validItems.length > 0 && currentIndex >= validItems.length) {
+      setCurrentIndex(0);
+    }
+  }, [validItems.length, currentIndex]);
 
   useEffect(() => {
     if (validItems.length <= 1 || isPaused) return;
@@ -92,8 +141,63 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
     );
   }
 
-  const currentItem = validItems[currentIndex];
-  const headline = currentItem.TAXT?.split('\n')[0] || "SAINIWALAA DEALS — Best Deals, Smart Shopping";
+  const safeIndex = currentIndex < validItems.length ? currentIndex : 0;
+  const currentItem = validItems[safeIndex];
+  const rawText = (currentItem.TAXT || '').trim();
+  const headline = rawText
+    ? rawText.split('\n').map(line => line.trim()).find(Boolean) || ''
+    : '';
+  const validColor = getValidCssColor(currentItem['COLOR CORD']);
+  const validLink = hasValidLink(currentItem.LINK);
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    didSwipeRef.current = false;
+    if (validItems.length <= 1) return;
+    setIsPaused(true);
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+    touchEndX.current = null;
+    touchEndY.current = null;
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (touchStartX.current === null) return;
+    touchEndX.current = e.touches[0].clientX;
+    touchEndY.current = e.touches[0].clientY;
+  };
+
+  const handleTouchEnd = () => {
+    setIsPaused(false);
+    if (
+      validItems.length <= 1 ||
+      touchStartX.current === null ||
+      touchEndX.current === null
+    ) {
+      touchStartX.current = null;
+      touchStartY.current = null;
+      return;
+    }
+
+    const deltaX = touchStartX.current - touchEndX.current;
+    const deltaY =
+      touchStartY.current !== null && touchEndY.current !== null
+        ? Math.abs(touchStartY.current - touchEndY.current)
+        : 0;
+
+    if (Math.abs(deltaX) > 40 && Math.abs(deltaX) > deltaY) {
+      didSwipeRef.current = true;
+      if (deltaX > 0) {
+        setCurrentIndex(prev => (prev + 1) % validItems.length);
+      } else {
+        setCurrentIndex(prev => (prev - 1 + validItems.length) % validItems.length);
+      }
+    }
+
+    touchStartX.current = null;
+    touchStartY.current = null;
+    touchEndX.current = null;
+    touchEndY.current = null;
+  };
 
   return (
     <div
@@ -101,32 +205,46 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
-      <div style={{
-        position: 'relative',
-        borderRadius: '16px',
-        overflow: 'hidden',
-        aspectRatio: '16 / 7',
-        minHeight: '160px',
-        backgroundColor: '#0F111A',
-        boxShadow: '0 8px 30px rgba(0,0,0,0.12)'
-      }}>
-        {currentItem.LINK ? (
+      <div
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        style={{
+          position: 'relative',
+          borderRadius: '16px',
+          overflow: 'hidden',
+          aspectRatio: '16 / 7',
+          minHeight: '160px',
+          backgroundColor: validColor || '#0F111A',
+          border: validColor ? `2px solid ${validColor}` : undefined,
+          boxShadow: '0 8px 30px rgba(0,0,0,0.12)',
+          touchAction: 'pan-y'
+        }}
+      >
+        {validLink && currentItem.LINK ? (
           <a
             href={currentItem.LINK}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={(e) => {
+              if (didSwipeRef.current) {
+                e.preventDefault();
+                didSwipeRef.current = false;
+              }
+            }}
             style={{ display: 'block', width: '100%', height: '100%' }}
           >
-            {renderBannerContent(currentItem, headline)}
+            {renderBannerContent(currentItem, headline, validColor, validLink)}
           </a>
         ) : (
-          renderBannerContent(currentItem, headline)
+          renderBannerContent(currentItem, headline, validColor, validLink)
         )}
 
         {/* Previous / Next Controls */}
         {validItems.length > 1 && (
           <>
             <button
+              aria-label="Previous banner"
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -151,6 +269,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
               <ChevronLeft size={18} />
             </button>
             <button
+              aria-label="Next banner"
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -193,10 +312,10 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
                     setCurrentIndex(idx);
                   }}
                   style={{
-                    width: idx === currentIndex ? '20px' : '6px',
+                    width: idx === safeIndex ? '20px' : '6px',
                     height: '6px',
                     borderRadius: '3px',
-                    backgroundColor: idx === currentIndex ? 'var(--color-saffron)' : 'rgba(255,255,255,0.5)',
+                    backgroundColor: idx === safeIndex ? (validColor || 'var(--color-saffron)') : 'rgba(255,255,255,0.5)',
                     transition: 'all 0.2s ease',
                     cursor: 'pointer'
                   }}
@@ -210,13 +329,20 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
   );
 };
 
-function renderBannerContent(item: HeroItem, headline: string) {
+function renderBannerContent(
+  item: HeroItem,
+  headline: string,
+  validColor: string | null,
+  validLink: boolean
+) {
+  const showOverlay = Boolean(headline) || validLink || Boolean(validColor);
+
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
       {item.IMAGE ? (
         <img
           src={item.IMAGE}
-          alt={headline}
+          alt={headline || 'SAINIWALAA Deals Banner'}
           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
           loading="eager"
         />
@@ -224,48 +350,61 @@ function renderBannerContent(item: HeroItem, headline: string) {
         <div style={{
           width: '100%',
           height: '100%',
-          background: 'linear-gradient(135deg, #0F111A, #181B26, #E11D48)'
+          background: validColor
+            ? `linear-gradient(135deg, ${validColor}, #0F111A)`
+            : 'linear-gradient(135deg, #0F111A, #181B26, #E11D48)'
         }} />
       )}
 
-      {/* Dark overlay for readable text */}
-      <div style={{
-        position: 'absolute',
-        inset: 0,
-        background: 'linear-gradient(to top, rgba(15, 17, 26, 0.85) 0%, rgba(15, 17, 26, 0.2) 60%, transparent 100%)'
-      }} />
+      {/* Subtle gradient overlay only when text, link, or COLOR CORD accent is present */}
+      {showOverlay && (
+        <div style={{
+          position: 'absolute',
+          inset: 0,
+          background: validColor
+            ? `linear-gradient(to top, ${colorWithAlpha(validColor, 0.8)} 0%, ${colorWithAlpha(validColor, 0.2)} 45%, transparent 100%)`
+            : 'linear-gradient(to top, rgba(15, 17, 26, 0.85) 0%, rgba(15, 17, 26, 0.2) 60%, transparent 100%)'
+        }} />
+      )}
 
-      {/* Text Info */}
-      <div style={{
-        position: 'absolute',
-        bottom: '16px',
-        left: '20px',
-        right: '20px',
-        color: '#ffffff'
-      }}>
-        <h2 style={{
-          fontSize: '1.2rem',
-          fontWeight: 800,
-          marginBottom: '4px',
-          textShadow: '0 2px 4px rgba(0,0,0,0.6)',
-          lineHeight: 1.3
+      {/* Text Info & Grab Deal Link */}
+      {(headline || validLink) && (
+        <div style={{
+          position: 'absolute',
+          bottom: '16px',
+          left: '20px',
+          right: '20px',
+          color: '#ffffff'
         }}>
-          {headline}
-        </h2>
-        {item.LINK && (
-          <div style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '4px',
-            color: 'var(--color-saffron-gold)',
-            fontSize: '0.8rem',
-            fontWeight: 700
-          }}>
-            <span>Grab Deal</span>
-            <ExternalLink size={12} />
-          </div>
-        )}
-      </div>
+          {headline && (
+            <h2 style={{
+              fontSize: '1.2rem',
+              fontWeight: 800,
+              marginBottom: validLink ? '4px' : '0',
+              textShadow: '0 2px 4px rgba(0,0,0,0.6)',
+              lineHeight: 1.3
+            }}>
+              {headline}
+            </h2>
+          )}
+          {validLink && (
+            <div style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              backgroundColor: headline ? 'transparent' : 'rgba(15, 17, 26, 0.72)',
+              padding: headline ? '0' : '4px 10px',
+              borderRadius: headline ? '0' : '999px',
+              color: 'var(--color-saffron-gold)',
+              fontSize: '0.8rem',
+              fontWeight: 700
+            }}>
+              <span>Grab Deal</span>
+              <ExternalLink size={12} />
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
