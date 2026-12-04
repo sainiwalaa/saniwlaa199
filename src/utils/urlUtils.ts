@@ -1,0 +1,142 @@
+import { Product } from '../types/deals';
+import { getStableId } from './productUtils';
+
+export const SITE_ORIGIN = 'https://sainiwalaa-deals-27762.web.app';
+
+export type AppRoute =
+  | { type: 'home' }
+  | { type: 'category'; param: string }
+  | { type: 'product'; param: string };
+
+export function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/['’`]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function getCategorySlug(category: string): string {
+  return slugify(category);
+}
+
+export function getCategoryPath(category: string): string {
+  const s = getCategorySlug(category);
+  return s ? `/category/${s}` : '/';
+}
+
+export function getProductUrlSlug(product: Product, index: number): string {
+  const stableId = getStableId(product, index);
+  const nameSlug = slugify(product.NAME || '').slice(0, 60).replace(/-+$/g, '');
+  return nameSlug ? `${nameSlug}--${stableId}` : stableId;
+}
+
+export function getProductPath(product: Product, index: number): string {
+  return `/product/${getProductUrlSlug(product, index)}`;
+}
+
+export function findProductByUrlParam(products: Product[], rawParam: string): Product | null {
+  let param = rawParam.trim();
+  try {
+    param = decodeURIComponent(param);
+  } catch {
+    // Keep raw param if malformed URI encoding
+  }
+  if (!param) return null;
+
+  const idPart = param.includes('--') ? param.split('--').pop() || param : param;
+
+  // 1. Exact stable ID match
+  for (let i = 0; i < products.length; i++) {
+    const stableId = getStableId(products[i], i);
+    if (stableId === idPart || stableId === param) {
+      return products[i];
+    }
+  }
+
+  // 2. Case-insensitive stable ID match
+  const lowerId = idPart.toLowerCase();
+  for (let i = 0; i < products.length; i++) {
+    if (getStableId(products[i], i).toLowerCase() === lowerId) {
+      return products[i];
+    }
+  }
+
+  // 3. Fallback slug match by product name
+  const targetSlug = slugify(param);
+  if (targetSlug) {
+    for (let i = 0; i < products.length; i++) {
+      if (slugify(products[i].NAME || '') === targetSlug) {
+        return products[i];
+      }
+    }
+  }
+
+  return null;
+}
+
+export function findCategoryByUrlParam(categories: string[], rawParam: string): string | null {
+  let param = rawParam.trim();
+  try {
+    param = decodeURIComponent(param);
+  } catch {
+    // Keep raw param
+  }
+  if (!param) return null;
+
+  const targetSlug = slugify(param);
+  const targetCompact = targetSlug.replace(/-/g, '');
+  const lowerParam = param.toLowerCase();
+
+  const realCategories = categories.filter(c => c !== 'All');
+
+  // 1. Exact case-insensitive or exact slug match
+  for (const cat of realCategories) {
+    if (cat.toLowerCase() === lowerParam || getCategorySlug(cat) === targetSlug) {
+      return cat;
+    }
+  }
+
+  // 2. Hyphen-insensitive / simple plural-singular match
+  for (const cat of realCategories) {
+    const catCompact = getCategorySlug(cat).replace(/-/g, '');
+    if (
+      catCompact === targetCompact ||
+      catCompact === `${targetCompact}s` ||
+      `${catCompact}s` === targetCompact
+    ) {
+      return cat;
+    }
+  }
+
+  return null;
+}
+
+export function parseRouteFromPathname(pathname: string): AppRoute {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+
+  if (clean.startsWith('/product/')) {
+    const param = clean.slice('/product/'.length).replace(/\/+$/, '');
+    if (param) return { type: 'product', param };
+  }
+
+  if (clean.startsWith('/category/')) {
+    const param = clean.slice('/category/'.length).replace(/\/+$/, '');
+    if (param) return { type: 'category', param };
+  }
+
+  return { type: 'home' };
+}
+
+export function navigateToPath(path: string, replace = false): void {
+  const target = path || '/';
+  const current = window.location.pathname + window.location.search;
+  if (current === target) return;
+
+  if (replace) {
+    window.history.replaceState({ path: target }, '', target);
+  } else {
+    window.history.pushState({ path: target }, '', target);
+  }
+}

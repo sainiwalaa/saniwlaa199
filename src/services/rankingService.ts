@@ -9,6 +9,14 @@ import {
   isVisible,
   normalizeMarket
 } from '../utils/productUtils';
+import {
+  buildProductSearchIndex,
+  getTokenVariants,
+  matchesParsedSearch,
+  parseSearchQuery,
+  ParsedSearchQuery,
+  ProductSearchIndex
+} from '../utils/searchUtils';
 
 export function filterAndRankProducts(
   products: Product[],
@@ -20,8 +28,8 @@ export function filterAndRankProducts(
   wishlistIds?: Set<string>,
   onlyWishlist?: boolean
 ): Product[] {
-  const normQuery = searchQuery.trim().toLowerCase();
-  const queryTokens = normQuery.split(/\s+/).filter(Boolean);
+  const parsedQuery = parseSearchQuery(searchQuery);
+  const indexCache = new Map<Product, ProductSearchIndex>();
 
   // 1. Initial Filtering
   const filtered = products.filter((product, idx) => {
@@ -50,26 +58,13 @@ export function filterAndRankProducts(
       if (!matched) return false;
     }
 
-    // Search query matching
-    if (queryTokens.length > 0) {
-      const name = (product.NAME || '').toLowerCase();
-      const keywords = (product.KEYWORDS || '').toLowerCase();
-      const desc = (product.DESCRIPTION || '').toLowerCase();
-      const cat = (product.CATEGORY || '').toLowerCase();
-      const market = (product.MARKET || '').toLowerCase();
-      const badge = (product.BADGE || '').toLowerCase();
-
-      const matchesAllTokens = queryTokens.every(
-        token =>
-          name.includes(token) ||
-          keywords.includes(token) ||
-          desc.includes(token) ||
-          cat.includes(token) ||
-          market.includes(token) ||
-          badge.includes(token)
-      );
-
-      if (!matchesAllTokens) return false;
+    // Enhanced search query matching (name, category, brand/market, ID, Hindi/Hinglish, spelling & price)
+    if (parsedQuery.textTokens.length > 0 || parsedQuery.minPrice !== null || parsedQuery.maxPrice !== null) {
+      const searchIdx = buildProductSearchIndex(product, idx);
+      indexCache.set(product, searchIdx);
+      if (!matchesParsedSearch(product, idx, parsedQuery, searchIdx)) {
+        return false;
+      }
     }
 
     return true;
@@ -100,8 +95,8 @@ export function filterAndRankProducts(
     case 'smart':
     default:
       return [...filtered].sort((a, b) => {
-        const scoreB = computeSmartScore(b, normQuery, queryTokens);
-        const scoreA = computeSmartScore(a, normQuery, queryTokens);
+        const scoreB = computeSmartScore(b, parsedQuery, indexCache.get(b));
+        const scoreA = computeSmartScore(a, parsedQuery, indexCache.get(a));
         if (scoreB !== scoreA) {
           return scoreB - scoreA;
         }
@@ -110,24 +105,30 @@ export function filterAndRankProducts(
   }
 }
 
-function computeSmartScore(product: Product, query: string, tokens: string[]): number {
+function computeSmartScore(
+  product: Product,
+  parsed: ParsedSearchQuery,
+  searchIdx?: ProductSearchIndex
+): number {
   let score = 0;
-  const name = (product.NAME || '').toLowerCase();
-  const keywords = (product.KEYWORDS || '').toLowerCase();
-  const desc = (product.DESCRIPTION || '').toLowerCase();
-  const cat = (product.CATEGORY || '').toLowerCase();
+  const idx = searchIdx || buildProductSearchIndex(product, product._ROW ?? 0);
+  const query = parsed.raw;
+  const tokens = parsed.textTokens;
 
   // Search relevance
-  if (query.length > 0) {
-    if (name === query) score += 1000;
-    else if (name.startsWith(query)) score += 500;
-    else if (name.includes(query)) score += 300;
+  if (query.length > 0 && tokens.length > 0) {
+    if (idx.name === query) score += 1000;
+    else if (idx.name.startsWith(query)) score += 500;
+    else if (idx.name.includes(query)) score += 300;
 
     for (const token of tokens) {
-      if (name.includes(token)) score += 150;
-      if (keywords.includes(token)) score += 100;
-      if (cat.includes(token)) score += 80;
-      if (desc.includes(token)) score += 30;
+      const variants = getTokenVariants(token);
+      if (variants.some(v => idx.name.includes(v))) score += 150;
+      if (variants.some(v => idx.keywords.includes(v))) score += 100;
+      if (variants.some(v => idx.cat.includes(v))) score += 80;
+      if (variants.some(v => idx.market.includes(v))) score += 60;
+      if (variants.some(v => idx.idText.includes(v))) score += 50;
+      if (variants.some(v => idx.desc.includes(v))) score += 30;
     }
   }
 

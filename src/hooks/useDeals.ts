@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { ApiResponse, FooterItem, HeaderCategory, HeroItem, Product, SortOption } from '../types/deals';
+import { ApiResponse, FooterItem, Product, SortOption } from '../types/deals';
 import { fetchDealsApi } from '../services/apiService';
 import {
   getCachedApiResponse,
@@ -7,7 +7,32 @@ import {
   saveWishlistIds
 } from '../services/cacheService';
 import { filterAndRankProducts } from '../services/rankingService';
-import { getCategories, getDiscountPercentage, isTopPick, isVisible } from '../utils/productUtils';
+import {
+  getCategories,
+  getDiscountPercentage,
+  getStableId,
+  isTopPick,
+  isVisible
+} from '../utils/productUtils';
+import {
+  AppRoute,
+  findCategoryByUrlParam,
+  findProductByUrlParam,
+  getCategoryPath,
+  getProductPath,
+  navigateToPath,
+  parseRouteFromPathname
+} from '../utils/urlUtils';
+
+function decodeRouteLabel(param: string): string {
+  let decoded = param;
+  try {
+    decoded = decodeURIComponent(param);
+  } catch {
+    // keep raw param
+  }
+  return decoded.replace(/-/g, ' ').trim();
+}
 
 export function useDeals() {
   // Read cache once on mount for instant first paint without triggering re-fetch loops
@@ -17,6 +42,10 @@ export function useDeals() {
   }
   const initialCache = initialCacheRef.current;
 
+  const pendingRouteRef = useRef<AppRoute | null>(
+    typeof window !== 'undefined' ? parseRouteFromPathname(window.location.pathname) : null
+  );
+
   const [apiData, setApiData] = useState<ApiResponse | null>(initialCache);
   const [isLoading, setIsLoading] = useState<boolean>(!initialCache);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -24,14 +53,14 @@ export function useDeals() {
 
   // Filters & State
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [selectedCategory, setSelectedCategoryState] = useState('All');
   const [selectedMarket, setSelectedMarket] = useState('All');
   const [sortOption, setSortOption] = useState<SortOption>('smart');
   const [onlyTopPicks, setOnlyTopPicks] = useState(false);
   const [onlyWishlist, setOnlyWishlist] = useState(false);
 
   // Modals
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedProduct, setSelectedProductState] = useState<Product | null>(null);
   const [selectedFooterPage, setSelectedFooterPage] = useState<FooterItem | null>(null);
 
   // Wishlist
@@ -100,6 +129,78 @@ export function useDeals() {
     return ['All', ...Array.from(set).sort()];
   }, [headerCategories, allProducts]);
 
+  const isKnownCategory = useMemo(() => {
+    if (selectedCategory === 'All') return true;
+    return categories.some(c => c !== 'All' && c.toLowerCase() === selectedCategory.toLowerCase());
+  }, [categories, selectedCategory]);
+
+  // Resolve initial deep-linked URL (/product/... or /category/...) once data finishes loading
+  useEffect(() => {
+    if (isLoading || !pendingRouteRef.current) return;
+
+    const route = pendingRouteRef.current;
+    pendingRouteRef.current = null;
+
+    if (route.type === 'product') {
+      const matched = findProductByUrlParam(allProducts, route.param);
+      if (matched) {
+        const idx = Math.max(0, allProducts.indexOf(matched));
+        setSelectedProductState(matched);
+        navigateToPath(getProductPath(matched, idx), true);
+      } else if (allProducts.length > 0) {
+        navigateToPath('/', true);
+      }
+    } else if (route.type === 'category') {
+      const matched = findCategoryByUrlParam(categories, route.param);
+      if (matched) {
+        setSelectedCategoryState(matched);
+      } else {
+        const readable = decodeRouteLabel(route.param);
+        if (readable) {
+          setSelectedCategoryState(readable);
+        } else {
+          navigateToPath('/', true);
+        }
+      }
+    }
+  }, [isLoading, allProducts, categories]);
+
+  // Keep selectedProduct synced if apiData refreshes while modal is open
+  useEffect(() => {
+    if (!selectedProduct || allProducts.length === 0) return;
+    if (allProducts.includes(selectedProduct)) return;
+    const currentId = getStableId(selectedProduct, 0);
+    const refreshedMatch = allProducts.find((p, idx) => getStableId(p, idx) === currentId) || null;
+    if (refreshedMatch) {
+      setSelectedProductState(refreshedMatch);
+    }
+  }, [allProducts, selectedProduct]);
+
+  // Browser Back & Forward button handling
+  useEffect(() => {
+    const handlePopState = () => {
+      const route = parseRouteFromPathname(window.location.pathname);
+      setSelectedFooterPage(null);
+
+      if (route.type === 'product') {
+        const matched = findProductByUrlParam(allProducts, route.param);
+        setSelectedProductState(matched);
+      } else if (route.type === 'category') {
+        setSelectedProductState(null);
+        setOnlyTopPicks(false);
+        setOnlyWishlist(false);
+        const matched = findCategoryByUrlParam(categories, route.param);
+        setSelectedCategoryState(matched || decodeRouteLabel(route.param) || 'All');
+      } else {
+        setSelectedProductState(null);
+        setSelectedCategoryState('All');
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [allProducts, categories]);
+
   // Filtered & Ranked Products
   const filteredProducts = useMemo(() => {
     return filterAndRankProducts(
@@ -142,18 +243,50 @@ export function useDeals() {
       .slice(0, 10);
   }, [allProducts]);
 
+  const setSelectedCategory = useCallback((cat: string) => {
+    setSelectedProductState(null);
+    setSelectedCategoryState(cat);
+    navigateToPath(cat === 'All' ? '/' : getCategoryPath(cat));
+  }, []);
+
+  const setSelectedProduct = useCallback(
+    (product: Product | null) => {
+      if (product) {
+        const directIdx = allProducts.indexOf(product);
+        const idx = directIdx >= 0 ? directIdx : 0;
+        setSelectedProductState(product);
+        navigateToPath(getProductPath(product, idx));
+      } else {
+        setSelectedProductState(null);
+        navigateToPath(selectedCategory !== 'All' ? getCategoryPath(selectedCategory) : '/');
+      }
+    },
+    [allProducts, selectedCategory]
+  );
+
   const resetFilters = useCallback(() => {
     setSearchQuery('');
-    setSelectedCategory('All');
+    setSelectedCategoryState('All');
     setSelectedMarket('All');
     setSortOption('smart');
     setOnlyTopPicks(false);
     setOnlyWishlist(false);
+    setSelectedProductState(null);
+    navigateToPath('/');
   }, []);
 
   const refresh = useCallback(() => {
     loadData(true);
   }, [loadData]);
+
+  const selectedProductIndex = useMemo(() => {
+    if (!selectedProduct) return 0;
+    const directIdx = allProducts.indexOf(selectedProduct);
+    if (directIdx >= 0) return directIdx;
+    const targetId = getStableId(selectedProduct, 0);
+    const matchedIdx = allProducts.findIndex((p, i) => getStableId(p, i) === targetId);
+    return matchedIdx >= 0 ? matchedIdx : 0;
+  }, [allProducts, selectedProduct]);
 
   return {
     isLoading,
@@ -169,6 +302,7 @@ export function useDeals() {
     headerCategories,
     footerPages,
     categories,
+    isKnownCategory,
     // Filters
     searchQuery,
     setSearchQuery,
@@ -188,6 +322,7 @@ export function useDeals() {
     toggleWishlist,
     // Modals
     selectedProduct,
+    selectedProductIndex,
     setSelectedProduct,
     selectedFooterPage,
     setSelectedFooterPage

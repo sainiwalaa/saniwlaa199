@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect } from 'react';
 import { useDeals } from './hooks/useDeals';
 import { Header } from './components/Header';
 import { CategoryNav } from './components/CategoryNav';
@@ -12,6 +12,7 @@ import { LoadingSkeleton } from './components/LoadingSkeleton';
 import { EmptyState } from './components/EmptyState';
 import { SortOption } from './types/deals';
 import { getStableId } from './utils/productUtils';
+import { updateDocumentSeo } from './services/seoService';
 import { ArrowUpDown, AlertCircle } from 'lucide-react';
 
 export const App: React.FC = () => {
@@ -29,6 +30,7 @@ export const App: React.FC = () => {
     headerCategories,
     footerPages,
     categories,
+    isKnownCategory,
     searchQuery,
     setSearchQuery,
     selectedCategory,
@@ -45,6 +47,7 @@ export const App: React.FC = () => {
     wishlist,
     toggleWishlist,
     selectedProduct,
+    selectedProductIndex,
     setSelectedProduct,
     selectedFooterPage,
     setSelectedFooterPage
@@ -66,12 +69,39 @@ export const App: React.FC = () => {
   ];
 
   const selectedProductId = selectedProduct
-    ? getStableId(selectedProduct, Math.max(0, allProducts.indexOf(selectedProduct)))
+    ? getStableId(selectedProduct, selectedProductIndex)
     : null;
+
+  useEffect(() => {
+    updateDocumentSeo({
+      selectedProduct,
+      selectedProductIndex,
+      selectedCategory,
+      selectedMarket,
+      searchQuery,
+      onlyTopPicks,
+      onlyWishlist,
+      filteredCount: filteredProducts.length,
+      isLoading,
+      isKnownCategory,
+      fallbackImage: heroItems.find(h => h.IMAGE && h.IMAGE.trim())?.IMAGE
+    });
+  }, [
+    selectedProduct,
+    selectedProductIndex,
+    selectedCategory,
+    selectedMarket,
+    searchQuery,
+    onlyTopPicks,
+    onlyWishlist,
+    filteredProducts.length,
+    isLoading,
+    isKnownCategory,
+    heroItems
+  ]);
 
   const handleLogoClick = () => {
     resetFilters();
-    setSelectedProduct(null);
     setSelectedFooterPage(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -330,6 +360,7 @@ export const App: React.FC = () => {
       {/* Product Detail Modal */}
       <ProductDetailModal
         product={selectedProduct}
+        productIndex={selectedProductIndex}
         onClose={() => setSelectedProduct(null)}
         isWishlisted={selectedProductId ? wishlist.has(selectedProductId) : false}
         onToggleWishlist={() => {

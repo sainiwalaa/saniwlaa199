@@ -12,10 +12,12 @@ import {
   isTopPick,
   normalizeMarket
 } from '../utils/productUtils';
+import { getProductPath } from '../utils/urlUtils';
 import { X, Star, Heart, Share2, ExternalLink, ShieldCheck, Sparkles, ImageOff } from 'lucide-react';
 
 interface ProductDetailModalProps {
   product: Product | null;
+  productIndex?: number;
   onClose: () => void;
   isWishlisted: boolean;
   onToggleWishlist: () => void;
@@ -23,6 +25,7 @@ interface ProductDetailModalProps {
 
 export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   product,
+  productIndex = 0,
   onClose,
   isWishlisted,
   onToggleWishlist
@@ -63,14 +66,14 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const savings = price !== null && mrp !== null && mrp > price ? mrp - price : null;
 
   const handleShare = () => {
-    const shareUrl = validLink ? product.LINK! : window.location.href;
+    const shareUrl = `${window.location.origin}${getProductPath(product, productIndex)}`;
     if (navigator.share) {
       navigator.share({
         title: product.NAME || 'Great Deal on SAINIWALAA Deals',
         text: `Check out this deal: ${product.NAME} at ${priceStr}!`,
         url: shareUrl
       }).catch(() => {});
-    } else {
+    } else if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(shareUrl);
       alert('Deal link copied to clipboard!');
     }
