@@ -21,9 +21,6 @@ export const CategoryNav: React.FC<CategoryNavProps> = ({
       backgroundColor: '#ffffff',
       borderBottom: '1px solid var(--color-border)',
       padding: '8px 16px',
-      position: 'sticky',
-      top: '125px',
-      zIndex: 30,
       boxShadow: '0 2px 8px rgba(0,0,0,0.02)'
     }}>
       <div style={{

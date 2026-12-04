@@ -64,29 +64,34 @@ export const App: React.FC = () => {
     { id: 'rating-high', label: 'Customer Rating' }
   ];
 
+  const selectedProductId = selectedProduct
+    ? getStableId(selectedProduct, Math.max(0, allProducts.indexOf(selectedProduct)))
+    : null;
+
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      {/* Sticky Header */}
-      <Header
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        selectedMarket={selectedMarket}
-        onMarketChange={setSelectedMarket}
-        wishlistCount={wishlist.size}
-        onlyWishlist={onlyWishlist}
-        onToggleWishlist={() => setOnlyWishlist(!onlyWishlist)}
-        isRefreshing={isRefreshing}
-        onRefresh={refresh}
-      />
+      {/* Unified Sticky Header + Category Navigation */}
+      <div style={{ position: 'sticky', top: 0, zIndex: 40 }}>
+        <Header
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          selectedMarket={selectedMarket}
+          onMarketChange={setSelectedMarket}
+          wishlistCount={wishlist.size}
+          onlyWishlist={onlyWishlist}
+          onToggleWishlist={() => setOnlyWishlist(!onlyWishlist)}
+          isRefreshing={isRefreshing}
+          onRefresh={refresh}
+        />
 
-      {/* Category Navigation Pills */}
-      <CategoryNav
-        categories={categories}
-        selectedCategory={selectedCategory}
-        onSelectCategory={setSelectedCategory}
-        onlyTopPicks={onlyTopPicks}
-        onToggleTopPicks={() => setOnlyTopPicks(!onlyTopPicks)}
-      />
+        <CategoryNav
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onSelectCategory={setSelectedCategory}
+          onlyTopPicks={onlyTopPicks}
+          onToggleTopPicks={() => setOnlyTopPicks(!onlyTopPicks)}
+        />
+      </div>
 
       {/* Error or Offline Banner */}
       {error && (
@@ -316,9 +321,9 @@ export const App: React.FC = () => {
       <ProductDetailModal
         product={selectedProduct}
         onClose={() => setSelectedProduct(null)}
-        isWishlisted={selectedProduct ? wishlist.has(getStableId(selectedProduct, 0)) : false}
+        isWishlisted={selectedProductId ? wishlist.has(selectedProductId) : false}
         onToggleWishlist={() => {
-          if (selectedProduct) toggleWishlist(getStableId(selectedProduct, 0));
+          if (selectedProductId) toggleWishlist(selectedProductId);
         }}
       />
 

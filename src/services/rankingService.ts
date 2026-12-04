@@ -4,8 +4,10 @@ import {
   getDiscountPercentage,
   getParsedPrice,
   getParsedRating,
+  getStableId,
   isTopPick,
-  isVisible
+  isVisible,
+  normalizeMarket
 } from '../utils/productUtils';
 
 export function filterAndRankProducts(
@@ -25,25 +27,18 @@ export function filterAndRankProducts(
   const filtered = products.filter((product, idx) => {
     if (!isVisible(product)) return false;
 
-    if (onlyWishlist && wishlistIds) {
-      const stableId = `${product._ROW || idx}_${(product.NAME || '').slice(0, 15)}`;
-      // Check if item is in wishlist
-      let found = false;
-      for (const id of wishlistIds) {
-        if (id.includes(String(product._ROW || idx))) {
-          found = true;
-          break;
-        }
-      }
-      if (!found) return false;
+    if (onlyWishlist) {
+      if (!wishlistIds || wishlistIds.size === 0) return false;
+      const stableId = getStableId(product, idx);
+      if (!wishlistIds.has(stableId)) return false;
     }
 
     if (onlyTopPicks && !isTopPick(product)) return false;
 
-    // Marketplace filter
+    // Marketplace filter (normalized for Flipkard/Flipkart, Ajo/AJIO, etc.)
     if (selectedMarket !== 'All') {
-      const market = (product.MARKET || '').trim().toLowerCase();
-      if (!market.includes(selectedMarket.toLowerCase())) return false;
+      const normalized = normalizeMarket(product.MARKET).toLowerCase();
+      if (normalized !== selectedMarket.toLowerCase()) return false;
     }
 
     // Category filter

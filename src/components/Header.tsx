@@ -30,11 +30,12 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'All', label: 'All Deals', color: '#F59E0B' },
     { id: 'Amazon', label: 'Amazon', color: '#FF9900' },
     { id: 'Flipkart', label: 'Flipkart', color: '#2874F0' },
-    { id: 'Meesho', label: 'Meesho', color: '#8B2875' }
+    { id: 'Meesho', label: 'Meesho', color: '#8B2875' },
+    { id: 'AJIO', label: 'AJIO', color: '#2C4152' }
   ];
 
   return (
-    <header style={{ backgroundColor: 'var(--color-navy-dark)', color: '#ffffff', position: 'sticky', top: 0, zIndex: 40, boxShadow: '0 4px 20px rgba(0,0,0,0.15)' }}>
+    <header style={{ backgroundColor: 'var(--color-navy-dark)', color: '#ffffff', boxShadow: '0 4px 20px rgba(0,0,0,0.15)' }}>
       {/* Top Banner Accent */}
       <div style={{ height: '3px', background: 'linear-gradient(90deg, #F59E0B, #E11D48, #F59E0B)' }} />
 

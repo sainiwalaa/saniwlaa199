@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { ApiResponse, FooterItem, HeaderCategory, HeroItem, Product, SortOption } from '../types/deals';
 import { fetchDealsApi } from '../services/apiService';
 import {
@@ -10,8 +10,12 @@ import { filterAndRankProducts } from '../services/rankingService';
 import { getCategories, getDiscountPercentage, isTopPick, isVisible } from '../utils/productUtils';
 
 export function useDeals() {
-  // Read cache immediately for instant first paint
-  const initialCache = getCachedApiResponse();
+  // Read cache once on mount for instant first paint without triggering re-fetch loops
+  const initialCacheRef = useRef<ApiResponse | null | undefined>(undefined);
+  if (initialCacheRef.current === undefined) {
+    initialCacheRef.current = getCachedApiResponse();
+  }
+  const initialCache = initialCacheRef.current;
 
   const [apiData, setApiData] = useState<ApiResponse | null>(initialCache);
   const [isLoading, setIsLoading] = useState<boolean>(!initialCache);
@@ -45,7 +49,7 @@ export function useDeals() {
 
   const loadData = useCallback(async (isManualRefresh = false) => {
     if (isManualRefresh) setIsRefreshing(true);
-    else if (!initialCache) setIsLoading(true);
+    else if (!initialCacheRef.current) setIsLoading(true);
 
     try {
       const data = await fetchDealsApi(2);
@@ -58,10 +62,10 @@ export function useDeals() {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [initialCache]);
+  }, []);
 
   useEffect(() => {
-    loadData();
+    loadData(false);
   }, [loadData]);
 
   // Raw visible lists
@@ -144,11 +148,15 @@ export function useDeals() {
     setOnlyWishlist(false);
   }, []);
 
+  const refresh = useCallback(() => {
+    loadData(true);
+  }, [loadData]);
+
   return {
     isLoading,
     isRefreshing,
     error,
-    refresh: () => loadData(true),
+    refresh,
     allProducts,
     filteredProducts,
     trendingDeals,

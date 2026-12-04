@@ -1,14 +1,15 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Product } from '../types/deals';
 import {
   formatMrp,
   formatPrice,
   getDiscountPercentage,
   getParsedRating,
-  getStableId,
-  isTopPick
+  hasValidLink,
+  isTopPick,
+  normalizeMarket
 } from '../utils/productUtils';
-import { Star, Heart, ExternalLink, Sparkles } from 'lucide-react';
+import { Star, Heart, ExternalLink, Sparkles, ImageOff } from 'lucide-react';
 
 interface ProductCardProps {
   product: Product;
@@ -25,18 +26,26 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   isWishlisted,
   onToggleWishlist
 }) => {
-  const market = product.MARKET || 'Online';
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [product.IMAGE]);
+
+  const market = normalizeMarket(product.MARKET);
   const priceStr = formatPrice(product);
   const mrpStr = formatMrp(product);
   const discount = getDiscountPercentage(product);
   const rating = getParsedRating(product);
   const top = isTopPick(product);
+  const validLink = hasValidLink(product.LINK);
 
   const getMarketColor = (m: string) => {
     const lower = m.toLowerCase();
     if (lower.includes('amazon')) return '#FF9900';
     if (lower.includes('flipkart')) return '#2874F0';
     if (lower.includes('meesho')) return '#8B2875';
+    if (lower.includes('ajio')) return '#2C4152';
     return '#F59E0B';
   };
 
@@ -66,20 +75,25 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         justifyContent: 'center',
         overflow: 'hidden'
       }}>
-        {product.IMAGE ? (
+        {product.IMAGE && !imgError ? (
           <img
             src={product.IMAGE}
             alt={product.NAME || 'Product'}
             style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '8px' }}
             loading="lazy"
-            onError={(e) => {
-              // Hide broken image and fallback to placeholder
-              (e.target as HTMLElement).style.display = 'none';
-            }}
+            onError={() => setImgError(true)}
           />
         ) : (
-          <div style={{ color: '#cbd5e1', fontWeight: 800, fontSize: '1.5rem' }}>
-            DEAL
+          <div style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '4px',
+            color: '#94a3b8'
+          }}>
+            <ImageOff size={26} />
+            <span style={{ fontSize: '0.7rem', fontWeight: 700 }}>DEAL</span>
           </div>
         )}
 
@@ -230,33 +244,56 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </div>
         )}
 
-        {/* Buy Now Button - Direct External Link */}
-        <a
-          href={product.LINK || '#'}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={(e) => e.stopPropagation()}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '6px',
-            width: '100%',
-            height: '34px',
-            backgroundColor: 'var(--color-saffron)',
-            color: '#ffffff',
-            borderRadius: '8px',
-            fontSize: '0.8rem',
-            fontWeight: 700,
-            transition: 'background-color 0.15s ease',
-            textDecoration: 'none'
-          }}
-          onMouseEnter={(e) => ((e.target as HTMLElement).style.backgroundColor = 'var(--color-saffron-dark)')}
-          onMouseLeave={(e) => ((e.target as HTMLElement).style.backgroundColor = 'var(--color-saffron)')}
-        >
-          <span>Buy Now</span>
-          <ExternalLink size={13} />
-        </a>
+        {/* Buy Now Button - Direct External Link or Disabled Fallback */}
+        {validLink ? (
+          <a
+            href={product.LINK!}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              width: '100%',
+              height: '34px',
+              backgroundColor: 'var(--color-saffron)',
+              color: '#ffffff',
+              borderRadius: '8px',
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              transition: 'background-color 0.15s ease',
+              textDecoration: 'none'
+            }}
+            onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.backgroundColor = 'var(--color-saffron-dark)')}
+            onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.backgroundColor = 'var(--color-saffron)')}
+          >
+            <span>Buy Now</span>
+            <ExternalLink size={13} />
+          </a>
+        ) : (
+          <button
+            type="button"
+            disabled
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '100%',
+              height: '34px',
+              backgroundColor: '#e2e8f0',
+              color: '#64748b',
+              borderRadius: '8px',
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              cursor: 'not-allowed'
+            }}
+          >
+            Link Unavailable
+          </button>
+        )}
       </div>
     </div>
   );

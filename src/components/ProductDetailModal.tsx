@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Product } from '../types/deals';
 import {
   formatMrp,
@@ -8,9 +8,11 @@ import {
   getParsedMrp,
   getParsedPrice,
   getParsedRating,
-  isTopPick
+  hasValidLink,
+  isTopPick,
+  normalizeMarket
 } from '../utils/productUtils';
-import { X, Star, Heart, Share2, ExternalLink, ShieldCheck, Sparkles } from 'lucide-react';
+import { X, Star, Heart, Share2, ExternalLink, ShieldCheck, Sparkles, ImageOff } from 'lucide-react';
 
 interface ProductDetailModalProps {
   product: Product | null;
@@ -25,6 +27,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   isWishlisted,
   onToggleWishlist
 }) => {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [product?.IMAGE]);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -41,27 +49,29 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   if (!product) return null;
 
-  const market = product.MARKET || 'Online';
+  const market = normalizeMarket(product.MARKET);
   const priceStr = formatPrice(product);
   const mrpStr = formatMrp(product);
   const discount = getDiscountPercentage(product);
   const rating = getParsedRating(product);
   const top = isTopPick(product);
   const cats = getCategories(product);
+  const validLink = hasValidLink(product.LINK);
 
   const price = getParsedPrice(product);
   const mrp = getParsedMrp(product);
   const savings = price !== null && mrp !== null && mrp > price ? mrp - price : null;
 
   const handleShare = () => {
+    const shareUrl = validLink ? product.LINK! : window.location.href;
     if (navigator.share) {
       navigator.share({
         title: product.NAME || 'Great Deal on SAINIWALAA Deals',
         text: `Check out this deal: ${product.NAME} at ${priceStr}!`,
-        url: product.LINK || window.location.href
+        url: shareUrl
       }).catch(() => {});
     } else {
-      navigator.clipboard.writeText(product.LINK || window.location.href);
+      navigator.clipboard.writeText(shareUrl);
       alert('Deal link copied to clipboard!');
     }
   };
@@ -200,14 +210,25 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             overflow: 'hidden',
             marginBottom: '20px'
           }}>
-            {product.IMAGE ? (
+            {product.IMAGE && !imgError ? (
               <img
                 src={product.IMAGE}
                 alt={product.NAME || 'Product'}
                 style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '16px' }}
+                onError={() => setImgError(true)}
               />
             ) : (
-              <span style={{ fontSize: '2rem', fontWeight: 800, color: '#cbd5e1' }}>DEAL</span>
+              <div style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                color: '#94a3b8'
+              }}>
+                <ImageOff size={36} />
+                <span style={{ fontSize: '0.85rem', fontWeight: 700 }}>Image Unavailable</span>
+              </div>
             )}
           </div>
 
@@ -329,30 +350,52 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
           </div>
 
-          {/* Big Buy Now Button */}
-          <a
-            href={product.LINK || '#'}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-              width: '100%',
-              height: '48px',
-              backgroundColor: 'var(--color-saffron)',
-              color: '#ffffff',
-              borderRadius: '12px',
-              fontSize: '1rem',
-              fontWeight: 800,
-              boxShadow: '0 4px 14px rgba(245, 158, 11, 0.3)',
-              textDecoration: 'none'
-            }}
-          >
-            <span>Buy Now on {market}</span>
-            <ExternalLink size={18} />
-          </a>
+          {/* Big Buy Now Button or Disabled State */}
+          {validLink ? (
+            <a
+              href={product.LINK!}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                width: '100%',
+                height: '48px',
+                backgroundColor: 'var(--color-saffron)',
+                color: '#ffffff',
+                borderRadius: '12px',
+                fontSize: '1rem',
+                fontWeight: 800,
+                boxShadow: '0 4px 14px rgba(245, 158, 11, 0.3)',
+                textDecoration: 'none'
+              }}
+            >
+              <span>Buy Now on {market}</span>
+              <ExternalLink size={18} />
+            </a>
+          ) : (
+            <button
+              type="button"
+              disabled
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '100%',
+                height: '48px',
+                backgroundColor: '#e2e8f0',
+                color: '#64748b',
+                borderRadius: '12px',
+                fontSize: '0.95rem',
+                fontWeight: 700,
+                cursor: 'not-allowed'
+              }}
+            >
+              Store Link Unavailable
+            </button>
+          )}
         </div>
       </div>
     </div>

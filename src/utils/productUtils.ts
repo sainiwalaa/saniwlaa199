@@ -77,8 +77,27 @@ export function isVisible(product: Product): boolean {
   return String(product.SHOW).toUpperCase().trim() !== 'NO';
 }
 
-export function getStableId(product: Product, index: number): string {
+export function getStableId(product: Product, index = 0): string {
   const namePart = (product.NAME || '').slice(0, 15).replace(/[^a-zA-Z0-9]/g, '');
   const linkPart = (product.LINK || '').slice(-10).replace(/[^a-zA-Z0-9]/g, '');
-  return `${product._ROW || index}_${namePart}_${linkPart}`;
+  return `${product._ROW ?? index}_${namePart}_${linkPart}`;
 }
+
+export function normalizeMarket(market?: string | null): string {
+  const raw = (market || '').trim();
+  if (!raw) return 'Online';
+  const lower = raw.toLowerCase();
+  if (lower.includes('amazon')) return 'Amazon';
+  if (lower.includes('flipkart') || lower.includes('flipkard')) return 'Flipkart';
+  if (lower.includes('meesho')) return 'Meesho';
+  if (lower === 'ajio' || lower === 'ajo' || lower.includes('ajio')) return 'AJIO';
+  if (lower.includes('myntra')) return 'Myntra';
+  return raw;
+}
+
+export function hasValidLink(link?: string | null): boolean {
+  const trimmed = (link || '').trim();
+  if (!trimmed || trimmed === '#') return false;
+  return trimmed.startsWith('http://') || trimmed.startsWith('https://');
+}
+
