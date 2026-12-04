@@ -11,6 +11,7 @@ import {
 } from '../utils/productUtils';
 import {
   buildProductSearchIndex,
+  fieldMatchesVariant,
   getTokenVariants,
   matchesParsedSearch,
   parseSearchQuery,
@@ -122,13 +123,14 @@ function computeSmartScore(
     else if (idx.name.includes(query)) score += 300;
 
     for (const token of tokens) {
+      const originalLower = token.toLowerCase();
       const variants = getTokenVariants(token);
-      if (variants.some(v => idx.name.includes(v))) score += 150;
-      if (variants.some(v => idx.keywords.includes(v))) score += 100;
-      if (variants.some(v => idx.cat.includes(v))) score += 80;
-      if (variants.some(v => idx.market.includes(v))) score += 60;
-      if (variants.some(v => idx.idText.includes(v))) score += 50;
-      if (variants.some(v => idx.desc.includes(v))) score += 30;
+      if (variants.some(v => fieldMatchesVariant(idx.name, v, originalLower))) score += 150;
+      if (variants.some(v => fieldMatchesVariant(idx.keywords, v, originalLower))) score += 100;
+      if (variants.some(v => fieldMatchesVariant(idx.cat, v, originalLower))) score += 80;
+      if (variants.some(v => fieldMatchesVariant(idx.market, v, originalLower))) score += 60;
+      if (variants.some(v => fieldMatchesVariant(idx.idText, v, originalLower))) score += 50;
+      if (variants.some(v => fieldMatchesVariant(idx.desc, v, originalLower))) score += 30;
     }
   }
 

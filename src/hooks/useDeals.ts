@@ -76,20 +76,36 @@ export function useDeals() {
     });
   }, []);
 
+  const isMountedRef = useRef<boolean>(true);
+  const activeLoadsRef = useRef<number>(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   const loadData = useCallback(async (isManualRefresh = false) => {
+    activeLoadsRef.current += 1;
     if (isManualRefresh) setIsRefreshing(true);
     else if (!initialCacheRef.current) setIsLoading(true);
 
     try {
       const data = await fetchDealsApi(2);
+      if (!isMountedRef.current) return;
       setApiData(data);
       setError(null);
     } catch (err: any) {
       console.error('Failed to load deals data:', err);
+      if (!isMountedRef.current) return;
       setError(err?.message || 'Unable to connect to SAINIWALAA Deals server.');
     } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      activeLoadsRef.current = Math.max(0, activeLoadsRef.current - 1);
+      if (isMountedRef.current && activeLoadsRef.current === 0) {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
     }
   }, []);
 

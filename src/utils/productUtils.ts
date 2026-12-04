@@ -74,7 +74,8 @@ export function isTopPick(product: Product): boolean {
 }
 
 export function isVisible(product: Product): boolean {
-  return String(product.SHOW).toUpperCase().trim() !== 'NO';
+  if (String(product.SHOW ?? '').toUpperCase().trim() === 'NO') return false;
+  return String(product.NAME ?? '').trim().length > 0;
 }
 
 export function getStableId(product: Product, index = 0): string {

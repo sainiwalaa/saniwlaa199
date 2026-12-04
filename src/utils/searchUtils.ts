@@ -254,6 +254,41 @@ export function buildProductSearchIndex(product: Product, index: number): Produc
   };
 }
 
+const WORD_BOUNDARY_REGEX_CACHE = new Map<string, RegExp>();
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function getWordBoundaryRegex(term: string): RegExp {
+  let re = WORD_BOUNDARY_REGEX_CACHE.get(term);
+  if (!re) {
+    re = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(term)}(?:$|[^a-z0-9])`, 'i');
+    WORD_BOUNDARY_REGEX_CACHE.set(term, re);
+  }
+  return re;
+}
+
+function needsWordBoundaryMatch(variant: string, originalToken: string): boolean {
+  if (variant === 'tee' || variant === 'tees') return true;
+  if (variant !== originalToken && /^[a-z0-9]+$/.test(variant) && variant.length <= 4) {
+    return true;
+  }
+  return false;
+}
+
+export function fieldMatchesVariant(
+  fieldText: string,
+  variant: string,
+  originalToken: string
+): boolean {
+  if (!fieldText) return false;
+  if (needsWordBoundaryMatch(variant, originalToken)) {
+    return getWordBoundaryRegex(variant).test(fieldText);
+  }
+  return fieldText.includes(variant);
+}
+
 export function matchesParsedSearch(
   product: Product,
   productIndex: number,
@@ -276,18 +311,20 @@ export function matchesParsedSearch(
   const idx = searchIdx || buildProductSearchIndex(product, productIndex);
 
   return parsed.textTokens.every(token => {
+    const originalLower = token.toLowerCase();
     const variants = getTokenVariants(token);
     return variants.some(v => {
       const compactV = stripSeparators(v);
+      const allowCompact = !needsWordBoundaryMatch(v, originalLower) && compactV.length >= 4;
       return (
-        idx.name.includes(v) ||
-        idx.keywords.includes(v) ||
-        idx.cat.includes(v) ||
-        idx.market.includes(v) ||
-        idx.desc.includes(v) ||
-        idx.badge.includes(v) ||
-        idx.idText.includes(v) ||
-        (compactV.length >= 3 && idx.compactAll.includes(compactV))
+        fieldMatchesVariant(idx.name, v, originalLower) ||
+        fieldMatchesVariant(idx.keywords, v, originalLower) ||
+        fieldMatchesVariant(idx.cat, v, originalLower) ||
+        fieldMatchesVariant(idx.market, v, originalLower) ||
+        fieldMatchesVariant(idx.desc, v, originalLower) ||
+        fieldMatchesVariant(idx.badge, v, originalLower) ||
+        fieldMatchesVariant(idx.idText, v, originalLower) ||
+        (allowCompact && idx.compactAll.includes(compactV))
       );
     });
   });

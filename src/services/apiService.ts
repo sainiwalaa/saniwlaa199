@@ -24,38 +24,51 @@ export async function fetchWithTimeout(url: string, timeoutMs: number): Promise<
   }
 }
 
-export async function fetchDealsApi(retries = 2): Promise<ApiResponse> {
-  let lastError: any = null;
+let inFlightDealsRequest: Promise<ApiResponse> | null = null;
 
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    try {
-      const response = await fetchWithTimeout(API_URL, TIMEOUT_MS);
-      if (!response.ok) {
-        throw new Error(`Server returned HTTP ${response.status}`);
-      }
-      const data: ApiResponse = await response.json();
-      if (!data) {
-        throw new Error('Empty response received from API');
-      }
+export function fetchDealsApi(retries = 2): Promise<ApiResponse> {
+  if (inFlightDealsRequest) {
+    return inFlightDealsRequest;
+  }
 
-      // Save valid data to cache
-      setCachedApiResponse(data);
-      return data;
-    } catch (err: any) {
-      lastError = err;
-      if (attempt < retries) {
-        // Wait 1.5s before retry
-        await new Promise(r => setTimeout(r, 1500));
+  const request = (async (): Promise<ApiResponse> => {
+    let lastError: any = null;
+
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        const response = await fetchWithTimeout(API_URL, TIMEOUT_MS);
+        if (!response.ok) {
+          throw new Error(`Server returned HTTP ${response.status}`);
+        }
+        const data: ApiResponse = await response.json();
+        if (!data) {
+          throw new Error('Empty response received from API');
+        }
+
+        // Save valid data to cache
+        setCachedApiResponse(data);
+        return data;
+      } catch (err: any) {
+        lastError = err;
+        if (attempt < retries) {
+          // Wait 1.5s before retry
+          await new Promise(r => setTimeout(r, 1500));
+        }
       }
     }
-  }
 
-  // If network failed, try to fallback to cached response (including stale cache)
-  const cached = getCachedApiResponse(true);
-  if (cached && (cached.products?.length || cached.hero?.length)) {
-    console.warn('Network failed, falling back to cached response');
-    return cached;
-  }
+    // If network failed, try to fallback to cached response (including stale cache)
+    const cached = getCachedApiResponse(true);
+    if (cached && (cached.products?.length || cached.hero?.length)) {
+      console.warn('Network failed, falling back to cached response');
+      return cached;
+    }
 
-  throw lastError || new Error('Failed to fetch deals from server');
+    throw lastError || new Error('Failed to fetch deals from server');
+  })().finally(() => {
+    inFlightDealsRequest = null;
+  });
+
+  inFlightDealsRequest = request;
+  return request;
 }
