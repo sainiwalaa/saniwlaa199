@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Crown } from 'lucide-react';
+import { Crown, Menu } from 'lucide-react';
 import { HeaderCategory } from '../types/deals';
 import { hasValidLink } from '../utils/productUtils';
 
@@ -33,104 +33,142 @@ export const CategoryNav: React.FC<CategoryNavProps> = ({
     return map;
   }, [headerCategories]);
 
+  const isAllActive = !onlyTopPicks && selectedCategory === 'All';
+
   return (
-    <div style={{
-      backgroundColor: '#ffffff',
-      borderBottom: '1px solid var(--color-border)',
-      padding: '8px 16px',
-      boxShadow: '0 2px 8px rgba(0,0,0,0.02)'
-    }}>
-      <div style={{
-        maxWidth: '1280px',
-        margin: '0 auto',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '8px',
-        overflowX: 'auto'
-      }} className="no-scrollbar">
-        {/* Top Picks Special Chip */}
+    <nav
+      aria-label="Categories"
+      style={{
+        backgroundColor: 'var(--color-navy-dark)',
+        borderTop: '1px solid #1e293b',
+        borderBottom: '1px solid #1e293b',
+        padding: '8px 16px'
+      }}
+    >
+      <div
+        style={{
+          maxWidth: '1280px',
+          margin: '0 auto',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
+          overflowX: 'auto'
+        }}
+        className="no-scrollbar"
+      >
+        {/* All Categories Button */}
         <button
+          type="button"
+          onClick={() => {
+            if (onlyTopPicks) onToggleTopPicks();
+            onSelectCategory('All');
+          }}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '7px 14px',
+            borderRadius: '10px',
+            fontSize: '0.8rem',
+            fontWeight: isAllActive ? 700 : 600,
+            whiteSpace: 'nowrap',
+            backgroundColor: isAllActive ? 'var(--color-navy-surface)' : 'transparent',
+            color: isAllActive ? '#ffffff' : '#cbd5e1',
+            border: isAllActive ? '1px solid #334155' : '1px solid transparent',
+            transition: 'all 0.15s ease'
+          }}
+        >
+          <Menu size={14} color={isAllActive ? '#fbbf24' : '#94a3b8'} />
+          <span>All Categories</span>
+        </button>
+
+        {/* Top Picks Chip */}
+        <button
+          type="button"
           onClick={onToggleTopPicks}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
             gap: '5px',
-            padding: '6px 14px',
-            borderRadius: '20px',
+            padding: '7px 14px',
+            borderRadius: '10px',
             fontSize: '0.8rem',
-            fontWeight: 700,
+            fontWeight: onlyTopPicks ? 700 : 600,
             whiteSpace: 'nowrap',
-            backgroundColor: onlyTopPicks ? 'var(--color-jaipur-rose)' : '#fff',
-            color: onlyTopPicks ? '#fff' : 'var(--color-text-main)',
-            border: `1px solid ${onlyTopPicks ? 'var(--color-jaipur-rose)' : 'var(--color-border)'}`,
+            backgroundColor: onlyTopPicks ? 'var(--color-navy-surface)' : 'transparent',
+            color: onlyTopPicks ? '#fbbf24' : '#cbd5e1',
+            border: onlyTopPicks ? '1px solid #f59e0b' : '1px solid transparent',
             transition: 'all 0.15s ease'
           }}
         >
-          <Crown size={14} color={onlyTopPicks ? '#fff' : 'var(--color-saffron)'} />
+          <Crown size={13} color={onlyTopPicks ? '#fbbf24' : '#f59e0b'} />
           <span>Top Picks</span>
         </button>
 
         {/* Dynamic Categories from Google Sheets */}
-        {categories.map(category => {
-          const isSelected = !onlyTopPicks && selectedCategory.toLowerCase() === category.toLowerCase();
-          const meta = headerMetaMap.get(category.trim().toLowerCase());
-          const textInfo = (meta?.TEXTINFO || '').trim();
-          const iconUrl = (meta?.ICON || '').trim();
-          const validIcon = hasValidLink(iconUrl) && !failedIcons.has(iconUrl);
-          const validPageLink = hasValidLink(meta?.PAGELINK);
+        {categories
+          .filter(category => category !== 'All')
+          .map(category => {
+            const isSelected = !onlyTopPicks && selectedCategory.toLowerCase() === category.toLowerCase();
+            const meta = headerMetaMap.get(category.trim().toLowerCase());
+            const textInfo = (meta?.TEXTINFO || '').trim();
+            const iconUrl = (meta?.ICON || '').trim();
+            const validIcon = hasValidLink(iconUrl) && !failedIcons.has(iconUrl);
+            const validPageLink = hasValidLink(meta?.PAGELINK);
 
-          return (
-            <button
-              key={category}
-              title={textInfo || undefined}
-              onClick={() => {
-                if (onlyTopPicks) onToggleTopPicks();
-                onSelectCategory(category);
-                if (validPageLink && meta?.PAGELINK) {
-                  window.open(meta.PAGELINK.trim(), '_blank', 'noopener,noreferrer');
-                }
-              }}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '6px 14px',
-                borderRadius: '20px',
-                fontSize: '0.8rem',
-                fontWeight: isSelected ? 700 : 500,
-                whiteSpace: 'nowrap',
-                backgroundColor: isSelected ? 'var(--color-saffron)' : '#fff',
-                color: isSelected ? '#fff' : 'var(--color-text-main)',
-                border: `1px solid ${isSelected ? 'var(--color-saffron)' : 'var(--color-border)'}`,
-                transition: 'all 0.15s ease'
-              }}
-            >
-              {validIcon && (
-                <img
-                  src={iconUrl}
-                  alt=""
-                  aria-hidden="true"
-                  style={{
-                    width: '16px',
-                    height: '16px',
-                    objectFit: 'contain',
-                    borderRadius: '3px',
-                    flexShrink: 0
-                  }}
-                  onError={() => {
-                    setFailedIcons(prev => {
-                      const next = new Set(prev);
-                      next.add(iconUrl);
-                      return next;
-                    });
-                  }}
-                />
-              )}
-              <span>{category}</span>
-            </button>
-          );
-        })}
+            return (
+              <button
+                type="button"
+                key={category}
+                title={textInfo || undefined}
+                onClick={() => {
+                  if (onlyTopPicks) onToggleTopPicks();
+                  onSelectCategory(category);
+                  if (validPageLink && meta?.PAGELINK) {
+                    window.open(meta.PAGELINK.trim(), '_blank', 'noopener,noreferrer');
+                  }
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '7px 14px',
+                  borderRadius: '10px',
+                  fontSize: '0.8rem',
+                  fontWeight: isSelected ? 700 : 500,
+                  whiteSpace: 'nowrap',
+                  backgroundColor: isSelected ? 'var(--color-navy-surface)' : 'transparent',
+                  color: isSelected ? '#fbbf24' : '#cbd5e1',
+                  border: isSelected ? '1px solid #f59e0b' : '1px solid transparent',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                {validIcon && (
+                  <img
+                    src={iconUrl}
+                    alt=""
+                    aria-hidden="true"
+                    style={{
+                      width: '16px',
+                      height: '16px',
+                      objectFit: 'contain',
+                      borderRadius: '3px',
+                      flexShrink: 0
+                    }}
+                    onError={() => {
+                      setFailedIcons(prev => {
+                        const next = new Set(prev);
+                        next.add(iconUrl);
+                        return next;
+                      });
+                    }}
+                  />
+                )}
+                <span>{category}</span>
+              </button>
+            );
+          })}
       </div>
-    </div>
+    </nav>
   );
 };

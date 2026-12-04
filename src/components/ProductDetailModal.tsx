@@ -21,6 +21,7 @@ interface ProductDetailModalProps {
   onClose: () => void;
   isWishlisted: boolean;
   onToggleWishlist: () => void;
+  onAffiliateClick?: () => void;
 }
 
 export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
@@ -28,7 +29,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   productIndex = 0,
   onClose,
   isWishlisted,
-  onToggleWishlist
+  onToggleWishlist,
+  onAffiliateClick
 }) => {
   const [imgError, setImgError] = useState(false);
 
@@ -359,6 +361,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               href={product.LINK!}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => onAffiliateClick?.()}
               style={{
                 display: 'flex',
                 alignItems: 'center',

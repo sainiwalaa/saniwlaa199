@@ -12,6 +12,7 @@ interface DealSectionProps {
   wishlist: Set<string>;
   onToggleWishlist: (id: string) => void;
   onViewAllClick?: () => void;
+  onAffiliateClick?: () => void;
 }
 
 export const DealSection: React.FC<DealSectionProps> = ({
@@ -21,7 +22,8 @@ export const DealSection: React.FC<DealSectionProps> = ({
   onProductClick,
   wishlist,
   onToggleWishlist,
-  onViewAllClick
+  onViewAllClick,
+  onAffiliateClick
 }) => {
   if (products.length === 0) return null;
 
@@ -40,6 +42,7 @@ export const DealSection: React.FC<DealSectionProps> = ({
 
         {onViewAllClick && (
           <button
+            type="button"
             onClick={onViewAllClick}
             style={{
               display: 'flex',
@@ -60,7 +63,7 @@ export const DealSection: React.FC<DealSectionProps> = ({
       <div
         style={{
           display: 'flex',
-          gap: '12px',
+          gap: '14px',
           overflowX: 'auto',
           paddingBottom: '10px'
         }}
@@ -69,13 +72,14 @@ export const DealSection: React.FC<DealSectionProps> = ({
         {products.map((product, idx) => {
           const id = getStableId(product, idx);
           return (
-            <div key={id} style={{ minWidth: '180px', maxWidth: '200px', flexShrink: 0 }}>
+            <div key={id} style={{ minWidth: '190px', maxWidth: '215px', flexShrink: 0 }}>
               <ProductCard
                 product={product}
                 index={idx}
                 onCardClick={() => onProductClick(product)}
                 isWishlisted={wishlist.has(id)}
                 onToggleWishlist={() => onToggleWishlist(id)}
+                onAffiliateClick={onAffiliateClick}
               />
             </div>
           );

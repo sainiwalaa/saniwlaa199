@@ -2,12 +2,24 @@ import React from 'react';
 import { FooterItem } from '../types/deals';
 import { INFO_PAGES_META } from '../data/sitePages';
 import { getInfoPagePath, INFO_PAGE_SLUGS, InfoPageSlug } from '../utils/urlUtils';
-import { ShoppingBag, ShieldCheck } from 'lucide-react';
+import { SiteActivityStats } from '../services/activityService';
+import {
+  ShoppingBag,
+  ShieldCheck,
+  Zap,
+  Sparkles,
+  Heart,
+  Users,
+  Eye,
+  MousePointerClick
+} from 'lucide-react';
 
 interface FooterProps {
   footerPages: FooterItem[];
   onSelectPage: (p: FooterItem) => void;
   onNavigateInfoPage: (slug: InfoPageSlug) => void;
+  onSelectMarket: (market: string) => void;
+  activityStats: SiteActivityStats;
 }
 
 const COVERED_SHEET_NAMES = new Set([
@@ -21,10 +33,50 @@ const COVERED_SHEET_NAMES = new Set([
   'terms & conditions'
 ]);
 
+const FOOTER_HIGHLIGHTS = [
+  {
+    title: 'Daily Live Deals',
+    subtitle: 'Curated offers from Amazon, Flipkart & Meesho',
+    iconBg: 'rgba(245, 158, 11, 0.14)',
+    iconColor: '#f59e0b',
+    Icon: Zap
+  },
+  {
+    title: 'Direct Official Stores',
+    subtitle: 'Shop securely on verified retailer platforms',
+    iconBg: 'rgba(16, 185, 129, 0.14)',
+    iconColor: '#10b981',
+    Icon: ShieldCheck
+  },
+  {
+    title: 'Maximum Savings',
+    subtitle: 'Top discount tags, coupon codes & price drops',
+    iconBg: 'rgba(236, 72, 153, 0.14)',
+    iconColor: '#ec4899',
+    Icon: Sparkles
+  },
+  {
+    title: '100% Free For Shoppers',
+    subtitle: 'No subscription or hidden markups ever',
+    iconBg: 'rgba(59, 130, 246, 0.14)',
+    iconColor: '#3b82f6',
+    Icon: Heart
+  }
+];
+
+const FOOTER_MARKETPLACES = [
+  { id: 'Amazon', label: 'Amazon India', dot: '#ff9900' },
+  { id: 'Flipkart', label: 'Flipkart', dot: '#2563eb' },
+  { id: 'Meesho', label: 'Meesho', dot: '#ec4899' },
+  { id: 'AJIO', label: 'Ajio', dot: '#475569' }
+];
+
 export const Footer: React.FC<FooterProps> = ({
   footerPages,
   onSelectPage,
-  onNavigateInfoPage
+  onNavigateInfoPage,
+  onSelectMarket,
+  activityStats
 }) => {
   const extraSheetPages = footerPages.filter(page => {
     const name = (page['PAGE NAME'] || '').trim().toLowerCase();
@@ -32,106 +84,370 @@ export const Footer: React.FC<FooterProps> = ({
   });
 
   return (
-    <footer style={{
-      backgroundColor: 'var(--color-navy-dark)',
-      color: '#ffffff',
-      marginTop: '40px',
-      padding: '40px 16px 28px',
-      borderTop: '1px solid #1e293b'
-    }}>
-      <div style={{ maxWidth: '1280px', margin: '0 auto', textAlign: 'center' }}>
-        {/* Brand Header */}
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-          <div style={{
-            width: '32px',
-            height: '32px',
-            borderRadius: '10px',
-            background: 'linear-gradient(135deg, #F59E0B, #E11D48)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <ShoppingBag size={18} color="#ffffff" />
-          </div>
-          <span style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--color-saffron-gold)' }}>
-            SAINIWALAA
-          </span>
-          <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#ffffff' }}>
-            DEALS
-          </span>
-        </div>
-
-        <p style={{ color: '#94a3b8', fontSize: '0.85rem', maxWidth: '600px', margin: '0 auto 20px', lineHeight: 1.6 }}>
-          Amazon, Flipkart &amp; Meesho ke behtareen products aur trending deals ek hi jagah. Shop smarter, save more every day.
-        </p>
-
-        {/* Footer Page Links: Indexable public pages + extra Google Sheet modals (e.g. Disclaimer) */}
-        <nav
-          aria-label="Footer navigation"
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'center',
-            gap: '16px',
-            marginBottom: '24px'
-          }}
-        >
-          {INFO_PAGE_SLUGS.map(slug => {
-            const pageMeta = INFO_PAGES_META[slug];
+    <footer
+      className="mobile-footer-spacer"
+      style={{
+        backgroundColor: 'var(--color-navy-darker)',
+        color: '#ffffff',
+        marginTop: '48px',
+        paddingTop: '36px',
+        paddingLeft: '16px',
+        paddingRight: '16px',
+        borderTop: '1px solid #1e293b'
+      }}
+    >
+      <div style={{ maxWidth: '1280px', margin: '0 auto' }}>
+        {/* Row 1: 4 Feature Highlight Cards */}
+        <div className="footer-highlights-grid">
+          {FOOTER_HIGHLIGHTS.map(card => {
+            const Icon = card.Icon;
             return (
-              <a
-                key={slug}
-                href={getInfoPagePath(slug)}
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigateInfoPage(slug);
-                }}
+              <div
+                key={card.title}
                 style={{
-                  color: '#cbd5e1',
-                  fontSize: '0.85rem',
-                  fontWeight: 500,
-                  transition: 'color 0.15s ease'
+                  backgroundColor: '#131b2e',
+                  border: '1px solid #1e293b',
+                  borderRadius: '14px',
+                  padding: '16px 18px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '14px'
                 }}
-                onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = '#F59E0B')}
-                onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = '#cbd5e1')}
               >
-                {pageMeta.navLabel}
-              </a>
+                <div
+                  style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '11px',
+                    backgroundColor: card.iconBg,
+                    color: card.iconColor,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0
+                  }}
+                >
+                  <Icon size={18} />
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#f8fafc', marginBottom: '2px' }}>
+                    {card.title}
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: '#94a3b8', lineHeight: 1.4 }}>
+                    {card.subtitle}
+                  </div>
+                </div>
+              </div>
             );
           })}
-
-          {extraSheetPages.map((page, idx) => (
-            <button
-              key={idx}
-              onClick={() => onSelectPage(page)}
-              style={{
-                color: '#cbd5e1',
-                fontSize: '0.85rem',
-                fontWeight: 500,
-                transition: 'color 0.15s ease'
-              }}
-              onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = '#F59E0B')}
-              onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = '#cbd5e1')}
-            >
-              {page['PAGE NAME']}
-            </button>
-          ))}
-        </nav>
-
-        <div style={{ height: '1px', backgroundColor: '#1e293b', maxWidth: '400px', margin: '0 auto 20px' }} />
-
-        {/* Affiliate Disclosure & Legal Notice */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', color: '#64748b', fontSize: '0.75rem', marginBottom: '8px' }}>
-          <ShieldCheck size={14} />
-          <span>Affiliate &amp; Price Disclaimer</span>
         </div>
-        <p style={{ color: '#64748b', fontSize: '0.75rem', maxWidth: '700px', margin: '0 auto 16px', lineHeight: 1.5 }}>
-          As an affiliate deal discovery portal, SAINIWALAA Deals may earn an affiliate commission on qualifying purchases made through our referral links. Product prices, coupons, and stock availability are subject to change by third-party stores.
-        </p>
 
-        <p style={{ color: '#475569', fontSize: '0.75rem' }}>
-          &copy; {new Date().getFullYear()} SAINIWALAA Deals. All rights reserved.
-        </p>
+        {/* Row 2: 4-Column Navigation & Brand Grid */}
+        <div className="footer-main-grid">
+          {/* Column 1: Brand + Social Channels */}
+          <div>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+              <div
+                style={{
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '9px',
+                  background: 'linear-gradient(135deg, #fbbf24, #f59e0b)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <ShoppingBag size={18} color="#0f172a" strokeWidth={2.2} />
+              </div>
+              <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#ffffff', letterSpacing: '0.3px' }}>
+                SAINIWALAA DEALS
+              </span>
+            </div>
+
+            <p style={{ color: '#94a3b8', fontSize: '0.8rem', lineHeight: 1.65, maxWidth: '340px', marginBottom: '14px' }}>
+              Amazon, Flipkart &amp; Meesho ke behtareen products aur verified deals ek jagah. Discover smart shopping with SAINIWALAA (sainiwalaa.in).
+            </p>
+
+            <div style={{ marginBottom: '18px' }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  backgroundColor: '#131b2e',
+                  border: '1px solid #1e293b',
+                  borderRadius: '999px',
+                  padding: '6px 14px',
+                  fontSize: '0.76rem',
+                  fontWeight: 600,
+                  color: '#fbbf24'
+                }}
+              >
+                <Zap size={13} />
+                <span>India&apos;s Smart Shopping Companion</span>
+              </span>
+            </div>
+
+            <div
+              style={{
+                fontSize: '0.68rem',
+                fontWeight: 800,
+                letterSpacing: '0.8px',
+                color: '#64748b',
+                textTransform: 'uppercase',
+                marginBottom: '10px',
+                paddingTop: '12px',
+                borderTop: '1px solid #1e293b',
+                maxWidth: '280px'
+              }}
+            >
+              OFFICIAL SOCIAL CHANNELS
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              <a
+                href="https://www.instagram.com/sainiwalaa.in/"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  backgroundColor: '#131b2e',
+                  border: '1px solid #1e293b',
+                  borderRadius: '10px',
+                  padding: '8px 13px',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  color: '#e2e8f0'
+                }}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ec4899" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                  <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+                </svg>
+                <span>@sainiwalaa.in</span>
+              </a>
+
+              <a
+                href="https://www.youtube.com/@SAINIWALAA"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  backgroundColor: '#131b2e',
+                  border: '1px solid #1e293b',
+                  borderRadius: '10px',
+                  padding: '8px 13px',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  color: '#e2e8f0'
+                }}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17" />
+                  <path d="m10 15 5-3-5-3v6Z" fill="#ef4444" stroke="none" />
+                </svg>
+                <span>SAINIWALAA</span>
+              </a>
+            </div>
+          </div>
+
+          {/* Column 2: Marketplaces We Cover */}
+          <div>
+            <h3
+              style={{
+                fontSize: '0.76rem',
+                fontWeight: 800,
+                letterSpacing: '0.7px',
+                color: '#ffffff',
+                textTransform: 'uppercase',
+                marginBottom: '14px'
+              }}
+            >
+              MARKETPLACES WE COVER
+            </h3>
+            <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {FOOTER_MARKETPLACES.map(mp => (
+                <li key={mp.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectMarket(mp.id);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '9px',
+                      color: '#cbd5e1',
+                      fontSize: '0.82rem',
+                      fontWeight: 500
+                    }}
+                    onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = '#fbbf24')}
+                    onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = '#cbd5e1')}
+                  >
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: '8px',
+                        height: '8px',
+                        borderRadius: '50%',
+                        backgroundColor: mp.dot
+                      }}
+                    />
+                    <span>{mp.label}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Column 3: Company & Policies */}
+          <div>
+            <h3
+              style={{
+                fontSize: '0.76rem',
+                fontWeight: 800,
+                letterSpacing: '0.7px',
+                color: '#ffffff',
+                textTransform: 'uppercase',
+                marginBottom: '14px'
+              }}
+            >
+              COMPANY &amp; POLICIES
+            </h3>
+            <nav aria-label="Footer navigation" style={{ display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'flex-start' }}>
+              {INFO_PAGE_SLUGS.map(slug => {
+                const pageMeta = INFO_PAGES_META[slug];
+                return (
+                  <a
+                    key={slug}
+                    href={getInfoPagePath(slug)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigateInfoPage(slug);
+                    }}
+                    style={{
+                      color: '#f59e0b',
+                      fontSize: '0.82rem',
+                      fontWeight: 600,
+                      transition: 'color 0.15s ease'
+                    }}
+                    onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = '#fde68a')}
+                    onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = '#f59e0b')}
+                  >
+                    {pageMeta.navLabel}
+                  </a>
+                );
+              })}
+
+              {extraSheetPages.map((page, idx) => (
+                <button
+                  type="button"
+                  key={idx}
+                  onClick={() => onSelectPage(page)}
+                  style={{
+                    color: '#f59e0b',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    transition: 'color 0.15s ease'
+                  }}
+                  onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = '#fde68a')}
+                  onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = '#f59e0b')}
+                >
+                  {page['PAGE NAME']}
+                </button>
+              ))}
+            </nav>
+          </div>
+
+          {/* Column 4: How Deals Work */}
+          <div>
+            <h3
+              style={{
+                fontSize: '0.76rem',
+                fontWeight: 800,
+                letterSpacing: '0.7px',
+                color: '#ffffff',
+                textTransform: 'uppercase',
+                marginBottom: '14px'
+              }}
+            >
+              HOW DEALS WORK
+            </h3>
+            <p style={{ color: '#94a3b8', fontSize: '0.8rem', lineHeight: 1.65, marginBottom: '12px' }}>
+              Public deals ko curate karke official retailer/store links par direct redirect kiya jata hai.
+            </p>
+            <p style={{ color: '#64748b', fontSize: '0.78rem', lineHeight: 1.6 }}>
+              Prices, availability aur coupons marketplace ke according change ho sakte hain.
+            </p>
+          </div>
+        </div>
+
+        {/* Row 3: Site Activity Strip */}
+        <div
+          style={{
+            borderTop: '1px solid #1e293b',
+            borderBottom: '1px solid #1e293b',
+            padding: '12px 0',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '16px',
+            fontSize: '0.76rem',
+            color: '#94a3b8'
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700, color: '#e2e8f0' }}>
+            <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#10b981' }} />
+            <span>Site Activity</span>
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+            <Users size={13} color="#64748b" />
+            <span>
+              Visitors: <strong style={{ color: '#f8fafc' }}>{activityStats.visitors}</strong>
+            </span>
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+            <Eye size={13} color="#64748b" />
+            <span>
+              Product Views: <strong style={{ color: '#f8fafc' }}>{activityStats.productViews}</strong>
+            </span>
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+            <MousePointerClick size={13} color="#64748b" />
+            <span>
+              Marketplace Clicks: <strong style={{ color: '#f8fafc' }}>{activityStats.marketplaceClicks}</strong>
+            </span>
+          </span>
+        </div>
+
+        {/* Row 4: Copyright */}
+        <div
+          style={{
+            paddingTop: '16px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            fontSize: '0.74rem',
+            color: '#64748b'
+          }}
+        >
+          <div>
+            &copy; {new Date().getFullYear()} SAINIWALAA (sainiwalaa.in) &bull; SAINIWALAA Deals. All rights reserved.
+          </div>
+          <div>
+            India&apos;s Smart Shopping Companion &bull; Official retailer redirection
+          </div>
+        </div>
       </div>
     </footer>
   );

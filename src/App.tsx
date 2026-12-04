@@ -1,7 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useDeals } from './hooks/useDeals';
 import { Header } from './components/Header';
 import { CategoryNav } from './components/CategoryNav';
+import { StoreFilterBar } from './components/StoreFilterBar';
 import { CategoryIntroBanner } from './components/CategoryIntroBanner';
 import { HeroSlider } from './components/HeroSlider';
 import { DealSection } from './components/DealSection';
@@ -10,12 +11,21 @@ import { ProductDetailModal } from './components/ProductDetailModal';
 import { InfoPageView } from './components/InfoPageView';
 import { FooterModal } from './components/FooterModal';
 import { Footer } from './components/Footer';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { LoadingSkeleton } from './components/LoadingSkeleton';
 import { EmptyState } from './components/EmptyState';
-import { SortOption } from './types/deals';
+import { Product, SortOption } from './types/deals';
 import { getStableId } from './utils/productUtils';
+import { filterAndRankProducts } from './services/rankingService';
 import { updateDocumentSeo } from './services/seoService';
-import { ArrowUpDown, AlertCircle } from 'lucide-react';
+import {
+  getSiteActivity,
+  recordMarketplaceClick,
+  recordProductView,
+  recordSessionVisit,
+  SiteActivityStats
+} from './services/activityService';
+import { AlertCircle } from 'lucide-react';
 
 export const App: React.FC = () => {
   const {
@@ -33,6 +43,7 @@ export const App: React.FC = () => {
     footerPages,
     categories,
     liveMarkets,
+    marketCounts,
     isKnownCategory,
     searchQuery,
     setSearchQuery,
@@ -58,6 +69,13 @@ export const App: React.FC = () => {
     setSelectedFooterPage
   } = useDeals();
 
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [activityStats, setActivityStats] = useState<SiteActivityStats>(() => getSiteActivity());
+
+  useEffect(() => {
+    setActivityStats(recordSessionVisit());
+  }, []);
+
   const isFiltering =
     searchQuery.trim().length > 0 ||
     selectedCategory !== 'All' ||
@@ -74,7 +92,7 @@ export const App: React.FC = () => {
     !onlyWishlist;
 
   const sortOptions: { id: SortOption; label: string }[] = [
-    { id: 'smart', label: 'Featured / Smart' },
+    { id: 'smart', label: 'Relevance' },
     { id: 'discount-high', label: 'Highest Discount' },
     { id: 'price-low', label: 'Price: Low to High' },
     { id: 'price-high', label: 'Price: High to Low' },
@@ -84,6 +102,16 @@ export const App: React.FC = () => {
   const selectedProductId = selectedProduct
     ? getStableId(selectedProduct, selectedProductIndex)
     : null;
+
+  const categoryTotalCount = useMemo(() => {
+    if (filteredProducts.length > 0 || selectedCategory === 'All') return 0;
+    return filterAndRankProducts(allProducts, '', selectedCategory, 'All', 'smart', false).length;
+  }, [filteredProducts.length, selectedCategory, allProducts]);
+
+  const marketTotalCount = useMemo(() => {
+    if (filteredProducts.length > 0 || selectedMarket === 'All') return 0;
+    return marketCounts[selectedMarket] ?? 0;
+  }, [filteredProducts.length, selectedMarket, marketCounts]);
 
   useEffect(() => {
     updateDocumentSeo({
@@ -121,21 +149,57 @@ export const App: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleOpenProduct = (product: Product) => {
+    setSelectedProduct(product);
+    setActivityStats(recordProductView());
+  };
+
+  const handleAffiliateClick = () => {
+    setActivityStats(recordMarketplaceClick());
+  };
+
+  const handleFocusSearch = () => {
+    if (activeInfoPage) {
+      resetFilters();
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 120);
+  };
+
+  const getFilteredHeading = () => {
+    if (onlyWishlist) return 'Saved Wishlist';
+    if (onlyTopPicks) return 'Top Picks Deals';
+    if (selectedCategory !== 'All') return `${selectedCategory} Deals`;
+    if (searchQuery.trim()) return `Results for "${searchQuery.trim()}"`;
+    if (selectedMarket !== 'All') return `${selectedMarket} Deals`;
+    return 'Explore All Deals';
+  };
+
+  const getBreadcrumbLabel = () => {
+    if (onlyWishlist) return 'Saved Wishlist';
+    if (onlyTopPicks) return 'Top Picks';
+    if (selectedCategory !== 'All') return selectedCategory;
+    if (searchQuery.trim()) return 'Search';
+    if (selectedMarket !== 'All') return selectedMarket;
+    return 'Deals';
+  };
+
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      {/* Unified Sticky Header + Category Navigation */}
-      <div style={{ position: 'sticky', top: 0, zIndex: 40 }}>
+      {/* Unified Sticky Header + Dark Category Navigation */}
+      <div style={{ position: 'sticky', top: 0, zIndex: 40, boxShadow: '0 4px 20px rgba(15, 23, 42, 0.16)' }}>
         <Header
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-          selectedMarket={selectedMarket}
-          onMarketChange={setSelectedMarket}
           wishlistCount={wishlist.size}
           onlyWishlist={onlyWishlist}
           onToggleWishlist={() => setOnlyWishlist(!onlyWishlist)}
           isRefreshing={isRefreshing}
           onRefresh={refresh}
           onLogoClick={handleLogoClick}
+          searchInputRef={searchInputRef}
         />
 
         <CategoryNav
@@ -150,20 +214,23 @@ export const App: React.FC = () => {
 
       {/* Error or Offline Banner */}
       {error && (
-        <div style={{
-          backgroundColor: '#FEF3C7',
-          color: '#92400E',
-          padding: '10px 16px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '8px',
-          fontSize: '0.85rem',
-          borderBottom: '1px solid #FDE68A'
-        }}>
+        <div
+          style={{
+            backgroundColor: '#FEF3C7',
+            color: '#92400E',
+            padding: '10px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+            fontSize: '0.85rem',
+            borderBottom: '1px solid #FDE68A'
+          }}
+        >
           <AlertCircle size={16} />
           <span>{error}</span>
           <button
+            type="button"
             onClick={refresh}
             style={{ fontWeight: 700, textDecoration: 'underline', color: '#B45309' }}
           >
@@ -174,6 +241,15 @@ export const App: React.FC = () => {
 
       {/* Main Content Area */}
       <main style={{ flexGrow: 1 }}>
+        {!(activeInfoPage && !isFiltering) && !isLoading && (
+          <StoreFilterBar
+            selectedMarket={selectedMarket}
+            onSelectMarket={setSelectedMarket}
+            marketCounts={marketCounts}
+            liveMarkets={liveMarkets}
+          />
+        )}
+
         {activeInfoPage && !isFiltering ? (
           <InfoPageView
             slug={activeInfoPage}
@@ -185,8 +261,8 @@ export const App: React.FC = () => {
         ) : isLoading ? (
           <LoadingSkeleton />
         ) : isFiltering ? (
-          /* Active Search / Filter Results View */
-          <div style={{ maxWidth: '1280px', margin: '20px auto', padding: '0 16px' }}>
+          /* Active Search / Category / Store Filter Results View */
+          <div style={{ maxWidth: '1280px', margin: '12px auto 28px', padding: '0 16px' }}>
             {showCategoryIntro && (
               <CategoryIntroBanner
                 category={selectedCategory}
@@ -194,44 +270,78 @@ export const App: React.FC = () => {
               />
             )}
 
-            {/* Filter Status Bar */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '12px',
-              marginBottom: '16px',
-              paddingBottom: '12px',
-              borderBottom: '1px solid var(--color-border)'
-            }}>
+            {/* Original White Results Header Card */}
+            <div
+              style={{
+                backgroundColor: '#ffffff',
+                border: '1px solid var(--color-border)',
+                borderRadius: '14px',
+                padding: '16px 20px',
+                marginBottom: '18px',
+                boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '14px'
+              }}
+            >
               <div>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 800 }}>
-                  {onlyWishlist
-                    ? `Saved Deals (${filteredProducts.length})`
-                    : `${filteredProducts.length} Deals Found`}
+                {/* Breadcrumb */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', color: '#64748b', marginBottom: '4px' }}>
+                  <button
+                    type="button"
+                    onClick={handleLogoClick}
+                    style={{
+                      color: '#475569',
+                      textDecoration: 'underline',
+                      fontWeight: 600,
+                      fontSize: '0.76rem'
+                    }}
+                  >
+                    Home
+                  </button>
+                  <span>/</span>
+                  <span style={{ color: '#0f172a', fontWeight: 600 }}>{getBreadcrumbLabel()}</span>
+                  {selectedMarket !== 'All' && selectedCategory !== 'All' && (
+                    <>
+                      <span>/</span>
+                      <span style={{ color: '#0f172a', fontWeight: 600 }}>{selectedMarket}</span>
+                    </>
+                  )}
+                </div>
+
+                <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.25 }}>
+                  {getFilteredHeading()}
                 </h2>
-                <p style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-                  {searchQuery && `Showing results for "${searchQuery}"`}
-                  {selectedMarket !== 'All' && ` in ${selectedMarket}`}
-                  {selectedCategory !== 'All' && ` • ${selectedCategory}`}
+
+                <p style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                  Showing <strong>{filteredProducts.length}</strong> verified{' '}
+                  {filteredProducts.length === 1 ? 'deal' : 'deals'}
+                  {selectedMarket !== 'All' ? ` from ${selectedMarket}` : ''}
+                  {searchQuery.trim() && selectedCategory !== 'All' ? ` in ${selectedCategory}` : ''}
                 </p>
               </div>
 
-              {/* Sort Dropdown & Reset */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem' }}>
-                  <ArrowUpDown size={15} color="#64748b" />
+              {/* Sort Dropdown & Clear Filters */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <label
+                  htmlFor="filtered-sort-select"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', color: '#64748b', fontWeight: 600 }}
+                >
+                  <span>Sort:</span>
                   <select
+                    id="filtered-sort-select"
                     value={sortOption}
                     onChange={(e) => setSortOption(e.target.value as SortOption)}
                     style={{
-                      padding: '6px 10px',
-                      borderRadius: '8px',
+                      padding: '7px 12px',
+                      borderRadius: '9px',
                       border: '1px solid var(--color-border)',
                       backgroundColor: '#ffffff',
-                      fontSize: '0.85rem',
-                      fontWeight: 600,
+                      color: '#0f172a',
+                      fontSize: '0.82rem',
+                      fontWeight: 700,
                       outline: 'none',
                       cursor: 'pointer'
                     }}
@@ -242,27 +352,38 @@ export const App: React.FC = () => {
                       </option>
                     ))}
                   </select>
-                </div>
+                </label>
 
                 <button
+                  type="button"
                   onClick={resetFilters}
                   style={{
-                    fontSize: '0.85rem',
+                    fontSize: '0.82rem',
                     fontWeight: 700,
-                    color: 'var(--color-jaipur-rose)',
-                    padding: '6px 12px',
-                    borderRadius: '8px',
-                    backgroundColor: 'var(--color-jaipur-rose-light)'
+                    color: '#334155',
+                    padding: '7px 14px',
+                    borderRadius: '9px',
+                    backgroundColor: '#ffffff',
+                    border: '1px solid var(--color-border)'
                   }}
                 >
-                  Reset
+                  Clear Filters
                 </button>
               </div>
             </div>
 
-            {/* Products Grid or Empty State */}
+            {/* Products Grid or Smart Empty State */}
             {filteredProducts.length === 0 ? (
-              <EmptyState searchQuery={searchQuery} onReset={resetFilters} />
+              <EmptyState
+                searchQuery={searchQuery}
+                selectedCategory={selectedCategory}
+                selectedMarket={selectedMarket}
+                categoryTotalCount={categoryTotalCount}
+                marketTotalCount={marketTotalCount}
+                onClearMarket={() => setSelectedMarket('All')}
+                onClearCategory={() => setSelectedCategory('All')}
+                onReset={resetFilters}
+              />
             ) : (
               <div className="products-grid">
                 {filteredProducts.map((product, idx) => {
@@ -272,9 +393,10 @@ export const App: React.FC = () => {
                       key={id}
                       product={product}
                       index={idx}
-                      onCardClick={() => setSelectedProduct(product)}
+                      onCardClick={() => handleOpenProduct(product)}
                       isWishlisted={wishlist.has(id)}
                       onToggleWishlist={() => toggleWishlist(id)}
+                      onAffiliateClick={handleAffiliateClick}
                     />
                   );
                 })}
@@ -299,9 +421,10 @@ export const App: React.FC = () => {
                 title="⚡ Trending Deals"
                 subtitle="Most popular offers on Amazon, Flipkart & Meesho right now"
                 products={trendingDeals}
-                onProductClick={setSelectedProduct}
+                onProductClick={handleOpenProduct}
                 wishlist={wishlist}
                 onToggleWishlist={toggleWishlist}
+                onAffiliateClick={handleAffiliateClick}
               />
             )}
 
@@ -311,10 +434,11 @@ export const App: React.FC = () => {
                 title="👑 Top Picks For You"
                 subtitle="Handpicked verified high-value deals"
                 products={topPicks}
-                onProductClick={setSelectedProduct}
+                onProductClick={handleOpenProduct}
                 wishlist={wishlist}
                 onToggleWishlist={toggleWishlist}
                 onViewAllClick={() => setOnlyTopPicks(true)}
+                onAffiliateClick={handleAffiliateClick}
               />
             )}
 
@@ -324,36 +448,56 @@ export const App: React.FC = () => {
                 title="🔥 Mega Discounts (40%+ Off)"
                 subtitle="Unbeatable price drops verified across partners"
                 products={bestDiscounts}
-                onProductClick={setSelectedProduct}
+                onProductClick={handleOpenProduct}
                 wishlist={wishlist}
                 onToggleWishlist={toggleWishlist}
+                onAffiliateClick={handleAffiliateClick}
               />
             )}
 
-            {/* 5. Main Product Discovery Grid */}
-            <div id="explore-deals" style={{ maxWidth: '1280px', margin: '30px auto 20px', padding: '0 16px' }}>
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '16px' }}>
+            {/* 5. Main Product Discovery Grid (3 Columns Desktop) */}
+            <div id="explore-deals" style={{ maxWidth: '1280px', margin: '26px auto 20px', padding: '0 16px' }}>
+              <div
+                style={{
+                  backgroundColor: '#ffffff',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: '14px',
+                  padding: '16px 20px',
+                  marginBottom: '18px',
+                  boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '12px'
+                }}
+              >
                 <div>
-                  <h2 style={{ fontSize: '1.25rem', fontWeight: 800 }}>
-                    🛍️ Explore All Deals
+                  <h2 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#0f172a' }}>
+                    Explore All Deals
                   </h2>
-                  <p style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-                    Ranked by smart algorithm, popularity &amp; discount
+                  <p style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
+                    Showing <strong>{filteredProducts.length}</strong> verified deals across Amazon, Flipkart, Meesho &amp; AJIO
                   </p>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <ArrowUpDown size={14} color="#64748b" />
+                <label
+                  htmlFor="home-sort-select"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', color: '#64748b', fontWeight: 600 }}
+                >
+                  <span>Sort:</span>
                   <select
+                    id="home-sort-select"
                     value={sortOption}
                     onChange={(e) => setSortOption(e.target.value as SortOption)}
                     style={{
-                      padding: '4px 8px',
-                      borderRadius: '6px',
+                      padding: '7px 12px',
+                      borderRadius: '9px',
                       border: '1px solid var(--color-border)',
                       backgroundColor: '#ffffff',
-                      fontSize: '0.8rem',
-                      fontWeight: 600,
+                      color: '#0f172a',
+                      fontSize: '0.82rem',
+                      fontWeight: 700,
                       outline: 'none',
                       cursor: 'pointer'
                     }}
@@ -364,7 +508,7 @@ export const App: React.FC = () => {
                       </option>
                     ))}
                   </select>
-                </div>
+                </label>
               </div>
 
               <div className="products-grid">
@@ -375,9 +519,10 @@ export const App: React.FC = () => {
                       key={id}
                       product={product}
                       index={idx}
-                      onCardClick={() => setSelectedProduct(product)}
+                      onCardClick={() => handleOpenProduct(product)}
                       isWishlisted={wishlist.has(id)}
                       onToggleWishlist={() => toggleWishlist(id)}
+                      onAffiliateClick={handleAffiliateClick}
                     />
                   );
                 })}
@@ -396,6 +541,7 @@ export const App: React.FC = () => {
         onToggleWishlist={() => {
           if (selectedProductId) toggleWishlist(selectedProductId);
         }}
+        onAffiliateClick={handleAffiliateClick}
       />
 
       {/* Legal & About Footer Page Modal */}
@@ -404,11 +550,27 @@ export const App: React.FC = () => {
         onClose={() => setSelectedFooterPage(null)}
       />
 
-      {/* Footer */}
+      {/* Original Dark Footer */}
       <Footer
         footerPages={footerPages}
         onSelectPage={setSelectedFooterPage}
         onNavigateInfoPage={navigateToInfoPage}
+        onSelectMarket={setSelectedMarket}
+        activityStats={activityStats}
+      />
+
+      {/* Mobile Bottom Navigation */}
+      <MobileBottomNav
+        isHomeActive={!isFiltering && !activeInfoPage}
+        onlyTopPicks={onlyTopPicks}
+        onlyWishlist={onlyWishlist}
+        wishlistCount={wishlist.size}
+        isRefreshing={isRefreshing}
+        onHomeClick={handleLogoClick}
+        onToggleTopPicks={() => setOnlyTopPicks(!onlyTopPicks)}
+        onFocusSearch={handleFocusSearch}
+        onToggleWishlist={() => setOnlyWishlist(!onlyWishlist)}
+        onRefresh={refresh}
       />
     </div>
   );

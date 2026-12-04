@@ -1,13 +1,14 @@
 :root {
-  --color-navy-dark: #0f111a;
-  --color-navy-surface: #181b26;
-  --color-navy-elevated: #222634;
+  --color-navy-dark: #0f172a;
+  --color-navy-darker: #0b101d;
+  --color-navy-surface: #1e293b;
+  --color-navy-elevated: #273449;
   --color-saffron: #f59e0b;
   --color-saffron-dark: #d97706;
-  --color-saffron-gold: #ffb020;
+  --color-saffron-gold: #fbbf24;
   --color-jaipur-rose: #e11d48;
   --color-jaipur-rose-light: #ffe4e6;
-  --color-surface: #f6f7f9;
+  --color-surface: #f1f5f9;
   --color-card: #ffffff;
   --color-text-main: #0f172a;
   --color-text-muted: #64748b;
@@ -16,8 +17,9 @@
   --color-discount-green: #16a34a;
   --color-discount-green-bg: #dcfce7;
   --color-amazon: #ff9900;
-  --color-flipkart: #2874f0;
-  --color-meesho: #8b2875;
+  --color-flipkart: #2563eb;
+  --color-meesho: #ec4899;
+  --color-ajio: #1e293b;
 }
 
 * {
@@ -75,7 +77,7 @@ button {
   scrollbar-width: none;
 }
 
-/* Responsive Product Grid */
+/* Original 3-Column Desktop Product Grid */
 .products-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -84,22 +86,147 @@ button {
 
 @media (min-width: 640px) {
   .products-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
   }
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 900px) {
   .products-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 20px;
   }
 }
 
-@media (min-width: 1280px) {
-  .products-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 22px;
+/* Header & Navigation Responsive Helpers */
+.top-announcement-checks {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .top-announcement-checks {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+}
+
+.header-main-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.header-search-wrap {
+  order: 3;
+  width: 100%;
+  flex: 1 1 100%;
+}
+
+.header-actions-wrap {
+  order: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (min-width: 900px) {
+  .header-main-row {
+    flex-wrap: nowrap;
+    gap: 20px;
+  }
+
+  .header-search-wrap {
+    order: 2;
+    width: auto;
+    flex: 1 1 auto;
+    max-width: 620px;
+  }
+
+  .header-actions-wrap {
+    order: 3;
+    gap: 10px;
+  }
+}
+
+.header-btn-text {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .header-btn-text {
+    display: inline-flex;
+  }
+}
+
+/* Footer Responsive Grids */
+.footer-highlights-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 34px;
+}
+
+@media (min-width: 640px) {
+  .footer-highlights-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .footer-highlights-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+.footer-main-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 28px;
+  margin-bottom: 32px;
+}
+
+@media (min-width: 640px) {
+  .footer-main-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .footer-main-grid {
+    grid-template-columns: 1.45fr 0.9fr 0.9fr 1.15fr;
+    gap: 32px;
+  }
+}
+
+/* Mobile Bottom Navigation */
+.mobile-bottom-nav {
+  display: flex;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 45;
+  background-color: var(--color-navy-dark);
+  border-top: 1px solid #1e293b;
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.2);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.mobile-footer-spacer {
+  padding-bottom: 74px;
+}
+
+@media (min-width: 768px) {
+  .mobile-bottom-nav {
+    display: none;
+  }
+
+  .mobile-footer-spacer {
+    padding-bottom: 24px;
   }
 }
 
@@ -131,10 +258,11 @@ button {
 
 /* Card hover micro-interaction */
 .product-card-hover {
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
 .product-card-hover:hover {
   transform: translateY(-3px);
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 12px 26px -6px rgba(15, 23, 42, 0.1), 0 6px 12px -4px rgba(15, 23, 42, 0.05);
+  border-color: #cbd5e1;
 }

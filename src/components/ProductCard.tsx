@@ -17,6 +17,7 @@ interface ProductCardProps {
   onCardClick: () => void;
   isWishlisted: boolean;
   onToggleWishlist: () => void;
+  onAffiliateClick?: () => void;
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({
@@ -24,7 +25,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   index,
   onCardClick,
   isWishlisted,
-  onToggleWishlist
+  onToggleWishlist,
+  onAffiliateClick
 }) => {
   const [imgError, setImgError] = useState(false);
 
@@ -43,9 +45,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const getMarketColor = (m: string) => {
     const lower = m.toLowerCase();
     if (lower.includes('amazon')) return '#FF9900';
-    if (lower.includes('flipkart')) return '#2874F0';
-    if (lower.includes('meesho')) return '#8B2875';
-    if (lower.includes('ajio')) return '#2C4152';
+    if (lower.includes('flipkart')) return '#2563EB';
+    if (lower.includes('meesho')) return '#DB2777';
+    if (lower.includes('ajio')) return '#1E293B';
     return '#F59E0B';
   };
 
@@ -61,7 +63,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         display: 'flex',
         flexDirection: 'column',
         cursor: 'pointer',
-        position: 'relative'
+        position: 'relative',
+        boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)'
       }}
     >
       {/* Image Container with Badges */}
@@ -69,7 +72,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         position: 'relative',
         width: '100%',
         aspectRatio: '1 / 1',
-        backgroundColor: '#f8fafc',
+        backgroundColor: '#ffffff',
+        borderBottom: '1px solid #f1f5f9',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -79,7 +83,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <img
             src={product.IMAGE}
             alt={product.NAME || 'Product'}
-            style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '8px' }}
+            style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '14px' }}
             loading="lazy"
             onError={() => setImgError(true)}
           />
@@ -100,15 +104,17 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         {/* Marketplace Tag (Top Left) */}
         <div style={{
           position: 'absolute',
-          top: '8px',
-          left: '8px',
+          top: '10px',
+          left: '10px',
           backgroundColor: getMarketColor(market),
           color: '#ffffff',
-          fontSize: '0.65rem',
-          fontWeight: 700,
-          padding: '2px 8px',
+          fontSize: '0.64rem',
+          fontWeight: 800,
+          letterSpacing: '0.4px',
+          textTransform: 'uppercase',
+          padding: '3px 8px',
           borderRadius: '6px',
-          boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+          boxShadow: '0 2px 5px rgba(0,0,0,0.12)'
         }}>
           {market}
         </div>
@@ -117,13 +123,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         {top && (
           <div style={{
             position: 'absolute',
-            bottom: '8px',
-            left: '8px',
+            bottom: '10px',
+            left: '10px',
             background: 'linear-gradient(90deg, #F59E0B, #E11D48)',
             color: '#ffffff',
-            fontSize: '0.65rem',
+            fontSize: '0.64rem',
             fontWeight: 800,
-            padding: '2px 8px',
+            padding: '3px 8px',
             borderRadius: '6px',
             display: 'flex',
             alignItems: 'center',
@@ -136,27 +142,30 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
         {/* Wishlist Button (Top Right) */}
         <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
             onToggleWishlist();
           }}
+          aria-label={isWishlisted ? 'Remove from Wishlist' : 'Save to Wishlist'}
           title="Save to Wishlist"
           style={{
             position: 'absolute',
-            top: '8px',
-            right: '8px',
-            width: '30px',
-            height: '30px',
+            top: '10px',
+            right: '10px',
+            width: '32px',
+            height: '32px',
             borderRadius: '50%',
-            backgroundColor: 'rgba(255, 255, 255, 0.9)',
+            backgroundColor: 'rgba(255, 255, 255, 0.96)',
+            border: '1px solid #e2e8f0',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            boxShadow: '0 2px 6px rgba(0,0,0,0.1)'
+            boxShadow: '0 2px 6px rgba(15, 23, 42, 0.08)'
           }}
         >
           <Heart
-            size={16}
+            size={15}
             fill={isWishlisted ? '#E11D48' : 'none'}
             color={isWishlisted ? '#E11D48' : '#64748b'}
           />
@@ -250,24 +259,35 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             href={product.LINK!}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onAffiliateClick?.();
+            }}
             style={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               gap: '6px',
               width: '100%',
-              height: '34px',
+              height: '38px',
               backgroundColor: 'var(--color-saffron)',
-              color: '#ffffff',
+              color: '#0f172a',
               borderRadius: '8px',
-              fontSize: '0.8rem',
-              fontWeight: 700,
+              fontSize: '0.82rem',
+              fontWeight: 800,
               transition: 'background-color 0.15s ease',
               textDecoration: 'none'
             }}
-            onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.backgroundColor = 'var(--color-saffron-dark)')}
-            onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.backgroundColor = 'var(--color-saffron)')}
+            onMouseEnter={(e) => {
+              const el = e.currentTarget as HTMLElement;
+              el.style.backgroundColor = 'var(--color-saffron-dark)';
+              el.style.color = '#ffffff';
+            }}
+            onMouseLeave={(e) => {
+              const el = e.currentTarget as HTMLElement;
+              el.style.backgroundColor = 'var(--color-saffron)';
+              el.style.color = '#0f172a';
+            }}
           >
             <span>Buy Now</span>
             <ExternalLink size={13} />

@@ -166,3 +166,18 @@ export function navigateToPath(path: string, replace = false): void {
     window.history.pushState({ path: target }, '', target);
   }
 }
+
+export function parseQueryFilterParams(search: string): {
+  category: string | null;
+  store: string | null;
+} {
+  if (!search) return { category: null, store: null };
+  try {
+    const params = new URLSearchParams(search);
+    const category = params.get('category')?.trim() || null;
+    const store = (params.get('store') || params.get('market'))?.trim() || null;
+    return { category, store };
+  } catch {
+    return { category: null, store: null };
+  }
+}

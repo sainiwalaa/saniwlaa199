@@ -1,241 +1,361 @@
 import React, { useRef } from 'react';
-import { Search, X, Heart, RefreshCw, ShoppingBag, Sparkles } from 'lucide-react';
+import { Search, X, Heart, RefreshCw, ShoppingBag, Flame, Check } from 'lucide-react';
 
 interface HeaderProps {
   searchQuery: string;
   onSearchChange: (q: string) => void;
-  selectedMarket: string;
-  onMarketChange: (m: string) => void;
   wishlistCount: number;
   onlyWishlist: boolean;
   onToggleWishlist: () => void;
   isRefreshing: boolean;
   onRefresh: () => void;
   onLogoClick: () => void;
+  searchInputRef?: React.RefObject<HTMLInputElement>;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   searchQuery,
   onSearchChange,
-  selectedMarket,
-  onMarketChange,
   wishlistCount,
   onlyWishlist,
   onToggleWishlist,
   isRefreshing,
   onRefresh,
-  onLogoClick
+  onLogoClick,
+  searchInputRef: externalSearchRef
 }) => {
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  const internalRef = useRef<HTMLInputElement>(null);
+  const searchInputRef = externalSearchRef || internalRef;
 
-  const markets = [
-    { id: 'All', label: 'All Deals', color: '#F59E0B' },
-    { id: 'Amazon', label: 'Amazon', color: '#FF9900' },
-    { id: 'Flipkart', label: 'Flipkart', color: '#2874F0' },
-    { id: 'Meesho', label: 'Meesho', color: '#8B2875' },
-    { id: 'AJIO', label: 'AJIO', color: '#2C4152' }
-  ];
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (searchQuery.trim()) {
+      onSearchChange(searchQuery);
+    } else {
+      searchInputRef.current?.focus();
+    }
+  };
 
   return (
-    <header style={{ backgroundColor: 'var(--color-navy-dark)', color: '#ffffff', boxShadow: '0 4px 20px rgba(0,0,0,0.15)' }}>
-      {/* Top Banner Accent */}
-      <div style={{ height: '3px', background: 'linear-gradient(90deg, #F59E0B, #E11D48, #F59E0B)' }} />
+    <header style={{ backgroundColor: 'var(--color-navy-dark)', color: '#ffffff' }}>
+      {/* Original Top Amber Announcement Bar */}
+      <div
+        style={{
+          backgroundColor: '#f59e0b',
+          color: '#0f172a',
+          borderBottom: '1px solid #d97706'
+        }}
+      >
+        <div
+          style={{
+            maxWidth: '1280px',
+            margin: '0 auto',
+            padding: '5px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            fontSize: '0.75rem'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                backgroundColor: '#0f172a',
+                color: '#fbbf24',
+                fontWeight: 800,
+                fontSize: '0.68rem',
+                padding: '2px 9px',
+                borderRadius: '999px',
+                whiteSpace: 'nowrap',
+                flexShrink: 0
+              }}
+            >
+              <Flame size={11} fill="#fbbf24" color="#fbbf24" />
+              <span>LIVE OFFERS</span>
+            </span>
+            <span
+              style={{
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis'
+              }}
+            >
+              Amazon, Flipkart &amp; Meesho ke behtareen products aur verified deals ek jagah!
+            </span>
+          </div>
 
-      <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '12px 16px 8px' }}>
-        {/* Top Branding Row */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', marginBottom: '10px' }}>
-          {/* Logo & Taglines */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }} onClick={onLogoClick}>
-            <div style={{
-              width: '42px',
-              height: '42px',
-              borderRadius: '12px',
-              background: 'linear-gradient(135deg, #F59E0B, #E11D48)',
+          <div className="top-announcement-checks" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <Check size={13} strokeWidth={2.8} /> 100% Verified Deals
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <Check size={13} strokeWidth={2.8} /> Direct Store Links
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <Check size={13} strokeWidth={2.8} /> Zero Extra Fees
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Dark Navy Header Bar */}
+      <div style={{ maxWidth: '1280px', margin: '0 auto', padding: '12px 16px' }}>
+        <div className="header-main-row">
+          {/* Brand Logo */}
+          <button
+            type="button"
+            onClick={onLogoClick}
+            aria-label="SAINIWALAA Deals Home"
+            style={{
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 4px 12px rgba(245, 158, 11, 0.3)'
-            }}>
-              <ShoppingBag size={22} color="#ffffff" />
+              gap: '10px',
+              textAlign: 'left',
+              color: '#ffffff',
+              flexShrink: 0
+            }}
+          >
+            <div
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '11px',
+                background: 'linear-gradient(135deg, #fbbf24, #f59e0b)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 4px 12px rgba(245, 158, 11, 0.28)',
+                flexShrink: 0
+              }}
+            >
+              <ShoppingBag size={21} color="#0f172a" strokeWidth={2.2} />
             </div>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                <span style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--color-saffron-gold)', letterSpacing: '0.5px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span
+                  style={{
+                    fontSize: '1.25rem',
+                    fontWeight: 800,
+                    color: '#ffffff',
+                    letterSpacing: '0.3px',
+                    lineHeight: 1.1
+                  }}
+                >
                   SAINIWALAA
                 </span>
-                <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#ffffff', letterSpacing: '0.5px' }}>
+                <span
+                  style={{
+                    fontSize: '0.65rem',
+                    fontWeight: 900,
+                    backgroundColor: '#f59e0b',
+                    color: '#0f172a',
+                    padding: '2px 7px',
+                    borderRadius: '5px',
+                    letterSpacing: '0.5px',
+                    lineHeight: 1.2
+                  }}
+                >
                   DEALS
                 </span>
-                <span style={{
-                  fontSize: '0.65rem',
-                  fontWeight: 700,
-                  backgroundColor: '#E11D48',
-                  color: '#ffffff',
-                  padding: '2px 6px',
-                  borderRadius: '6px',
-                  marginLeft: '4px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '3px'
-                }}>
-                  <Sparkles size={10} /> VERIFIED
-                </span>
               </div>
-              <div style={{ fontSize: '0.75rem', color: '#cbd5e1', fontWeight: 500 }}>
+              <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 500 }}>
                 Best Deals, Smart Shopping
               </div>
             </div>
-          </div>
+          </button>
 
-          {/* Action Buttons: Wishlist & Refresh */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {/* Search Bar with Integrated Amber Search Button */}
+          <form onSubmit={handleSearchSubmit} className="header-search-wrap">
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                height: '44px',
+                backgroundColor: 'var(--color-navy-surface)',
+                border: '1px solid #334155',
+                borderRadius: '10px',
+                overflow: 'hidden'
+              }}
+            >
+              <div
+                style={{
+                  paddingLeft: '14px',
+                  paddingRight: '8px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  color: '#94a3b8',
+                  flexShrink: 0
+                }}
+              >
+                <Search size={17} color="#f59e0b" />
+              </div>
+
+              <input
+                ref={searchInputRef}
+                id="main-deal-search-input"
+                type="text"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Search deals across Amazon, Flipkart, Meesho... (e.g. kurti, shoes, under 500)"
+                aria-label="Search deals"
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  height: '100%',
+                  background: 'transparent',
+                  border: 'none',
+                  outline: 'none',
+                  color: '#ffffff',
+                  fontSize: '0.88rem',
+                  fontFamily: 'inherit'
+                }}
+              />
+
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSearchChange('');
+                    searchInputRef.current?.focus();
+                  }}
+                  aria-label="Clear search"
+                  style={{
+                    color: '#94a3b8',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '0 10px',
+                    height: '100%'
+                  }}
+                >
+                  <X size={16} />
+                </button>
+              )}
+
+              <button
+                type="submit"
+                style={{
+                  height: '100%',
+                  padding: '0 18px',
+                  backgroundColor: '#f59e0b',
+                  color: '#0f172a',
+                  fontSize: '0.86rem',
+                  fontWeight: 800,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0
+                }}
+              >
+                <Search size={15} strokeWidth={2.5} />
+                <span>Search</span>
+              </button>
+            </div>
+          </form>
+
+          {/* Right Action Buttons: Sync Deals & Saved Wishlist */}
+          <div className="header-actions-wrap">
             <button
+              type="button"
+              onClick={onRefresh}
+              disabled={isRefreshing}
+              title="Sync Deals from Google Sheets"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '7px',
+                height: '42px',
+                padding: '0 14px',
+                borderRadius: '10px',
+                backgroundColor: 'var(--color-navy-surface)',
+                border: '1px solid #334155',
+                color: '#e2e8f0',
+                fontSize: '0.8rem',
+                fontWeight: 600,
+                cursor: isRefreshing ? 'wait' : 'pointer',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              <RefreshCw
+                size={15}
+                style={{ animation: isRefreshing ? 'spin 1s linear infinite' : 'none' }}
+              />
+              <span className="header-btn-text">{isRefreshing ? 'Syncing...' : 'Sync Deals'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={onToggleWishlist}
               title="Saved Wishlist"
               style={{
                 position: 'relative',
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                width: '38px',
-                height: '38px',
+                gap: '8px',
+                height: '42px',
+                padding: '0 14px',
                 borderRadius: '10px',
-                backgroundColor: onlyWishlist ? '#E11D48' : 'var(--color-navy-surface)',
+                backgroundColor: onlyWishlist ? '#e11d48' : 'var(--color-navy-surface)',
+                border: `1px solid ${onlyWishlist ? '#fb7185' : '#334155'}`,
                 color: '#ffffff',
-                transition: 'all 0.2s ease'
+                whiteSpace: 'nowrap',
+                transition: 'all 0.15s ease'
               }}
             >
-              <Heart size={18} fill={onlyWishlist ? '#ffffff' : 'none'} color={onlyWishlist ? '#ffffff' : '#f8fafc'} />
+              <Heart
+                size={16}
+                fill={onlyWishlist ? '#ffffff' : 'none'}
+                color={onlyWishlist ? '#ffffff' : '#cbd5e1'}
+              />
+              <span
+                className="header-btn-text"
+                style={{
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                  lineHeight: 1.15,
+                  textAlign: 'left'
+                }}
+              >
+                <span style={{ fontSize: '0.64rem', color: onlyWishlist ? '#ffe4e6' : '#94a3b8', fontWeight: 500 }}>
+                  Saved
+                </span>
+                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#ffffff' }}>
+                  Wishlist ({wishlistCount})
+                </span>
+              </span>
               {wishlistCount > 0 && (
-                <span style={{
-                  position: 'absolute',
-                  top: '-4px',
-                  right: '-4px',
-                  backgroundColor: '#F59E0B',
-                  color: '#0f111a',
-                  fontSize: '0.7rem',
-                  fontWeight: 800,
-                  width: '18px',
-                  height: '18px',
-                  borderRadius: '50%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.2)'
-                }}>
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: '-5px',
+                    right: '-5px',
+                    backgroundColor: '#f59e0b',
+                    color: '#0f172a',
+                    fontSize: '0.68rem',
+                    fontWeight: 800,
+                    minWidth: '18px',
+                    height: '18px',
+                    padding: '0 4px',
+                    borderRadius: '999px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: '0 2px 6px rgba(0,0,0,0.25)'
+                  }}
+                >
                   {wishlistCount}
                 </span>
               )}
             </button>
-
-            <button
-              onClick={onRefresh}
-              disabled={isRefreshing}
-              title="Refresh Deals from Google Sheets"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: '38px',
-                height: '38px',
-                borderRadius: '10px',
-                backgroundColor: 'var(--color-navy-surface)',
-                color: '#ffffff',
-                cursor: isRefreshing ? 'wait' : 'pointer'
-              }}
-            >
-              <RefreshCw size={18} className={isRefreshing ? 'animate-spin' : ''} style={{ animation: isRefreshing ? 'spin 1s linear infinite' : 'none' }} />
-            </button>
           </div>
-        </div>
-
-        {/* Real Marketplace Search Input */}
-        <div style={{ position: 'relative', marginBottom: '10px' }}>
-          <div style={{
-            position: 'absolute',
-            left: '14px',
-            top: '50%',
-            transform: 'translateY(-50%)',
-            pointerEvents: 'none',
-            display: 'flex',
-            alignItems: 'center'
-          }}>
-            <Search size={18} color="#F59E0B" />
-          </div>
-          <input
-            ref={searchInputRef}
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search Kurti, Shoes, Mobiles, Amazon, Meesho, Cotton..."
-            style={{
-              width: '100%',
-              height: '44px',
-              padding: '0 40px 0 42px',
-              borderRadius: '12px',
-              border: '1px solid #334155',
-              backgroundColor: 'var(--color-navy-surface)',
-              color: '#ffffff',
-              fontSize: '0.9rem',
-              outline: 'none',
-              boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.2)',
-              transition: 'border-color 0.2s ease'
-            }}
-            onFocus={(e) => (e.target.style.borderColor = '#F59E0B')}
-            onBlur={(e) => (e.target.style.borderColor = '#334155')}
-          />
-          {searchQuery && (
-            <button
-              onClick={() => {
-                onSearchChange('');
-                searchInputRef.current?.focus();
-              }}
-              style={{
-                position: 'absolute',
-                right: '12px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                color: '#94a3b8',
-                display: 'flex',
-                alignItems: 'center',
-                padding: '4px'
-              }}
-            >
-              <X size={16} />
-            </button>
-          )}
-        </div>
-
-        {/* Marketplace Filter Pills */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          overflowX: 'auto',
-          paddingBottom: '4px'
-        }} className="no-scrollbar">
-          {markets.map(m => {
-            const isSelected = selectedMarket.toLowerCase() === m.id.toLowerCase();
-            return (
-              <button
-                key={m.id}
-                onClick={() => onMarketChange(m.id)}
-                style={{
-                  padding: '6px 14px',
-                  borderRadius: '20px',
-                  fontSize: '0.8rem',
-                  fontWeight: isSelected ? 700 : 500,
-                  whiteSpace: 'nowrap',
-                  backgroundColor: isSelected ? m.color : 'var(--color-navy-elevated)',
-                  color: '#ffffff',
-                  border: isSelected ? '1px solid rgba(255,255,255,0.4)' : '1px solid transparent',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                {m.label}
-              </button>
-            );
-          })}
         </div>
       </div>
     </header>

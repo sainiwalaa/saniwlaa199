@@ -24,6 +24,7 @@ import {
   getProductPath,
   InfoPageSlug,
   navigateToPath,
+  parseQueryFilterParams,
   parseRouteFromPathname
 } from '../utils/urlUtils';
 
@@ -47,9 +48,19 @@ export function useDeals() {
 
   const initialRoute =
     typeof window !== 'undefined' ? parseRouteFromPathname(window.location.pathname) : null;
+  const initialQueryFilters =
+    typeof window !== 'undefined' && initialRoute?.type === 'home'
+      ? parseQueryFilterParams(window.location.search)
+      : { category: null, store: null };
 
   const pendingRouteRef = useRef<AppRoute | null>(
-    initialRoute && initialRoute.type !== 'page' ? initialRoute : null
+    initialRoute && initialRoute.type !== 'page'
+      ? initialRoute.type === 'home' && initialQueryFilters.category
+        ? { type: 'category', param: initialQueryFilters.category }
+        : initialRoute.type !== 'home'
+          ? initialRoute
+          : null
+      : null
   );
 
   const [apiData, setApiData] = useState<ApiResponse | null>(initialCache);
@@ -60,7 +71,13 @@ export function useDeals() {
   // Filters & State
   const [searchQuery, setSearchQueryState] = useState('');
   const [selectedCategory, setSelectedCategoryState] = useState('All');
-  const [selectedMarket, setSelectedMarketState] = useState('All');
+  const [selectedMarket, setSelectedMarketState] = useState(() => {
+    if (initialQueryFilters.store) {
+      const normalized = normalizeMarket(initialQueryFilters.store);
+      if (normalized && normalized !== 'Online') return normalized;
+    }
+    return 'All';
+  });
   const [sortOption, setSortOption] = useState<SortOption>('smart');
   const [onlyTopPicks, setOnlyTopPicksState] = useState(false);
   const [onlyWishlist, setOnlyWishlistState] = useState(false);
@@ -142,17 +159,48 @@ export function useDeals() {
     return (apiData?.footer || []).filter(f => String(f.SHOW).toUpperCase() !== 'NO');
   }, [apiData]);
 
-  // Dynamic unique categories list
+  // Dynamic categories list preserving Google Sheet header order first, then extra product categories
   const categories = useMemo(() => {
-    const set = new Set<string>();
+    const ordered: string[] = [];
+    const seenLower = new Set<string>();
+
     headerCategories.forEach(h => {
-      if (h.CATEGORY?.trim()) set.add(h.CATEGORY.trim());
+      const clean = (h.CATEGORY || '').trim();
+      const lower = clean.toLowerCase();
+      if (clean && !seenLower.has(lower)) {
+        seenLower.add(lower);
+        ordered.push(clean);
+      }
     });
+
+    const extra: string[] = [];
     allProducts.forEach(p => {
-      getCategories(p).forEach(c => set.add(c));
+      getCategories(p).forEach(c => {
+        const clean = c.trim();
+        const lower = clean.toLowerCase();
+        if (clean && !seenLower.has(lower)) {
+          seenLower.add(lower);
+          extra.push(clean);
+        }
+      });
     });
-    return ['All', ...Array.from(set).sort()];
+
+    extra.sort((a, b) => a.localeCompare(b));
+    return ['All', ...ordered, ...extra];
   }, [headerCategories, allProducts]);
+
+  const marketCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      All: allProducts.length
+    };
+    allProducts.forEach(p => {
+      const norm = normalizeMarket(p.MARKET);
+      if (norm && norm !== 'Online') {
+        counts[norm] = (counts[norm] || 0) + 1;
+      }
+    });
+    return counts;
+  }, [allProducts]);
 
   const liveMarkets = useMemo(() => {
     const set = new Set<string>();
@@ -407,6 +455,7 @@ export function useDeals() {
     footerPages,
     categories,
     liveMarkets,
+    marketCounts,
     isKnownCategory,
     // Filters
     searchQuery,
