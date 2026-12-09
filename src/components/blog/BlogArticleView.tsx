@@ -18,7 +18,8 @@ import {
   BookOpen,
   ArrowRight,
   Link2,
-  Compass
+  Compass,
+  ListOrdered
 } from 'lucide-react';
 
 interface BlogArticleViewProps {
@@ -114,6 +115,11 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
     item => item.slug !== article.slug && !article.relatedSlugs.includes(item.slug)
   ).slice(0, 2);
 
+  const scrollToSection = (sectionId: string) => {
+    const el = document.getElementById(sectionId);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
     <div style={{ width: '100%' }}>
       {/* Full-Width Colorful Article Hero Band */}
@@ -197,7 +203,7 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
               color: '#ffffff',
               lineHeight: 1.32,
               marginBottom: '16px',
-              maxWidth: '980px'
+              maxWidth: '1040px'
             }}
           >
             {article.title}
@@ -229,8 +235,86 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
         </div>
       </div>
 
-      {/* Full-Width Responsive 2-Column Layout (Comfortable Reading Column + Desktop Sidebar) */}
+      {/* Full-Width Responsive Article Layout (Left TOC Rail on >=1480px + Comfortable Reading Column + Right Sidebar) */}
       <div className="blog-container blog-article-layout">
+        {/* Left Sticky Table-of-Contents Rail (visible on large desktop screens >=1480px) */}
+        <aside className="blog-article-toc" aria-label="लेख अनुक्रमणिका">
+          <div
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '18px',
+              border: '1px solid #e2e8f0',
+              padding: '18px',
+              boxShadow: '0 6px 20px rgba(15, 23, 42, 0.04)'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+              <ListOrdered size={17} color="#d97706" />
+              <h2 style={{ fontSize: '0.94rem', fontWeight: 800, color: '#0f172a' }}>
+                इस लेख में पढ़ें
+              </h2>
+            </div>
+            <nav style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              {article.sections.map((section, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => scrollToSection(`blog-sec-${idx}`)}
+                  style={{
+                    textAlign: 'left',
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                    color: '#334155',
+                    backgroundColor: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '9px',
+                    padding: '8px 10px',
+                    lineHeight: 1.45
+                  }}
+                >
+                  {idx + 1}. {section.heading}
+                </button>
+              ))}
+              {article.tips.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('blog-sec-tips')}
+                  style={{
+                    textAlign: 'left',
+                    fontSize: '0.8rem',
+                    fontWeight: 700,
+                    color: '#166534',
+                    backgroundColor: '#f0fdf4',
+                    border: '1px solid #bbf7d0',
+                    borderRadius: '9px',
+                    padding: '8px 10px',
+                    lineHeight: 1.45
+                  }}
+                >
+                  उपयोगी टिप्स और जरूरी बातें
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => scrollToSection('blog-sec-links')}
+                style={{
+                  textAlign: 'left',
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  color: '#92400e',
+                  backgroundColor: '#fffbeb',
+                  border: '1px solid #fde68a',
+                  borderRadius: '9px',
+                  padding: '8px 10px',
+                  lineHeight: 1.45
+                }}
+              >
+                आधिकारिक वेबसाइट लिंक्स
+              </button>
+            </nav>
+          </div>
+        </aside>
+
         {/* Main Reading Column */}
         <article
           style={{
@@ -308,7 +392,7 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
               {/* Structured Article Sections (H2 / H3 / Steps / Bullets) */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '30px' }}>
                 {article.sections.map((section, idx) => (
-                  <section key={idx}>
+                  <section key={idx} id={`blog-sec-${idx}`} style={{ scrollMarginTop: '92px' }}>
                     <h2
                       style={{
                         fontSize: 'clamp(1.16rem, 1.8vw, 1.38rem)',
@@ -471,7 +555,9 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
               {/* Useful Tips & Important Notes */}
               {article.tips.length > 0 && (
                 <section
+                  id="blog-sec-tips"
                   style={{
+                    scrollMarginTop: '92px',
                     marginTop: '32px',
                     backgroundColor: '#f0fdf4',
                     border: '1px solid #86efac',
@@ -510,7 +596,7 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
               )}
 
               {/* Verified Official Website Links */}
-              <section style={{ marginTop: '32px' }}>
+              <section id="blog-sec-links" style={{ marginTop: '32px', scrollMarginTop: '92px' }}>
                 <h2 style={{ fontSize: '1.16rem', fontWeight: 800, color: '#0f172a', marginBottom: '14px' }}>
                   आधिकारिक वेबसाइट लिंक्स (Verified Links)
                 </h2>

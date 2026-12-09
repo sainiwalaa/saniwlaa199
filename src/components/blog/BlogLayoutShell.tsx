@@ -57,10 +57,10 @@ export const BlogLayoutShell: React.FC<BlogLayoutShellProps> = ({ onBack, childr
                 <BookOpen size={19} color="#0f172a" />
               </div>
               <div style={{ textAlign: 'right', minWidth: 0 }}>
-                <div style={{ fontSize: '1rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.15 }}>
+                <div className="blog-brand-title">
                   SAINIWALAA <span style={{ color: '#fbbf24' }}>ज्ञान ब्लॉग</span>
                 </div>
-                <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 500 }}>
+                <div className="blog-brand-subtitle">
                   उपयोगी वेबसाइट्स और सरकारी सेवाएँ
                 </div>
               </div>
