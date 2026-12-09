@@ -14,10 +14,25 @@ import { Footer } from './components/Footer';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { LoadingSkeleton } from './components/LoadingSkeleton';
 import { EmptyState } from './components/EmptyState';
+import { BlogLayoutShell } from './components/blog/BlogLayoutShell';
+import { BlogHomeView } from './components/blog/BlogHomeView';
+import { BlogArticleView } from './components/blog/BlogArticleView';
+import { getBlogArticleBySlug } from './data/blogData';
 import { Product, SortOption } from './types/deals';
 import { getStableId } from './utils/productUtils';
+import {
+  AppRoute,
+  getBlogArticlePath,
+  getResourcesPath,
+  navigateToPath,
+  parseRouteFromPathname
+} from './utils/urlUtils';
 import { filterAndRankProducts } from './services/rankingService';
-import { updateDocumentSeo } from './services/seoService';
+import {
+  updateBlogArticleSeo,
+  updateBlogIndexSeo,
+  updateDocumentSeo
+} from './services/seoService';
 import {
   getSiteActivity,
   recordMarketplaceClick,
@@ -27,7 +42,11 @@ import {
 } from './services/activityService';
 import { AlertCircle } from 'lucide-react';
 
-export const App: React.FC = () => {
+interface DealsWorkspaceProps {
+  onNavigateResources: () => void;
+}
+
+const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({ onNavigateResources }) => {
   const {
     isLoading,
     isRefreshing,
@@ -555,6 +574,7 @@ export const App: React.FC = () => {
         footerPages={footerPages}
         onSelectPage={setSelectedFooterPage}
         onNavigateInfoPage={navigateToInfoPage}
+        onNavigateResources={onNavigateResources}
         onSelectMarket={setSelectedMarket}
         activityStats={activityStats}
       />
@@ -574,4 +594,85 @@ export const App: React.FC = () => {
       />
     </div>
   );
+};
+
+export const App: React.FC = () => {
+  const [route, setRoute] = useState<AppRoute>(() =>
+    typeof window !== 'undefined' ? parseRouteFromPathname(window.location.pathname) : { type: 'home' }
+  );
+
+  // Track internal SPA navigation depth so Blog Back button uses browser history when prior page exists
+  const inAppHistoryRef = useRef<number>(0);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      inAppHistoryRef.current = Math.max(0, inAppHistoryRef.current - 1);
+      setRoute(parseRouteFromPathname(window.location.pathname));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    if (route.type === 'resources') {
+      updateBlogIndexSeo();
+    } else if (route.type === 'blog') {
+      updateBlogArticleSeo(getBlogArticleBySlug(route.slug));
+    }
+  }, [route]);
+
+  const navigateToResources = () => {
+    inAppHistoryRef.current += 1;
+    navigateToPath(getResourcesPath());
+    setRoute({ type: 'resources' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const navigateToBlogArticle = (slug: string) => {
+    inAppHistoryRef.current += 1;
+    navigateToPath(getBlogArticlePath(slug));
+    setRoute({ type: 'blog', slug });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleBlogBack = () => {
+    const hasSameOriginReferrer =
+      typeof document !== 'undefined' &&
+      Boolean(document.referrer) &&
+      document.referrer.startsWith(window.location.origin);
+
+    if (inAppHistoryRef.current > 0 || (hasSameOriginReferrer && window.history.length > 1)) {
+      window.history.back();
+      return;
+    }
+
+    navigateToPath('/');
+    setRoute({ type: 'home' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  if (route.type === 'resources') {
+    return (
+      <BlogLayoutShell onBack={handleBlogBack}>
+        <BlogHomeView onOpenArticle={navigateToBlogArticle} />
+      </BlogLayoutShell>
+    );
+  }
+
+  if (route.type === 'blog') {
+    return (
+      <BlogLayoutShell onBack={handleBlogBack}>
+        <BlogArticleView
+          slug={route.slug}
+          onBack={handleBlogBack}
+          onOpenArticle={navigateToBlogArticle}
+          onOpenResourcesIndex={navigateToResources}
+        />
+      </BlogLayoutShell>
+    );
+  }
+
+  return <DealsWorkspace onNavigateResources={navigateToResources} />;
 };

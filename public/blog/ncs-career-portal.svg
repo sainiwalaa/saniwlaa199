@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450" role="img" aria-label="National Career Service और Private Job Websites गाइड">
+  <defs>
+    <linearGradient id="bg4" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#134e4a"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" rx="24" fill="url(#bg4)"/>
+  <circle cx="670" cy="100" r="130" fill="#14b8a6" opacity="0.16"/>
+  <rect x="64" y="68" width="260" height="36" rx="18" fill="#14b8a6" opacity="0.2" stroke="#2dd4bf" stroke-width="1.5"/>
+  <text x="194" y="91" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#99f6e4">CAREER &amp; JOB SEARCH</text>
+  <rect x="64" y="135" width="400" height="235" rx="18" fill="#131c31" stroke="#334155" stroke-width="2"/>
+  <text x="264" y="190" text-anchor="middle" font-family="sans-serif" font-size="22" font-weight="800" fill="#fbbf24">National Career Service</text>
+  <text x="264" y="224" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="600" fill="#cbd5e1">ncs.gov.in • Free Job Seeker Portal</text>
+  <rect x="102" y="258" width="146" height="46" rx="10" fill="#1e293b" stroke="#2dd4bf" stroke-width="1.5"/>
+  <text x="175" y="286" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#99f6e4">Govt &amp; Private</text>
+  <rect x="272" y="258" width="154" height="46" rx="10" fill="#1e293b" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="349" y="286" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#fbbf24">Verified Portals</text>
+  <circle cx="605" cy="240" r="88" fill="#1e293b" stroke="#2dd4bf" stroke-width="4"/>
+  <circle cx="595" cy="230" r="38" fill="none" stroke="#fbbf24" stroke-width="8"/>
+  <line x1="622" y1="258" x2="655" y2="292" stroke="#fbbf24" stroke-width="10" stroke-linecap="round"/>
+</svg>

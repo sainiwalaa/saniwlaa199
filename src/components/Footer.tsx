@@ -1,7 +1,7 @@
 import React from 'react';
 import { FooterItem } from '../types/deals';
 import { INFO_PAGES_META } from '../data/sitePages';
-import { getInfoPagePath, INFO_PAGE_SLUGS, InfoPageSlug } from '../utils/urlUtils';
+import { getInfoPagePath, getResourcesPath, INFO_PAGE_SLUGS, InfoPageSlug } from '../utils/urlUtils';
 import { SiteActivityStats } from '../services/activityService';
 import {
   ShoppingBag,
@@ -18,6 +18,7 @@ interface FooterProps {
   footerPages: FooterItem[];
   onSelectPage: (p: FooterItem) => void;
   onNavigateInfoPage: (slug: InfoPageSlug) => void;
+  onNavigateResources: () => void;
   onSelectMarket: (market: string) => void;
   activityStats: SiteActivityStats;
 }
@@ -75,6 +76,7 @@ export const Footer: React.FC<FooterProps> = ({
   footerPages,
   onSelectPage,
   onNavigateInfoPage,
+  onNavigateResources,
   onSelectMarket,
   activityStats
 }) => {
@@ -345,6 +347,24 @@ export const Footer: React.FC<FooterProps> = ({
                   </a>
                 );
               })}
+
+              <a
+                href={getResourcesPath()}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigateResources();
+                }}
+                style={{
+                  color: '#f59e0b',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  transition: 'color 0.15s ease'
+                }}
+                onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = '#fde68a')}
+                onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = '#f59e0b')}
+              >
+                Blog &amp; Useful Websites
+              </a>
 
               {extraSheetPages.map((page, idx) => (
                 <button

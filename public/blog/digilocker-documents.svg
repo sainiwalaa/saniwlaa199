@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450" role="img" aria-label="DigiLocker से Documents डाउनलोड करने की गाइड">
+  <defs>
+    <linearGradient id="bg6" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" rx="24" fill="url(#bg6)"/>
+  <circle cx="660" cy="105" r="135" fill="#38bdf8" opacity="0.16"/>
+  <rect x="64" y="68" width="245" height="36" rx="18" fill="#0284c7" opacity="0.24" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="186" y="91" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#bae6fd">DIGITAL DOCUMENTS • INDIA</text>
+  <rect x="64" y="135" width="390" height="235" rx="18" fill="#131c31" stroke="#334155" stroke-width="2"/>
+  <text x="259" y="186" text-anchor="middle" font-family="sans-serif" font-size="22" font-weight="800" fill="#fbbf24">digilocker.gov.in</text>
+  <rect x="94" y="212" width="102" height="62" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="145" y="248" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#e0f2fe">Aadhaar</text>
+  <rect x="208" y="212" width="102" height="62" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="259" y="248" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#e0f2fe">PAN Card</text>
+  <rect x="322" y="212" width="102" height="62" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="373" y="248" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#e0f2fe">Marksheet</text>
+  <rect x="94" y="294" width="330" height="44" rx="10" fill="#16a34a" opacity="0.22" stroke="#4ade80" stroke-width="1.5"/>
+  <text x="259" y="321" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#86efac">Issued Documents • Valid Digital PDF</text>
+  <path d="M605 150l72 28v56c0 50-30 88-72 104-42-16-72-54-72-104v-56l72-28z" fill="#1e293b" stroke="#fbbf24" stroke-width="4"/>
+  <path d="M582 242l16 16 34-36" fill="none" stroke="#4ade80" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

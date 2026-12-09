@@ -22,7 +22,9 @@ export type AppRoute =
   | { type: 'home' }
   | { type: 'page'; slug: InfoPageSlug }
   | { type: 'category'; param: string }
-  | { type: 'product'; param: string };
+  | { type: 'product'; param: string }
+  | { type: 'resources' }
+  | { type: 'blog'; slug: string };
 
 export function slugify(text: string): string {
   return text
@@ -44,6 +46,14 @@ export function getCategoryPath(category: string): string {
 
 export function getInfoPagePath(slug: InfoPageSlug): string {
   return `/${slug}`;
+}
+
+export function getResourcesPath(): string {
+  return '/resources';
+}
+
+export function getBlogArticlePath(slug: string): string {
+  return `/blog/${slug}`;
 }
 
 export function getProductUrlSlug(product: Product, index: number): string {
@@ -140,6 +150,15 @@ export function parseRouteFromPathname(pathname: string): AppRoute {
   const matchedSlug = INFO_PAGE_SLUGS.find(slug => lowerClean === `/${slug}`);
   if (matchedSlug) {
     return { type: 'page', slug: matchedSlug };
+  }
+
+  if (lowerClean === '/resources') {
+    return { type: 'resources' };
+  }
+
+  if (lowerClean.startsWith('/blog/')) {
+    const slug = clean.slice('/blog/'.length).replace(/\/+$/, '');
+    if (slug) return { type: 'blog', slug };
   }
 
   if (clean.startsWith('/product/')) {

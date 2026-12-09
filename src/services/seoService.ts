@@ -1,4 +1,5 @@
 import { Product } from '../types/deals';
+import { BlogArticle } from '../types/blog';
 import { INFO_PAGES_META } from '../data/sitePages';
 import {
   formatPrice,
@@ -9,9 +10,11 @@ import {
   normalizeMarket
 } from '../utils/productUtils';
 import {
+  getBlogArticlePath,
   getCategoryPath,
   getInfoPagePath,
   getProductPath,
+  getResourcesPath,
   InfoPageSlug,
   SITE_ORIGIN
 } from '../utils/urlUtils';
@@ -298,8 +301,196 @@ export function updateDocumentSeo({
   upsertMeta('name', 'twitter:description', description);
   upsertMeta('name', 'twitter:image', ogImage);
 
+  upsertMeta('property', 'article:published_time', null);
+  upsertMeta('property', 'article:modified_time', null);
+  upsertMeta('name', 'keywords', null);
+
   upsertJsonLd({
     '@context': 'https://schema.org',
     '@graph': graph
+  });
+}
+
+export function updateBlogIndexSeo(): void {
+  const canonicalUrl = `${SITE_ORIGIN}${getResourcesPath()}`;
+  const title = 'ज्ञान ब्लॉग और उपयोगी वेबसाइट्स (Hindi Knowledge Blog) – SAINIWALAA Deals';
+  const description =
+    'ऑनलाइन कमाई और Affiliate Marketing, राजस्थान/भारत सरकारी नौकरी, SSO ID, Jan Aadhaar, DigiLocker और मुफ्त ऑनलाइन कोर्सेज की सरल हिंदी गाइड।';
+  const ogImage = `${SITE_ORIGIN}/blog/rajasthan-sso-id.svg`;
+
+  document.title = title;
+  upsertCanonical(canonicalUrl);
+  upsertMeta('name', 'description', description);
+  upsertMeta(
+    'name',
+    'keywords',
+    'SAINIWALAA ब्लॉग, हिंदी ज्ञान ब्लॉग, उपयोगी सरकारी वेबसाइट्स, Amazon Affiliate गाइड, Rajasthan SSO ID, DigiLocker, सरकारी नौकरी राजस्थान'
+  );
+  upsertMeta('name', 'robots', 'index, follow');
+
+  upsertMeta('property', 'og:site_name', 'SAINIWALAA Deals');
+  upsertMeta('property', 'og:type', 'website');
+  upsertMeta('property', 'og:title', title);
+  upsertMeta('property', 'og:description', description);
+  upsertMeta('property', 'og:url', canonicalUrl);
+  upsertMeta('property', 'og:image', ogImage);
+  upsertMeta('property', 'product:price:amount', null);
+  upsertMeta('property', 'product:price:currency', null);
+
+  upsertMeta('name', 'twitter:card', 'summary_large_image');
+  upsertMeta('name', 'twitter:title', title);
+  upsertMeta('name', 'twitter:description', description);
+  upsertMeta('name', 'twitter:image', ogImage);
+
+  upsertJsonLd({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        name: 'SAINIWALAA Deals',
+        url: `${SITE_ORIGIN}/`,
+        logo: `${SITE_ORIGIN}/favicon.svg`
+      },
+      {
+        '@type': 'WebSite',
+        name: 'SAINIWALAA Deals',
+        url: `${SITE_ORIGIN}/`
+      },
+      {
+        '@type': 'Blog',
+        name: 'SAINIWALAA हिंदी ज्ञान ब्लॉग और उपयोगी वेबसाइट्स',
+        description,
+        url: canonicalUrl,
+        inLanguage: 'hi'
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Home',
+            item: `${SITE_ORIGIN}/`
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: 'Blog & Useful Websites',
+            item: canonicalUrl
+          }
+        ]
+      }
+    ]
+  });
+}
+
+export function updateBlogArticleSeo(article: BlogArticle | undefined | null): void {
+  if (!article) {
+    const fallbackUrl = `${SITE_ORIGIN}${getResourcesPath()}`;
+    const title = 'लेख नहीं मिला – SAINIWALAA ज्ञान ब्लॉग';
+    const description = 'यह ब्लॉग लेख उपलब्ध नहीं है। SAINIWALAA ज्ञान ब्लॉग पर अन्य उपयोगी हिंदी गाइड पढ़ें।';
+
+    document.title = title;
+    upsertCanonical(fallbackUrl);
+    upsertMeta('name', 'description', description);
+    upsertMeta('name', 'keywords', null);
+    upsertMeta('name', 'robots', 'noindex, follow');
+    upsertMeta('property', 'og:type', 'website');
+    upsertMeta('property', 'og:title', title);
+    upsertMeta('property', 'og:description', description);
+    upsertMeta('property', 'og:url', fallbackUrl);
+    upsertMeta('property', 'og:image', null);
+    upsertMeta('property', 'product:price:amount', null);
+    upsertMeta('property', 'product:price:currency', null);
+    upsertMeta('name', 'twitter:card', 'summary');
+    upsertMeta('name', 'twitter:title', title);
+    upsertMeta('name', 'twitter:description', description);
+    upsertMeta('name', 'twitter:image', null);
+    return;
+  }
+
+  const canonicalUrl = `${SITE_ORIGIN}${getBlogArticlePath(article.slug)}`;
+  const imageUrl = article.image.startsWith('http') ? article.image : `${SITE_ORIGIN}${article.image}`;
+
+  document.title = article.seoTitle;
+  upsertCanonical(canonicalUrl);
+  upsertMeta('name', 'description', article.seoDescription);
+  upsertMeta('name', 'keywords', article.keywords.join(', '));
+  upsertMeta('name', 'robots', 'index, follow');
+
+  upsertMeta('property', 'og:site_name', 'SAINIWALAA Deals');
+  upsertMeta('property', 'og:type', 'article');
+  upsertMeta('property', 'og:title', article.seoTitle);
+  upsertMeta('property', 'og:description', article.seoDescription);
+  upsertMeta('property', 'og:url', canonicalUrl);
+  upsertMeta('property', 'og:image', imageUrl);
+  upsertMeta('property', 'article:published_time', article.publishedAt);
+  upsertMeta('property', 'article:modified_time', article.updatedAt);
+  upsertMeta('property', 'product:price:amount', null);
+  upsertMeta('property', 'product:price:currency', null);
+
+  upsertMeta('name', 'twitter:card', 'summary_large_image');
+  upsertMeta('name', 'twitter:title', article.seoTitle);
+  upsertMeta('name', 'twitter:description', article.seoDescription);
+  upsertMeta('name', 'twitter:image', imageUrl);
+
+  upsertJsonLd({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        name: 'SAINIWALAA Deals',
+        url: `${SITE_ORIGIN}/`,
+        logo: `${SITE_ORIGIN}/favicon.svg`
+      },
+      {
+        '@type': 'Article',
+        headline: article.title,
+        description: article.seoDescription,
+        image: [imageUrl],
+        datePublished: article.publishedAt,
+        dateModified: article.updatedAt,
+        inLanguage: 'hi',
+        mainEntityOfPage: {
+          '@type': 'WebPage',
+          '@id': canonicalUrl
+        },
+        author: {
+          '@type': 'Organization',
+          name: 'SAINIWALAA Deals Editorial'
+        },
+        publisher: {
+          '@type': 'Organization',
+          name: 'SAINIWALAA Deals',
+          logo: {
+            '@type': 'ImageObject',
+            url: `${SITE_ORIGIN}/favicon.svg`
+          }
+        }
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Home',
+            item: `${SITE_ORIGIN}/`
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: 'Blog & Useful Websites',
+            item: `${SITE_ORIGIN}${getResourcesPath()}`
+          },
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: article.title,
+            item: canonicalUrl
+          }
+        ]
+      }
+    ]
   });
 }
