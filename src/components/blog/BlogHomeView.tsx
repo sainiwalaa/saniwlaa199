@@ -35,6 +35,51 @@ const CATEGORY_ICONS = {
 
 const QUICK_SEARCH_TOPICS = ['SSO ID', 'DigiLocker', 'Amazon Affiliate', 'सरकारी नौकरी', 'SWAYAM'];
 
+const CATEGORY_CARD_PALETTES: Record<
+  BlogCategoryId,
+  {
+    cardBg: string;
+    articleBg: string;
+    borderColor: string;
+    pillBg: string;
+    pillText: string;
+    shadowColor: string;
+  }
+> = {
+  'online-earning-affiliate': {
+    cardBg: 'linear-gradient(155deg, #fffdf4 0%, #fef3c7 100%)',
+    articleBg: 'linear-gradient(180deg, #ffffff 0%, #fffbeb 100%)',
+    borderColor: '#fcd34d',
+    pillBg: '#fef3c7',
+    pillText: '#92400e',
+    shadowColor: 'rgba(245, 158, 11, 0.14)'
+  },
+  'jobs-and-career': {
+    cardBg: 'linear-gradient(155deg, #f8fbff 0%, #dbeafe 100%)',
+    articleBg: 'linear-gradient(180deg, #ffffff 0%, #eff6ff 100%)',
+    borderColor: '#93c5fd',
+    pillBg: '#dbeafe',
+    pillText: '#1e40af',
+    shadowColor: 'rgba(37, 99, 235, 0.12)'
+  },
+  'government-portals-services': {
+    cardBg: 'linear-gradient(155deg, #f5fdf8 0%, #dcfce7 100%)',
+    articleBg: 'linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%)',
+    borderColor: '#86efac',
+    pillBg: '#dcfce7',
+    pillText: '#166534',
+    shadowColor: 'rgba(22, 163, 74, 0.12)'
+  },
+  'online-education-digital-skills': {
+    cardBg: 'linear-gradient(155deg, #fcf8ff 0%, #f3e8ff 100%)',
+    articleBg: 'linear-gradient(180deg, #ffffff 0%, #faf5ff 100%)',
+    borderColor: '#d8b4fe',
+    pillBg: '#f3e8ff',
+    pillText: '#6b21a8',
+    shadowColor: 'rgba(147, 51, 234, 0.12)'
+  }
+};
+
 export const BlogHomeView: React.FC<BlogHomeViewProps> = ({ onOpenArticle }) => {
   const [selectedCategoryId, setSelectedCategoryId] = useState<'all' | BlogCategoryId>('all');
   const [query, setQuery] = useState('');
@@ -289,8 +334,8 @@ export const BlogHomeView: React.FC<BlogHomeViewProps> = ({ onOpenArticle }) => 
         </div>
       </section>
 
-      {/* Band 2: Four Colorful Category Cards (4 in 1 Row on Desktop) */}
-      <section aria-label="ब्लॉग श्रेणियाँ" className="blog-section-band" style={{ backgroundColor: '#ffffff' }}>
+      {/* Band 2: Four Colorful Category Cards (Pale Blue Section Background, 4 in 1 Row on Desktop) */}
+      <section aria-label="ब्लॉग श्रेणियाँ" className="blog-categories-band">
         <div className="blog-container">
           <div
             style={{
@@ -306,7 +351,7 @@ export const BlogHomeView: React.FC<BlogHomeViewProps> = ({ onOpenArticle }) => 
               <h2 style={{ fontSize: 'clamp(1.18rem, 2vw, 1.45rem)', fontWeight: 800, color: '#0f172a' }}>
                 प्रमुख विषय चुनें (Categories)
               </h2>
-              <p style={{ fontSize: '0.85rem', color: '#64748b', marginTop: '2px' }}>
+              <p style={{ fontSize: '0.86rem', color: '#475569', marginTop: '2px' }}>
                 अपनी जरूरत के अनुसार श्रेणी पर क्लिक करके संबंधित हिंदी गाइड देखें
               </p>
             </div>
@@ -315,6 +360,7 @@ export const BlogHomeView: React.FC<BlogHomeViewProps> = ({ onOpenArticle }) => 
               <button
                 type="button"
                 onClick={() => setSelectedCategoryId('all')}
+                className="blog-pill-btn"
                 style={{
                   fontSize: '0.84rem',
                   fontWeight: 700,
@@ -335,6 +381,7 @@ export const BlogHomeView: React.FC<BlogHomeViewProps> = ({ onOpenArticle }) => 
               const Icon = CATEGORY_ICONS[category.iconName];
               const isSelected = selectedCategoryId === category.id;
               const count = categoryCounts[category.id] || 0;
+              const palette = CATEGORY_CARD_PALETTES[category.id];
 
               return (
                 <button
@@ -344,15 +391,17 @@ export const BlogHomeView: React.FC<BlogHomeViewProps> = ({ onOpenArticle }) => 
                   className="blog-card-interactive"
                   style={{
                     textAlign: 'left',
-                    backgroundColor: isSelected ? '#0f172a' : '#f8fafc',
+                    background: isSelected
+                      ? 'linear-gradient(155deg, #0f172a 0%, #1e293b 100%)'
+                      : palette.cardBg,
                     color: isSelected ? '#ffffff' : '#0f172a',
-                    border: isSelected ? '2px solid #f59e0b' : '1px solid #e2e8f0',
+                    border: isSelected ? '2px solid #f59e0b' : `1.5px solid ${palette.borderColor}`,
                     borderTop: `4px solid ${isSelected ? '#fbbf24' : category.accentColor}`,
-                    borderRadius: '16px',
-                    padding: '18px',
+                    borderRadius: '18px',
+                    padding: '19px',
                     boxShadow: isSelected
-                      ? '0 14px 28px rgba(15, 23, 42, 0.16)'
-                      : '0 4px 14px rgba(15, 23, 42, 0.04)',
+                      ? '0 16px 30px rgba(15, 23, 42, 0.2)'
+                      : `0 8px 22px ${palette.shadowColor}`,
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '10px',
@@ -362,42 +411,44 @@ export const BlogHomeView: React.FC<BlogHomeViewProps> = ({ onOpenArticle }) => 
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
                     <div
                       style={{
-                        width: '42px',
-                        height: '42px',
+                        width: '44px',
+                        height: '44px',
                         borderRadius: '12px',
-                        backgroundColor: isSelected ? 'rgba(251, 191, 36, 0.18)' : category.bgTint,
+                        backgroundColor: isSelected ? 'rgba(251, 191, 36, 0.18)' : '#ffffff',
+                        border: isSelected ? '1px solid rgba(251, 191, 36, 0.35)' : `1px solid ${palette.borderColor}`,
                         color: isSelected ? '#fbbf24' : category.accentColor,
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'center'
+                        justifyContent: 'center',
+                        boxShadow: '0 3px 8px rgba(15, 23, 42, 0.06)'
                       }}
                     >
-                      <Icon size={21} />
+                      <Icon size={22} />
                     </div>
                     <span
                       style={{
                         fontSize: '0.74rem',
                         fontWeight: 800,
-                        padding: '4px 10px',
+                        padding: '4px 11px',
                         borderRadius: '999px',
                         backgroundColor: isSelected ? '#f59e0b' : '#ffffff',
-                        color: isSelected ? '#0f172a' : '#334155',
-                        border: isSelected ? 'none' : '1px solid #e2e8f0'
+                        color: isSelected ? '#0f172a' : '#1e293b',
+                        border: isSelected ? 'none' : `1px solid ${palette.borderColor}`
                       }}
                     >
                       {count} गाइड
                     </span>
                   </div>
 
-                  <div style={{ fontSize: '1.02rem', fontWeight: 800, lineHeight: 1.38 }}>
+                  <div style={{ fontSize: '1.04rem', fontWeight: 800, lineHeight: 1.38 }}>
                     {category.title}
                   </div>
 
                   <p
                     style={{
-                      fontSize: '0.82rem',
-                      color: isSelected ? '#cbd5e1' : '#475569',
-                      lineHeight: 1.58,
+                      fontSize: '0.83rem',
+                      color: isSelected ? '#e2e8f0' : '#334155',
+                      lineHeight: 1.6,
                       flexGrow: 1
                     }}
                   >
@@ -408,15 +459,17 @@ export const BlogHomeView: React.FC<BlogHomeViewProps> = ({ onOpenArticle }) => 
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: '5px',
-                      fontSize: '0.8rem',
-                      fontWeight: 700,
-                      color: isSelected ? '#fbbf24' : category.accentColor,
-                      marginTop: '2px'
+                      gap: '6px',
+                      fontSize: '0.82rem',
+                      fontWeight: 800,
+                      color: isSelected ? '#fbbf24' : '#0f172a',
+                      marginTop: '4px',
+                      paddingTop: '10px',
+                      borderTop: isSelected ? '1px solid rgba(148, 163, 184, 0.25)' : '1px solid rgba(15, 23, 42, 0.08)'
                     }}
                   >
                     <span>{isSelected ? 'चयनित श्रेणी' : 'गाइड देखें'}</span>
-                    <ArrowRight size={14} />
+                    <ArrowRight size={14} color={isSelected ? '#fbbf24' : category.accentColor} />
                   </div>
                 </button>
               );
@@ -479,14 +532,15 @@ export const BlogHomeView: React.FC<BlogHomeViewProps> = ({ onOpenArticle }) => 
         </section>
       )}
 
-      {/* Band 4: Latest / Filtered Articles (Full-Width Responsive Multi-Column Grid) */}
-      <section aria-label="नवीनतम लेख" className="blog-section-band">
+      {/* Band 4: Latest / Filtered Articles (Very Light Grey-Blue Section Background) */}
+      <section aria-label="नवीनतम लेख" className="blog-latest-band">
         <div className="blog-container">
           {/* Quick Category Filter Pills */}
           <div className="blog-filter-pills no-scrollbar">
             <button
               type="button"
               onClick={() => setSelectedCategoryId('all')}
+              className="blog-pill-btn"
               style={{
                 padding: '9px 16px',
                 borderRadius: '999px',
@@ -494,9 +548,9 @@ export const BlogHomeView: React.FC<BlogHomeViewProps> = ({ onOpenArticle }) => 
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
                 backgroundColor: selectedCategoryId === 'all' ? '#0f172a' : '#ffffff',
-                color: selectedCategoryId === 'all' ? '#fbbf24' : '#334155',
+                color: selectedCategoryId === 'all' ? '#fbbf24' : '#1e293b',
                 border: selectedCategoryId === 'all' ? '1.5px solid #f59e0b' : '1px solid #cbd5e1',
-                boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)'
+                boxShadow: '0 2px 8px rgba(15, 23, 42, 0.05)'
               }}
             >
               सभी लेख ({BLOG_ARTICLES.length})
@@ -509,6 +563,7 @@ export const BlogHomeView: React.FC<BlogHomeViewProps> = ({ onOpenArticle }) => 
                   type="button"
                   key={cat.id}
                   onClick={() => setSelectedCategoryId(cat.id)}
+                  className="blog-pill-btn"
                   style={{
                     padding: '9px 16px',
                     borderRadius: '999px',
@@ -516,9 +571,9 @@ export const BlogHomeView: React.FC<BlogHomeViewProps> = ({ onOpenArticle }) => 
                     fontWeight: active ? 700 : 600,
                     whiteSpace: 'nowrap',
                     backgroundColor: active ? '#0f172a' : '#ffffff',
-                    color: active ? '#fbbf24' : '#334155',
+                    color: active ? '#fbbf24' : '#1e293b',
                     border: active ? '1.5px solid #f59e0b' : '1px solid #cbd5e1',
-                    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)'
+                    boxShadow: '0 2px 8px rgba(15, 23, 42, 0.05)'
                   }}
                 >
                   {cat.shortTitle} ({categoryCounts[cat.id] || 0})
@@ -671,20 +726,25 @@ const BlogArticleCard: React.FC<BlogArticleCardProps> = ({
   featuredHighlight = false
 }) => {
   const category = getBlogCategoryById(article.categoryId);
+  const palette = CATEGORY_CARD_PALETTES[article.categoryId];
 
   return (
     <article
       className="blog-card-interactive"
       style={{
-        backgroundColor: '#ffffff',
-        border: featuredHighlight ? '1.5px solid #fcd34d' : '1px solid #e2e8f0',
+        background: featuredHighlight
+          ? 'linear-gradient(180deg, #ffffff 0%, #fffbeb 100%)'
+          : palette.articleBg,
+        border: featuredHighlight
+          ? '1.5px solid #f59e0b'
+          : `1.5px solid ${palette.borderColor}`,
         borderRadius: '18px',
         overflow: 'hidden',
         display: 'flex',
         flexDirection: 'column',
         boxShadow: featuredHighlight
-          ? '0 8px 24px rgba(245, 158, 11, 0.1)'
-          : '0 4px 14px rgba(15, 23, 42, 0.04)'
+          ? '0 10px 26px rgba(245, 158, 11, 0.14)'
+          : `0 6px 18px ${palette.shadowColor}`
       }}
     >
       <a
@@ -696,12 +756,13 @@ const BlogArticleCard: React.FC<BlogArticleCardProps> = ({
         style={{ display: 'flex', flexDirection: 'column', height: '100%' }}
       >
         <div
+          className="blog-card-media"
           style={{
             width: '100%',
             aspectRatio: '16 / 9',
             backgroundColor: '#0f172a',
-            overflow: 'hidden',
-            position: 'relative'
+            position: 'relative',
+            borderBottom: featuredHighlight ? '2px solid #fde68a' : `2px solid ${palette.borderColor}`
           }}
         >
           <img
@@ -718,7 +779,7 @@ const BlogArticleCard: React.FC<BlogArticleCardProps> = ({
                 position: 'absolute',
                 top: '12px',
                 left: '12px',
-                backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                backgroundColor: 'rgba(15, 23, 42, 0.92)',
                 color: '#fbbf24',
                 border: '1px solid rgba(251, 191, 36, 0.45)',
                 fontSize: '0.7rem',
@@ -741,7 +802,8 @@ const BlogArticleCard: React.FC<BlogArticleCardProps> = ({
                 fontSize: '0.68rem',
                 fontWeight: 800,
                 padding: '4px 10px',
-                borderRadius: '999px'
+                borderRadius: '999px',
+                boxShadow: '0 2px 8px rgba(15, 23, 42, 0.2)'
               }}
             >
               प्रमुख गाइड
@@ -754,10 +816,7 @@ const BlogArticleCard: React.FC<BlogArticleCardProps> = ({
             padding: '18px',
             display: 'flex',
             flexDirection: 'column',
-            flexGrow: 1,
-            background: featuredHighlight
-              ? 'linear-gradient(180deg, #ffffff 0%, #fffdf5 100%)'
-              : '#ffffff'
+            flexGrow: 1
           }}
         >
           <div
@@ -766,7 +825,7 @@ const BlogArticleCard: React.FC<BlogArticleCardProps> = ({
               alignItems: 'center',
               gap: '12px',
               fontSize: '0.74rem',
-              color: '#64748b',
+              color: '#475569',
               marginBottom: '10px',
               fontWeight: 600
             }}
@@ -796,8 +855,8 @@ const BlogArticleCard: React.FC<BlogArticleCardProps> = ({
           <p
             style={{
               fontSize: '0.85rem',
-              color: '#475569',
-              lineHeight: 1.62,
+              color: '#334155',
+              lineHeight: 1.64,
               marginBottom: '16px',
               flexGrow: 1
             }}
@@ -811,7 +870,7 @@ const BlogArticleCard: React.FC<BlogArticleCardProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               paddingTop: '12px',
-              borderTop: '1px solid #f1f5f9',
+              borderTop: featuredHighlight ? '1px solid #fde68a' : '1px solid rgba(15, 23, 42, 0.08)',
               marginTop: 'auto'
             }}
           >
@@ -820,15 +879,18 @@ const BlogArticleCard: React.FC<BlogArticleCardProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                color: '#b45309',
-                fontSize: '0.85rem',
+                backgroundColor: featuredHighlight ? '#fef3c7' : palette.pillBg,
+                color: featuredHighlight ? '#92400e' : palette.pillText,
+                padding: '5px 11px',
+                borderRadius: '999px',
+                fontSize: '0.8rem',
                 fontWeight: 800
               }}
             >
               <span>पूरा लेख पढ़ें</span>
-              <ArrowRight size={15} />
+              <ArrowRight size={14} />
             </span>
-            <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600 }}>
+            <span style={{ fontSize: '0.73rem', color: '#475569', fontWeight: 700 }}>
               {article.officialLinks.length} आधिकारिक लिंक
             </span>
           </div>

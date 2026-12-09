@@ -236,24 +236,25 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
       </div>
 
       {/* Full-Width Responsive Article Layout (Left TOC Rail on >=1480px + Comfortable Reading Column + Right Sidebar) */}
-      <div className="blog-container blog-article-layout">
-        {/* Left Sticky Table-of-Contents Rail (visible on large desktop screens >=1480px) */}
-        <aside className="blog-article-toc" aria-label="लेख अनुक्रमणिका">
-          <div
-            style={{
-              backgroundColor: '#ffffff',
-              borderRadius: '18px',
-              border: '1px solid #e2e8f0',
-              padding: '18px',
-              boxShadow: '0 6px 20px rgba(15, 23, 42, 0.04)'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-              <ListOrdered size={17} color="#d97706" />
-              <h2 style={{ fontSize: '0.94rem', fontWeight: 800, color: '#0f172a' }}>
-                इस लेख में पढ़ें
-              </h2>
-            </div>
+      <div className="blog-article-surface">
+        <div className="blog-container blog-article-layout">
+          {/* Left Sticky Table-of-Contents Rail (visible on large desktop screens >=1480px) */}
+          <aside className="blog-article-toc" aria-label="लेख अनुक्रमणिका">
+            <div
+              style={{
+                background: 'linear-gradient(165deg, #ffffff 0%, #eff6ff 100%)',
+                borderRadius: '18px',
+                border: '1.5px solid #bfdbfe',
+                padding: '18px',
+                boxShadow: '0 8px 22px rgba(37, 99, 235, 0.08)'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                <ListOrdered size={17} color="#d97706" />
+                <h2 style={{ fontSize: '0.94rem', fontWeight: 800, color: '#0f172a' }}>
+                  इस लेख में पढ़ें
+                </h2>
+              </div>
             <nav style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               {article.sections.map((section, idx) => (
                 <button
@@ -801,11 +802,11 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
           {relatedArticles.length > 0 && (
             <div
               style={{
-                backgroundColor: '#ffffff',
+                background: 'linear-gradient(165deg, #ffffff 0%, #f1f5f9 100%)',
                 borderRadius: '18px',
-                border: '1px solid #e2e8f0',
+                border: '1.5px solid #cbd5e1',
                 padding: '18px',
-                boxShadow: '0 6px 20px rgba(15, 23, 42, 0.04)'
+                boxShadow: '0 8px 22px rgba(15, 23, 42, 0.06)'
               }}
             >
               <h2 style={{ fontSize: '1.02rem', fontWeight: 800, color: '#0f172a', marginBottom: '12px' }}>
@@ -822,15 +823,19 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
                     }}
                     className="blog-card-interactive"
                     style={{
-                      backgroundColor: '#f8fafc',
-                      border: '1px solid #e2e8f0',
+                      background: 'linear-gradient(180deg, #ffffff 0%, #f8fbff 100%)',
+                      border: '1.5px solid #bfdbfe',
                       borderRadius: '14px',
                       overflow: 'hidden',
                       display: 'flex',
-                      flexDirection: 'column'
+                      flexDirection: 'column',
+                      boxShadow: '0 4px 12px rgba(37, 99, 235, 0.07)'
                     }}
                   >
-                    <div style={{ width: '100%', aspectRatio: '16 / 9', backgroundColor: '#0f172a' }}>
+                    <div
+                      className="blog-card-media"
+                      style={{ width: '100%', aspectRatio: '16 / 9', backgroundColor: '#0f172a' }}
+                    >
                       <img
                         src={rel.image}
                         alt={rel.imageAlt}
@@ -853,8 +858,8 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
                           alignItems: 'center',
                           gap: '4px',
                           fontSize: '0.78rem',
-                          fontWeight: 700,
-                          color: '#2563eb',
+                          fontWeight: 800,
+                          color: '#1d4ed8',
                           marginTop: '8px'
                         }}
                       >
@@ -958,6 +963,7 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
             </a>
           </div>
         </aside>
+        </div>
       </div>
     </div>
   );
