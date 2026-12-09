@@ -88,7 +88,10 @@ export function updateDocumentSeo({
   document.documentElement.lang = 'en';
 
   const hasSearch = searchQuery.trim().length > 0;
-  const hasLowValueFilter = hasSearch || onlyWishlist || onlyTopPicks || selectedMarket !== 'All';
+  const hasUrlQueryParams =
+    typeof window !== 'undefined' && window.location.search.trim().length > 1;
+  const hasLowValueFilter =
+    hasSearch || onlyWishlist || onlyTopPicks || selectedMarket !== 'All' || hasUrlQueryParams;
   const validFallbackImage = hasValidLink(fallbackImage) ? fallbackImage!.trim() : null;
 
   let title = HOME_SEO_DEFAULT.title;
@@ -124,7 +127,7 @@ export function updateDocumentSeo({
     canonicalUrl = `${SITE_ORIGIN}${prodSeo.canonicalPath}`;
     ogType = 'product';
     ogImage = hasValidLink(selectedProduct.IMAGE) ? selectedProduct.IMAGE!.trim() : validFallbackImage;
-    robots = 'index, follow';
+    robots = hasUrlQueryParams ? 'noindex, follow' : 'index, follow';
     productPriceAmount = prodSeo.priceAmount;
 
     const productSchema: Record<string, unknown> = {
@@ -331,12 +334,14 @@ export function updateBlogIndexSeo(): void {
   const title = BLOG_INDEX_SEO.title;
   const description = BLOG_INDEX_SEO.description;
   const ogImage = `${SITE_ORIGIN}/blog/rajasthan-sso-id.svg`;
+  const hasUrlQueryParams =
+    typeof window !== 'undefined' && window.location.search.trim().length > 1;
 
   document.title = title;
   upsertCanonical(canonicalUrl);
   upsertMeta('name', 'description', description);
   upsertMeta('name', 'keywords', BLOG_INDEX_SEO.keywords.join(', '));
-  upsertMeta('name', 'robots', 'index, follow');
+  upsertMeta('name', 'robots', hasUrlQueryParams ? 'noindex, follow' : 'index, follow');
 
   upsertMeta('property', 'og:site_name', 'SAINIWALAA Deals');
   upsertMeta('property', 'og:type', 'website');
@@ -437,12 +442,14 @@ export function updateBlogArticleSeo(article: BlogArticle | undefined | null): v
 
   const canonicalUrl = `${SITE_ORIGIN}${getBlogArticlePath(article.slug)}`;
   const imageUrl = article.image.startsWith('http') ? article.image : `${SITE_ORIGIN}${article.image}`;
+  const hasUrlQueryParams =
+    typeof window !== 'undefined' && window.location.search.trim().length > 1;
 
   document.title = article.seoTitle;
   upsertCanonical(canonicalUrl);
   upsertMeta('name', 'description', article.seoDescription);
   upsertMeta('name', 'keywords', article.keywords.join(', '));
-  upsertMeta('name', 'robots', 'index, follow');
+  upsertMeta('name', 'robots', hasUrlQueryParams ? 'noindex, follow' : 'index, follow');
 
   upsertMeta('property', 'og:site_name', 'SAINIWALAA Deals');
   upsertMeta('property', 'og:type', 'article');
