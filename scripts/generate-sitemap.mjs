@@ -5,6 +5,15 @@ const API_URL =
   'https://script.google.com/macros/s/AKfycbzA_hAO03gKPWIJ0UwhREB62hEbUusiyqZPO1_yrlmkGfOYsvnh46KZi3CC4rqANrzE/exec';
 const SITE_ORIGIN = 'https://sainiwalaa-deals-27762.web.app';
 const OUTPUT_PATH = path.resolve(process.cwd(), 'public', 'sitemap.xml');
+const BLOG_INDEX_PATH = path.resolve(process.cwd(), 'src', 'data', 'blogIndex.json');
+
+const INFO_PAGES = [
+  '/about-us',
+  '/contact-us',
+  '/privacy-policy',
+  '/affiliate-disclosure',
+  '/terms-and-conditions'
+];
 
 function slugify(text) {
   return String(text || '')
@@ -40,16 +49,18 @@ function getProductPath(product, index) {
   return `/product/${slug}`;
 }
 
+function isValidIsoDate(val) {
+  return typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val.trim());
+}
+
 function escapeXml(str) {
-  return str
+  return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
 }
-
-const BLOG_INDEX_PATH = path.resolve(process.cwd(), 'src', 'data', 'blogIndex.json');
 
 function readBlogEntries() {
   try {
@@ -63,10 +74,41 @@ function readBlogEntries() {
   }
 }
 
+function formatUrlEntry(loc, meta) {
+  const lines = [`  <url>`, `    <loc>${escapeXml(loc)}</loc>`];
+  if (isValidIsoDate(meta.lastmod)) {
+    lines.push(`    <lastmod>${escapeXml(meta.lastmod.trim())}</lastmod>`);
+  }
+  if (meta.changefreq) {
+    lines.push(`    <changefreq>${escapeXml(meta.changefreq)}</changefreq>`);
+  }
+  if (meta.priority) {
+    lines.push(`    <priority>${escapeXml(meta.priority)}</priority>`);
+  }
+  lines.push(`  </url>`);
+  return lines.join('\n');
+}
+
+function buildXmlDocument(urlsMap) {
+  const entries = Array.from(urlsMap.entries())
+    .map(([loc, meta]) => formatUrlEntry(loc, meta))
+    .join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`;
+}
+
+function getLatestBlogDate(blogEntries) {
+  const dates = blogEntries
+    .map(e => (isValidIsoDate(e.updatedAt) ? e.updatedAt : isValidIsoDate(e.publishedAt) ? e.publishedAt : null))
+    .filter(Boolean)
+    .sort();
+  return dates.length > 0 ? dates[dates.length - 1] : null;
+}
+
 async function generate() {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
+  const timeout = setTimeout(() => controller.abort(), 30000);
   const blogEntries = readBlogEntries();
+  const latestBlogDate = getLatestBlogDate(blogEntries);
 
   try {
     const res = await fetch(API_URL, {
@@ -110,72 +152,81 @@ async function generate() {
     }
 
     const urls = new Map();
-    const today = new Date().toISOString().split('T')[0];
 
-    // 1. Homepage
-    urls.set(`${SITE_ORIGIN}/`, { changefreq: 'daily', priority: '1.0', lastmod: today });
+    // 1. Homepage (no fabricated lastmod when feed has no modified timestamp)
+    urls.set(`${SITE_ORIGIN}/`, { changefreq: 'daily', priority: '1.0' });
 
     // 2. Public information & policy pages
-    const infoPages = [
-      '/about-us',
-      '/contact-us',
-      '/privacy-policy',
-      '/affiliate-disclosure',
-      '/terms-and-conditions'
-    ];
-    for (const pagePath of infoPages) {
-      urls.set(`${SITE_ORIGIN}${pagePath}`, { changefreq: 'monthly', priority: '0.6', lastmod: today });
+    for (const pagePath of INFO_PAGES) {
+      urls.set(`${SITE_ORIGIN}${pagePath}`, { changefreq: 'monthly', priority: '0.6' });
     }
 
-    // 3. Hindi Knowledge Blog & Resources section
-    urls.set(`${SITE_ORIGIN}/resources`, { changefreq: 'weekly', priority: '0.8', lastmod: today });
+    // 3. Hindi Knowledge Blog & Resources section (use real curated article dates)
+    urls.set(`${SITE_ORIGIN}/resources`, {
+      changefreq: 'weekly',
+      priority: '0.8',
+      lastmod: latestBlogDate
+    });
     for (const entry of blogEntries) {
+      const articleDate = isValidIsoDate(entry.updatedAt)
+        ? entry.updatedAt
+        : isValidIsoDate(entry.publishedAt)
+          ? entry.publishedAt
+          : null;
       urls.set(`${SITE_ORIGIN}/blog/${entry.slug.trim()}`, {
         changefreq: 'monthly',
         priority: '0.8',
-        lastmod: entry.updatedAt || entry.publishedAt || today
+        lastmod: articleDate
       });
     }
 
     // 4. Real populated category pages
     for (const catPath of Array.from(indexableCategoryPaths).sort()) {
-      urls.set(`${SITE_ORIGIN}${catPath}`, { changefreq: 'daily', priority: '0.8', lastmod: today });
+      urls.set(`${SITE_ORIGIN}${catPath}`, { changefreq: 'daily', priority: '0.8' });
     }
 
     // 5. Visible products with non-empty names
     visibleProducts.forEach((product, idx) => {
       if (!String(product?.NAME || '').trim()) return;
       const prodPath = getProductPath(product, idx);
-      urls.set(`${SITE_ORIGIN}${prodPath}`, { changefreq: 'weekly', priority: '0.7', lastmod: today });
+      urls.set(`${SITE_ORIGIN}${prodPath}`, { changefreq: 'weekly', priority: '0.7' });
     });
 
-    const entries = Array.from(urls.entries())
-      .map(
-        ([loc, meta]) =>
-          `  <url>\n    <loc>${escapeXml(loc)}</loc>\n    <lastmod>${meta.lastmod || today}</lastmod>\n    <changefreq>${meta.changefreq}</changefreq>\n    <priority>${meta.priority}</priority>\n  </url>`
-      )
-      .join('\n');
-
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`;
+    const xml = buildXmlDocument(urls);
 
     fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });
     fs.writeFileSync(OUTPUT_PATH, xml, 'utf8');
-    console.log(`Generated sitemap.xml with ${urls.size} indexable URLs (including ${blogEntries.length} blog articles).`);
+    console.log(
+      `Generated sitemap.xml with ${urls.size} indexable URLs (1 home, ${INFO_PAGES.length} info, 1 blog index, ${blogEntries.length} blog articles, ${indexableCategoryPaths.size} categories, ${urls.size - (1 + INFO_PAGES.length + 1 + blogEntries.length + indexableCategoryPaths.size)} products).`
+    );
   } catch (err) {
     clearTimeout(timeout);
     console.warn(`Skipped live sitemap refresh (${err?.message || err}); preserving existing sitemap.xml.`);
     if (!fs.existsSync(OUTPUT_PATH)) {
-      const today = new Date().toISOString().split('T')[0];
-      const fallbackEntries = [
-        `  <url>\n    <loc>${SITE_ORIGIN}/</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>`,
-        `  <url>\n    <loc>${SITE_ORIGIN}/resources</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>`,
-        ...blogEntries.map(
-          entry =>
-            `  <url>\n    <loc>${escapeXml(`${SITE_ORIGIN}/blog/${entry.slug.trim()}`)}</loc>\n    <lastmod>${entry.updatedAt || today}</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.8</priority>\n  </url>`
-        )
-      ].join('\n');
-      const fallbackXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${fallbackEntries}\n</urlset>\n`;
-      fs.writeFileSync(OUTPUT_PATH, fallbackXml, 'utf8');
+      const fallbackUrls = new Map();
+      fallbackUrls.set(`${SITE_ORIGIN}/`, { changefreq: 'daily', priority: '1.0' });
+      for (const pagePath of INFO_PAGES) {
+        fallbackUrls.set(`${SITE_ORIGIN}${pagePath}`, { changefreq: 'monthly', priority: '0.6' });
+      }
+      fallbackUrls.set(`${SITE_ORIGIN}/resources`, {
+        changefreq: 'weekly',
+        priority: '0.8',
+        lastmod: latestBlogDate
+      });
+      for (const entry of blogEntries) {
+        const articleDate = isValidIsoDate(entry.updatedAt)
+          ? entry.updatedAt
+          : isValidIsoDate(entry.publishedAt)
+            ? entry.publishedAt
+            : null;
+        fallbackUrls.set(`${SITE_ORIGIN}/blog/${entry.slug.trim()}`, {
+          changefreq: 'monthly',
+          priority: '0.8',
+          lastmod: articleDate
+        });
+      }
+      fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });
+      fs.writeFileSync(OUTPUT_PATH, buildXmlDocument(fallbackUrls), 'utf8');
     }
   }
 }

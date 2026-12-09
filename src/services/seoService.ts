@@ -16,6 +16,7 @@ import {
   getInfoPagePath,
   getResourcesPath,
   InfoPageSlug,
+  isValidHomePathname,
   SITE_ORIGIN
 } from '../utils/urlUtils';
 
@@ -287,6 +288,10 @@ export function updateDocumentSeo({
     } else if (selectedMarket !== 'All') {
       title = `${selectedMarket} Deals – SAINIWALAA Deals`;
     }
+  } else if (typeof window !== 'undefined' && !isValidHomePathname(window.location.pathname)) {
+    // Unrecognized path falling back to Home shell should not be indexed as a separate URL
+    robots = 'noindex, follow';
+    canonicalUrl = `${SITE_ORIGIN}/`;
   }
 
   document.title = title;

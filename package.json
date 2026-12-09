@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "node scripts/generate-sitemap.mjs && tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "audit:sitemap": "node scripts/audit-sitemap.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.16.0",

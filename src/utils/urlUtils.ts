@@ -161,17 +161,22 @@ export function parseRouteFromPathname(pathname: string): AppRoute {
     if (slug) return { type: 'blog', slug };
   }
 
-  if (clean.startsWith('/product/')) {
+  if (lowerClean.startsWith('/product/')) {
     const param = clean.slice('/product/'.length).replace(/\/+$/, '');
     if (param) return { type: 'product', param };
   }
 
-  if (clean.startsWith('/category/')) {
+  if (lowerClean.startsWith('/category/')) {
     const param = clean.slice('/category/'.length).replace(/\/+$/, '');
     if (param) return { type: 'category', param };
   }
 
   return { type: 'home' };
+}
+
+export function isValidHomePathname(pathname: string): boolean {
+  const clean = (pathname.replace(/\/+$/, '') || '/').toLowerCase();
+  return clean === '/' || clean === '/index.html';
 }
 
 export function navigateToPath(path: string, replace = false): void {
