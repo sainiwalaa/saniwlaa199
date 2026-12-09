@@ -28,6 +28,11 @@ function isVisible(item) {
   return String(item?.SHOW || '').toUpperCase().trim() !== 'NO';
 }
 
+function isVisibleProduct(product) {
+  if (!isVisible(product)) return false;
+  return String(product?.NAME ?? '').trim().length > 0;
+}
+
 function getCategories(product) {
   if (!product?.CATEGORY) return [];
   return String(product.CATEGORY)
@@ -122,7 +127,7 @@ async function generate() {
     }
 
     const data = await res.json();
-    const visibleProducts = (data.products || []).filter(isVisible);
+    const visibleProducts = (data.products || []).filter(isVisibleProduct);
     const visibleHeaders = (data.header || []).filter(isVisible);
 
     const categorySet = new Set();
