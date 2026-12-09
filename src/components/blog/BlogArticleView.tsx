@@ -1,5 +1,7 @@
 import React from 'react';
 import {
+  BLOG_ARTICLES,
+  BLOG_CATEGORIES,
   BLOG_PLATFORM_LABELS,
   getBlogArticleBySlug,
   getBlogCategoryById
@@ -14,7 +16,9 @@ import {
   AlertTriangle,
   CheckCircle2,
   BookOpen,
-  ArrowRight
+  ArrowRight,
+  Link2,
+  Compass
 } from 'lucide-react';
 
 interface BlogArticleViewProps {
@@ -34,21 +38,23 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
 
   if (!article) {
     return (
-      <div style={{ maxWidth: '720px', margin: '40px auto', padding: '0 16px' }}>
+      <div className="blog-container" style={{ paddingTop: '48px', paddingBottom: '48px' }}>
         <div
           style={{
+            maxWidth: '760px',
+            margin: '0 auto',
             backgroundColor: '#ffffff',
-            borderRadius: '18px',
+            borderRadius: '20px',
             border: '1px solid var(--color-border)',
-            padding: '36px 24px',
+            padding: '40px 24px',
             textAlign: 'center',
-            boxShadow: '0 8px 24px rgba(15, 23, 42, 0.05)'
+            boxShadow: '0 10px 28px rgba(15, 23, 42, 0.06)'
           }}
         >
-          <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#0f172a', marginBottom: '10px' }}>
+          <h1 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#0f172a', marginBottom: '10px' }}>
             यह ब्लॉग लेख उपलब्ध नहीं है
           </h1>
-          <p style={{ fontSize: '0.92rem', color: '#64748b', marginBottom: '22px', lineHeight: 1.65 }}>
+          <p style={{ fontSize: '0.94rem', color: '#64748b', marginBottom: '24px', lineHeight: 1.65 }}>
             संभव है कि यह लिंक बदल गया हो या गलत हो। आप सभी उपयोगी हिंदी लेख हमारे ज्ञान ब्लॉग पेज पर देख सकते हैं।
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }}>
@@ -61,7 +67,7 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
                 gap: '6px',
                 backgroundColor: '#0f172a',
                 color: '#ffffff',
-                padding: '10px 18px',
+                padding: '11px 20px',
                 borderRadius: '10px',
                 fontWeight: 700,
                 fontSize: '0.88rem'
@@ -83,7 +89,7 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
                 gap: '6px',
                 backgroundColor: '#f59e0b',
                 color: '#0f172a',
-                padding: '10px 18px',
+                padding: '11px 20px',
                 borderRadius: '10px',
                 fontWeight: 800,
                 fontSize: '0.88rem'
@@ -103,65 +109,44 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
     .map(relSlug => getBlogArticleBySlug(relSlug))
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
+  // Extra popular guides for desktop sidebar richness without duplicating related ones
+  const extraGuides = BLOG_ARTICLES.filter(
+    item => item.slug !== article.slug && !article.relatedSlugs.includes(item.slug)
+  ).slice(0, 2);
+
   return (
-    <article style={{ maxWidth: '880px', margin: '24px auto 12px', padding: '0 16px' }}>
-      {/* Clean Blog Breadcrumb */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '8px',
-          fontSize: '0.8rem',
-          color: '#64748b',
-          marginBottom: '14px'
-        }}
-      >
-        <a
-          href={getResourcesPath()}
-          onClick={(e) => {
-            e.preventDefault();
-            onOpenResourcesIndex();
-          }}
-          style={{ color: '#b45309', fontWeight: 700, textDecoration: 'underline' }}
-        >
-          ज्ञान ब्लॉग (/resources)
-        </a>
-        <span>/</span>
-        {category && <span style={{ fontWeight: 600, color: '#334155' }}>{category.shortTitle}</span>}
-      </div>
+    <div style={{ width: '100%' }}>
+      {/* Full-Width Colorful Article Hero Band */}
+      <div className="blog-article-hero-band">
+        <div className="blog-container">
+          {/* Breadcrumb */}
+          <nav
+            aria-label="ब्लॉग ब्रेडक्रंब"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '8px',
+              fontSize: '0.82rem',
+              color: '#94a3b8',
+              marginBottom: '14px'
+            }}
+          >
+            <a
+              href={getResourcesPath()}
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenResourcesIndex();
+              }}
+              style={{ color: '#fbbf24', fontWeight: 700, textDecoration: 'underline' }}
+            >
+              ज्ञान ब्लॉग (/resources)
+            </a>
+            <span>/</span>
+            {category && <span style={{ fontWeight: 600, color: '#e2e8f0' }}>{category.shortTitle}</span>}
+          </nav>
 
-      {/* Main Article Card */}
-      <div
-        style={{
-          backgroundColor: '#ffffff',
-          borderRadius: '20px',
-          border: '1px solid var(--color-border)',
-          overflow: 'hidden',
-          boxShadow: '0 8px 28px rgba(15, 23, 42, 0.05)'
-        }}
-      >
-        {/* Featured Illustration */}
-        <div
-          style={{
-            width: '100%',
-            aspectRatio: '16 / 9',
-            backgroundColor: '#0f172a',
-            overflow: 'hidden'
-          }}
-        >
-          <img
-            src={article.image}
-            alt={article.imageAlt}
-            width={800}
-            height={450}
-            loading="eager"
-            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-          />
-        </div>
-
-        <div style={{ padding: 'clamp(18px, 3vw, 34px)' }}>
-          {/* Meta Chips */}
+          {/* Meta Pills */}
           <div
             style={{
               display: 'flex',
@@ -176,9 +161,9 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
                 style={{
                   backgroundColor: category.bgTint,
                   color: '#0f172a',
-                  fontSize: '0.75rem',
+                  fontSize: '0.76rem',
                   fontWeight: 800,
-                  padding: '4px 11px',
+                  padding: '5px 13px',
                   borderRadius: '999px'
                 }}
               >
@@ -190,9 +175,13 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '5px',
-                fontSize: '0.76rem',
-                color: '#64748b',
-                fontWeight: 600
+                fontSize: '0.78rem',
+                color: '#fde68a',
+                backgroundColor: 'rgba(245, 158, 11, 0.16)',
+                border: '1px solid rgba(251, 191, 36, 0.35)',
+                padding: '4px 11px',
+                borderRadius: '999px',
+                fontWeight: 700
               }}
             >
               <Clock size={14} />
@@ -203,11 +192,12 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
           {/* One Clear H1 Title */}
           <h1
             style={{
-              fontSize: 'clamp(1.38rem, 2.8vw, 1.95rem)',
+              fontSize: 'clamp(1.45rem, 2.8vw, 2.3rem)',
               fontWeight: 800,
-              color: '#0f172a',
-              lineHeight: 1.35,
-              marginBottom: '14px'
+              color: '#ffffff',
+              lineHeight: 1.32,
+              marginBottom: '16px',
+              maxWidth: '980px'
             }}
           >
             {article.title}
@@ -218,434 +208,671 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
             style={{
               display: 'flex',
               flexWrap: 'wrap',
-              gap: '16px',
-              fontSize: '0.8rem',
-              color: '#475569',
-              paddingBottom: '18px',
-              marginBottom: '20px',
-              borderBottom: '1px solid var(--color-border)'
+              gap: '18px',
+              fontSize: '0.82rem',
+              color: '#cbd5e1'
             }}
           >
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-              <Calendar size={14} color="#f59e0b" />
+              <Calendar size={14} color="#fbbf24" />
               <span>
-                प्रकाशित तिथि: <strong>{article.publishedLabel}</strong>
+                प्रकाशित तिथि: <strong style={{ color: '#ffffff' }}>{article.publishedLabel}</strong>
               </span>
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-              <Calendar size={14} color="#16a34a" />
+              <Calendar size={14} color="#4ade80" />
               <span>
-                अंतिम अपडेट: <strong>{article.updatedLabel}</strong>
+                अंतिम अपडेट: <strong style={{ color: '#ffffff' }}>{article.updatedLabel}</strong>
               </span>
             </span>
           </div>
+        </div>
+      </div>
 
-          {/* Short Introduction */}
+      {/* Full-Width Responsive 2-Column Layout (Comfortable Reading Column + Desktop Sidebar) */}
+      <div className="blog-container blog-article-layout">
+        {/* Main Reading Column */}
+        <article
+          style={{
+            backgroundColor: '#ffffff',
+            borderRadius: '20px',
+            border: '1px solid #e2e8f0',
+            overflow: 'hidden',
+            boxShadow: '0 10px 30px rgba(15, 23, 42, 0.05)',
+            minWidth: 0
+          }}
+        >
+          {/* Featured Illustration */}
           <div
             style={{
-              backgroundColor: '#f8fafc',
-              borderLeft: '4px solid #f59e0b',
-              borderRadius: '0 12px 12px 0',
-              padding: '16px 18px',
-              marginBottom: '26px',
-              fontSize: '0.96rem',
-              color: '#1e293b',
-              lineHeight: 1.8
+              width: '100%',
+              aspectRatio: '16 / 9',
+              maxHeight: '460px',
+              backgroundColor: '#0f172a',
+              overflow: 'hidden'
             }}
           >
-            {article.introduction}
+            <img
+              src={article.image}
+              alt={article.imageAlt}
+              width={800}
+              height={450}
+              loading="eager"
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            />
           </div>
 
-          {/* Affiliate Disclosure (when article discusses affiliate programs) */}
-          {article.hasAffiliateDisclosure && (
-            <div
-              style={{
-                backgroundColor: '#fef3c7',
-                border: '1px solid #fde68a',
-                borderRadius: '12px',
-                padding: '14px 16px',
-                marginBottom: '26px',
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '10px',
-                fontSize: '0.86rem',
-                color: '#78350f',
-                lineHeight: 1.65
-              }}
-            >
-              <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: '2px', color: '#b45309' }} />
-              <div>
-                <strong>Affiliate Disclosure (पारदर्शिता सूचना):</strong> इस गाइड में Affiliate प्रोग्राम से जुड़े लिंक और जानकारी शामिल है। यदि कोई व्यक्ति Affiliate लिंक के माध्यम से खरीदारी करता है, तो पब्लिशर को कंपनी के तय नियमों के अनुसार कमीशन मिल सकता है—इससे खरीदार पर कोई अतिरिक्त शुल्क नहीं लगता।
+          <div style={{ padding: 'clamp(18px, 3vw, 38px)' }}>
+            <div className="blog-article-prose">
+              {/* Short Introduction */}
+              <div
+                style={{
+                  backgroundColor: '#fffbeb',
+                  borderLeft: '4px solid #f59e0b',
+                  borderRadius: '0 14px 14px 0',
+                  padding: '18px 20px',
+                  marginBottom: '26px',
+                  fontSize: '1.02rem',
+                  color: '#1e293b',
+                  lineHeight: 1.82,
+                  fontWeight: 500
+                }}
+              >
+                {article.introduction}
               </div>
-            </div>
-          )}
 
-          {/* Structured Article Sections (H2 / H3 / Steps / Bullets) */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '26px' }}>
-            {article.sections.map((section, idx) => (
-              <section key={idx}>
-                <h2
+              {/* Affiliate Disclosure (when article discusses affiliate programs) */}
+              {article.hasAffiliateDisclosure && (
+                <div
                   style={{
-                    fontSize: '1.2rem',
-                    fontWeight: 800,
-                    color: '#0f172a',
-                    marginBottom: '10px',
-                    lineHeight: 1.4
+                    backgroundColor: '#fef3c7',
+                    border: '1px solid #fcd34d',
+                    borderRadius: '14px',
+                    padding: '15px 18px',
+                    marginBottom: '28px',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '12px',
+                    fontSize: '0.88rem',
+                    color: '#78350f',
+                    lineHeight: 1.7
                   }}
                 >
-                  {section.heading}
-                </h2>
+                  <AlertTriangle size={19} style={{ flexShrink: 0, marginTop: '2px', color: '#b45309' }} />
+                  <div>
+                    <strong>Affiliate Disclosure (पारदर्शिता सूचना):</strong> इस गाइड में Affiliate प्रोग्राम से जुड़े लिंक और जानकारी शामिल है। यदि कोई व्यक्ति Affiliate लिंक के माध्यम से खरीदारी करता है, तो पब्लिशर को कंपनी के तय नियमों के अनुसार कमीशन मिल सकता है—इससे खरीदार पर कोई अतिरिक्त शुल्क नहीं लगता।
+                  </div>
+                </div>
+              )}
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {section.paragraphs.map((p, pIdx) => (
-                    <p
-                      key={pIdx}
+              {/* Structured Article Sections (H2 / H3 / Steps / Bullets) */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '30px' }}>
+                {article.sections.map((section, idx) => (
+                  <section key={idx}>
+                    <h2
                       style={{
-                        fontSize: '0.95rem',
-                        color: '#334155',
-                        lineHeight: 1.8
+                        fontSize: 'clamp(1.16rem, 1.8vw, 1.38rem)',
+                        fontWeight: 800,
+                        color: '#0f172a',
+                        marginBottom: '12px',
+                        lineHeight: 1.4,
+                        paddingLeft: '12px',
+                        borderLeft: '4px solid #f59e0b'
                       }}
                     >
-                      {p}
-                    </p>
-                  ))}
-                </div>
+                      {section.heading}
+                    </h2>
 
-                {section.bullets && section.bullets.length > 0 && (
-                  <ul
-                    style={{
-                      marginTop: '12px',
-                      paddingLeft: '20px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '8px',
-                      color: '#334155',
-                      fontSize: '0.93rem',
-                      lineHeight: 1.7
-                    }}
-                  >
-                    {section.bullets.map((bullet, bIdx) => (
-                      <li key={bIdx}>{bullet}</li>
-                    ))}
-                  </ul>
-                )}
-
-                {section.subheadings && section.subheadings.length > 0 && (
-                  <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                    {section.subheadings.map((sub, sIdx) => (
-                      <div
-                        key={sIdx}
-                        style={{
-                          backgroundColor: '#f8fafc',
-                          border: '1px solid var(--color-border)',
-                          borderRadius: '12px',
-                          padding: '14px 16px'
-                        }}
-                      >
-                        <h3
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      {section.paragraphs.map((p, pIdx) => (
+                        <p
+                          key={pIdx}
                           style={{
                             fontSize: '1rem',
-                            fontWeight: 700,
-                            color: '#0f172a',
-                            marginBottom: '6px'
+                            color: '#334155',
+                            lineHeight: 1.85
                           }}
                         >
-                          {sub.title}
-                        </h3>
-                        {sub.paragraphs.map((sp, spIdx) => (
-                          <p
-                            key={spIdx}
-                            style={{ fontSize: '0.9rem', color: '#334155', lineHeight: 1.75 }}
+                          {p}
+                        </p>
+                      ))}
+                    </div>
+
+                    {section.bullets && section.bullets.length > 0 && (
+                      <ul
+                        style={{
+                          marginTop: '14px',
+                          listStyle: 'none',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '10px'
+                        }}
+                      >
+                        {section.bullets.map((bullet, bIdx) => (
+                          <li
+                            key={bIdx}
+                            style={{
+                              backgroundColor: '#f8fafc',
+                              border: '1px solid #e2e8f0',
+                              borderRadius: '12px',
+                              padding: '12px 15px',
+                              display: 'flex',
+                              alignItems: 'flex-start',
+                              gap: '10px',
+                              color: '#1e293b',
+                              fontSize: '0.96rem',
+                              lineHeight: 1.75
+                            }}
                           >
-                            {sp}
-                          </p>
+                            <span
+                              style={{
+                                width: '8px',
+                                height: '8px',
+                                borderRadius: '50%',
+                                backgroundColor: '#f59e0b',
+                                flexShrink: 0,
+                                marginTop: '9px'
+                              }}
+                            />
+                            <span>{bullet}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    {section.subheadings && section.subheadings.length > 0 && (
+                      <div style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                        {section.subheadings.map((sub, sIdx) => (
+                          <div
+                            key={sIdx}
+                            style={{
+                              backgroundColor: '#f8fafc',
+                              border: '1px solid #e2e8f0',
+                              borderLeft: '4px solid #2563eb',
+                              borderRadius: '12px',
+                              padding: '16px 18px'
+                            }}
+                          >
+                            <h3
+                              style={{
+                                fontSize: '1.05rem',
+                                fontWeight: 800,
+                                color: '#0f172a',
+                                marginBottom: '7px'
+                              }}
+                            >
+                              {sub.title}
+                            </h3>
+                            {sub.paragraphs.map((sp, spIdx) => (
+                              <p
+                                key={spIdx}
+                                style={{ fontSize: '0.94rem', color: '#334155', lineHeight: 1.78 }}
+                              >
+                                {sp}
+                              </p>
+                            ))}
+                          </div>
                         ))}
                       </div>
-                    ))}
-                  </div>
-                )}
+                    )}
 
-                {section.steps && section.steps.length > 0 && (
-                  <ol
-                    style={{
-                      listStyle: 'none',
-                      marginTop: '14px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '10px'
-                    }}
-                  >
-                    {section.steps.map((step, stIdx) => (
+                    {section.steps && section.steps.length > 0 && (
+                      <ol
+                        style={{
+                          listStyle: 'none',
+                          marginTop: '16px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '11px'
+                        }}
+                      >
+                        {section.steps.map((step, stIdx) => (
+                          <li
+                            key={stIdx}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'flex-start',
+                              gap: '13px',
+                              backgroundColor: '#f8fafc',
+                              border: '1px solid #e2e8f0',
+                              borderRadius: '13px',
+                              padding: '14px 16px'
+                            }}
+                          >
+                            <span
+                              style={{
+                                width: '28px',
+                                height: '28px',
+                                borderRadius: '50%',
+                                backgroundColor: '#0f172a',
+                                color: '#fbbf24',
+                                fontSize: '0.82rem',
+                                fontWeight: 800,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                                marginTop: '2px'
+                              }}
+                            >
+                              {stIdx + 1}
+                            </span>
+                            <span style={{ fontSize: '0.96rem', color: '#1e293b', lineHeight: 1.75 }}>
+                              {step}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </section>
+                ))}
+              </div>
+
+              {/* Useful Tips & Important Notes */}
+              {article.tips.length > 0 && (
+                <section
+                  style={{
+                    marginTop: '32px',
+                    backgroundColor: '#f0fdf4',
+                    border: '1px solid #86efac',
+                    borderRadius: '16px',
+                    padding: '20px'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                    <Lightbulb size={20} color="#15803d" />
+                    <h2 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#14532d' }}>
+                      उपयोगी टिप्स और जरूरी बातें
+                    </h2>
+                  </div>
+                  <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '9px' }}>
+                    {article.tips.map((tip, tIdx) => (
                       <li
-                        key={stIdx}
+                        key={tIdx}
                         style={{
                           display: 'flex',
                           alignItems: 'flex-start',
-                          gap: '12px',
-                          backgroundColor: '#f8fafc',
-                          border: '1px solid #e2e8f0',
-                          borderRadius: '12px',
-                          padding: '12px 14px'
+                          gap: '9px',
+                          fontSize: '0.94rem',
+                          color: '#166534',
+                          lineHeight: 1.7
                         }}
                       >
-                        <span
-                          style={{
-                            width: '26px',
-                            height: '26px',
-                            borderRadius: '50%',
-                            backgroundColor: '#0f172a',
-                            color: '#fbbf24',
-                            fontSize: '0.8rem',
-                            fontWeight: 800,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
-                            marginTop: '2px'
-                          }}
-                        >
-                          {stIdx + 1}
-                        </span>
-                        <span style={{ fontSize: '0.92rem', color: '#1e293b', lineHeight: 1.7 }}>
-                          {step}
-                        </span>
+                        <CheckCircle2 size={17} style={{ flexShrink: 0, marginTop: '4px' }} />
+                        <span>{tip}</span>
                       </li>
                     ))}
-                  </ol>
-                )}
-              </section>
-            ))}
-          </div>
+                  </ul>
+                  <p style={{ marginTop: '14px', fontSize: '0.82rem', color: '#15803d', lineHeight: 1.6 }}>
+                    नोट: ऑनलाइन पोर्टल के नियम, प्रक्रिया, शुल्क और पात्रता शर्तें संबंधित विभाग या प्लेटफॉर्म द्वारा समय के साथ बदली जा सकती हैं। कृपया नवीनतम जानकारी के लिए आधिकारिक लिंक देखें।
+                  </p>
+                </section>
+              )}
 
-          {/* Useful Tips & Important Notes */}
-          {article.tips.length > 0 && (
-            <section
-              style={{
-                marginTop: '28px',
-                backgroundColor: '#f0fdf4',
-                border: '1px solid #bbf7d0',
-                borderRadius: '14px',
-                padding: '18px'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                <Lightbulb size={19} color="#15803d" />
-                <h2 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#14532d' }}>
-                  उपयोगी टिप्स और जरूरी बातें
+              {/* Verified Official Website Links */}
+              <section style={{ marginTop: '32px' }}>
+                <h2 style={{ fontSize: '1.16rem', fontWeight: 800, color: '#0f172a', marginBottom: '14px' }}>
+                  आधिकारिक वेबसाइट लिंक्स (Verified Links)
                 </h2>
-              </div>
-              <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {article.tips.map((tip, tIdx) => (
-                  <li
-                    key={tIdx}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '8px',
-                      fontSize: '0.9rem',
-                      color: '#166534',
-                      lineHeight: 1.65
-                    }}
-                  >
-                    <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: '4px' }} />
-                    <span>{tip}</span>
-                  </li>
-                ))}
-              </ul>
-              <p style={{ marginTop: '12px', fontSize: '0.8rem', color: '#15803d', lineHeight: 1.55 }}>
-                नोट: ऑनलाइन पोर्टल के नियम, प्रक्रिया, शुल्क और पात्रता शर्तें संबंधित विभाग या प्लेटफॉर्म द्वारा समय के साथ बदली जा सकती हैं। कृपया नवीनतम जानकारी के लिए नीचे दिए आधिकारिक लिंक देखें।
-              </p>
-            </section>
-          )}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {article.officialLinks.map((link, lIdx) => {
+                    const badge = BLOG_PLATFORM_LABELS[link.platformType];
+                    return (
+                      <a
+                        key={lIdx}
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="blog-card-interactive"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          flexWrap: 'wrap',
+                          gap: '12px',
+                          backgroundColor: '#f8fafc',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '14px',
+                          padding: '15px 18px'
+                        }}
+                      >
+                        <div style={{ minWidth: 0, flex: '1 1 240px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '4px' }}>
+                            <span style={{ fontSize: '0.98rem', fontWeight: 800, color: '#0f172a' }}>
+                              {link.label}
+                            </span>
+                            <span
+                              style={{
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                backgroundColor: badge.badgeBg,
+                                color: badge.badgeText,
+                                border: `1px solid ${badge.border}`,
+                                padding: '2px 9px',
+                                borderRadius: '999px'
+                              }}
+                            >
+                              {badge.label}
+                            </span>
+                          </div>
+                          {link.note && (
+                            <div style={{ fontSize: '0.83rem', color: '#475569' }}>{link.note}</div>
+                          )}
+                          <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '3px', overflowWrap: 'anywhere' }}>
+                            {link.url}
+                          </div>
+                        </div>
 
-          {/* Official Website Links (Clearly Labeled by Type) */}
-          <section style={{ marginTop: '28px' }}>
-            <h2 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#0f172a', marginBottom: '12px' }}>
-              आधिकारिक वेबसाइट लिंक्स (Verified Links)
-            </h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {article.officialLinks.map((link, lIdx) => {
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            backgroundColor: '#0f172a',
+                            color: '#fbbf24',
+                            padding: '9px 16px',
+                            borderRadius: '10px',
+                            fontSize: '0.82rem',
+                            fontWeight: 700,
+                            flexShrink: 0
+                          }}
+                        >
+                          <span>पोर्टल खोलें</span>
+                          <ExternalLink size={14} />
+                        </span>
+                      </a>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Bottom Back Control */}
+              <div
+                style={{
+                  marginTop: '34px',
+                  paddingTop: '22px',
+                  borderTop: '1px solid #e2e8f0',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '12px'
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={onBack}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    backgroundColor: '#0f172a',
+                    color: '#fbbf24',
+                    padding: '11px 20px',
+                    borderRadius: '11px',
+                    fontSize: '0.9rem',
+                    fontWeight: 700,
+                    minHeight: '44px'
+                  }}
+                >
+                  <span>← वापस जाएँ</span>
+                </button>
+
+                <a
+                  href={getResourcesPath()}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onOpenResourcesIndex();
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '7px',
+                    backgroundColor: '#fffbeb',
+                    border: '1px solid #fcd34d',
+                    color: '#92400e',
+                    padding: '11px 18px',
+                    borderRadius: '11px',
+                    fontSize: '0.88rem',
+                    fontWeight: 800,
+                    minHeight: '44px'
+                  }}
+                >
+                  <BookOpen size={16} color="#d97706" />
+                  <span>सभी ब्लॉग लेख देखें</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        {/* Right Desktop Sticky Sidebar (Stacks Cleanly on Mobile/Tablet) */}
+        <aside className="blog-article-sidebar" aria-label="संबंधित लेख और उपयोगी लिंक">
+          {/* Sidebar Card 1: Quick Official Portals */}
+          <div
+            style={{
+              backgroundColor: '#0f172a',
+              color: '#ffffff',
+              borderRadius: '18px',
+              padding: '18px',
+              border: '1px solid #1e293b',
+              boxShadow: '0 10px 26px rgba(15, 23, 42, 0.14)'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+              <Link2 size={17} color="#fbbf24" />
+              <h2 style={{ fontSize: '0.98rem', fontWeight: 800, color: '#fbbf24' }}>
+                त्वरित आधिकारिक पोर्टल
+              </h2>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
+              {article.officialLinks.map((link, idx) => {
                 const badge = BLOG_PLATFORM_LABELS[link.platformType];
                 return (
                   <a
-                    key={lIdx}
+                    key={idx}
                     href={link.url}
                     target="_blank"
                     rel="noopener noreferrer"
                     style={{
+                      backgroundColor: '#1e293b',
+                      border: '1px solid #334155',
+                      borderRadius: '12px',
+                      padding: '11px 12px',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      flexWrap: 'wrap',
-                      gap: '12px',
-                      backgroundColor: '#f8fafc',
-                      border: '1px solid var(--color-border)',
-                      borderRadius: '12px',
-                      padding: '13px 16px'
+                      gap: '10px'
                     }}
                   >
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '3px' }}>
-                        <span style={{ fontSize: '0.94rem', fontWeight: 800, color: '#0f172a' }}>
-                          {link.label}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: '0.7rem',
-                            fontWeight: 700,
-                            backgroundColor: badge.badgeBg,
-                            color: badge.badgeText,
-                            border: `1px solid ${badge.border}`,
-                            padding: '2px 8px',
-                            borderRadius: '999px'
-                          }}
-                        >
-                          {badge.label}
-                        </span>
+                      <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#f8fafc', lineHeight: 1.35 }}>
+                        {link.label}
                       </div>
-                      {link.note && (
-                        <div style={{ fontSize: '0.8rem', color: '#475569' }}>{link.note}</div>
-                      )}
-                      <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px', wordBreak: 'break-all' }}>
-                        {link.url}
-                      </div>
+                      <span
+                        style={{
+                          display: 'inline-block',
+                          marginTop: '4px',
+                          fontSize: '0.67rem',
+                          fontWeight: 700,
+                          backgroundColor: badge.badgeBg,
+                          color: badge.badgeText,
+                          padding: '2px 7px',
+                          borderRadius: '999px'
+                        }}
+                      >
+                        {badge.label}
+                      </span>
                     </div>
-
-                    <span
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                        backgroundColor: '#0f172a',
-                        color: '#fbbf24',
-                        padding: '8px 14px',
-                        borderRadius: '9px',
-                        fontSize: '0.8rem',
-                        fontWeight: 700,
-                        flexShrink: 0
-                      }}
-                    >
-                      <span>पोर्टल खोलें</span>
-                      <ExternalLink size={14} />
-                    </span>
+                    <ExternalLink size={15} color="#fbbf24" style={{ flexShrink: 0 }} />
                   </a>
                 );
               })}
             </div>
-          </section>
-        </div>
-      </div>
+          </div>
 
-      {/* Related Articles */}
-      {relatedArticles.length > 0 && (
-        <section style={{ marginTop: '28px' }}>
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a', marginBottom: '12px' }}>
-            संबंधित लेख (Related Guides)
-          </h2>
+          {/* Sidebar Card 2: Related Articles */}
+          {relatedArticles.length > 0 && (
+            <div
+              style={{
+                backgroundColor: '#ffffff',
+                borderRadius: '18px',
+                border: '1px solid #e2e8f0',
+                padding: '18px',
+                boxShadow: '0 6px 20px rgba(15, 23, 42, 0.04)'
+              }}
+            >
+              <h2 style={{ fontSize: '1.02rem', fontWeight: 800, color: '#0f172a', marginBottom: '12px' }}>
+                संबंधित लेख (Related Guides)
+              </h2>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {relatedArticles.map(rel => (
+                  <a
+                    key={rel.slug}
+                    href={getBlogArticlePath(rel.slug)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onOpenArticle(rel.slug);
+                    }}
+                    className="blog-card-interactive"
+                    style={{
+                      backgroundColor: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '14px',
+                      overflow: 'hidden',
+                      display: 'flex',
+                      flexDirection: 'column'
+                    }}
+                  >
+                    <div style={{ width: '100%', aspectRatio: '16 / 9', backgroundColor: '#0f172a' }}>
+                      <img
+                        src={rel.image}
+                        alt={rel.imageAlt}
+                        width={800}
+                        height={450}
+                        loading="lazy"
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      />
+                    </div>
+                    <div style={{ padding: '12px' }}>
+                      <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#b45309' }}>
+                        {getBlogCategoryById(rel.categoryId)?.shortTitle} • {rel.readingTime}
+                      </span>
+                      <h3 style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.4, marginTop: '4px' }}>
+                        {rel.title}
+                      </h3>
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          fontSize: '0.78rem',
+                          fontWeight: 700,
+                          color: '#2563eb',
+                          marginTop: '8px'
+                        }}
+                      >
+                        <span>पूरा लेख पढ़ें</span>
+                        <ArrowRight size={13} />
+                      </span>
+                    </div>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Sidebar Card 3: Explore More Categories & Guides */}
           <div
             style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
-              gap: '14px'
+              background: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
+              borderRadius: '18px',
+              border: '1px solid #fde68a',
+              padding: '18px'
             }}
           >
-            {relatedArticles.map(rel => (
-              <a
-                key={rel.slug}
-                href={getBlogArticlePath(rel.slug)}
-                onClick={(e) => {
-                  e.preventDefault();
-                  onOpenArticle(rel.slug);
-                }}
-                className="product-card-hover"
-                style={{
-                  backgroundColor: '#ffffff',
-                  border: '1px solid var(--color-border)',
-                  borderRadius: '14px',
-                  padding: '14px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '8px'
-                }}
-              >
-                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#b45309' }}>
-                  {getBlogCategoryById(rel.categoryId)?.shortTitle}
-                </span>
-                <h3 style={{ fontSize: '0.94rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.4 }}>
-                  {rel.title}
-                </h3>
-                <span
+            <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '10px' }}>
+              <Compass size={17} color="#b45309" />
+              <h2 style={{ fontSize: '0.96rem', fontWeight: 800, color: '#78350f' }}>
+                अन्य उपयोगी हिंदी गाइड
+              </h2>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '14px' }}>
+              {extraGuides.map(guide => (
+                <a
+                  key={guide.slug}
+                  href={getBlogArticlePath(guide.slug)}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onOpenArticle(guide.slug);
+                  }}
                   style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    fontSize: '0.8rem',
+                    backgroundColor: '#ffffff',
+                    border: '1px solid #fde68a',
+                    borderRadius: '10px',
+                    padding: '10px 12px',
+                    fontSize: '0.84rem',
                     fontWeight: 700,
                     color: '#0f172a',
-                    marginTop: 'auto'
+                    lineHeight: 1.4,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px'
                   }}
                 >
-                  <span>पढ़ें</span>
-                  <ArrowRight size={14} color="#f59e0b" />
+                  <span>{guide.title}</span>
+                  <ArrowRight size={14} color="#d97706" style={{ flexShrink: 0 }} />
+                </a>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '14px' }}>
+              {BLOG_CATEGORIES.map(cat => (
+                <span
+                  key={cat.id}
+                  style={{
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    backgroundColor: '#ffffff',
+                    color: '#334155',
+                    border: '1px solid #fde68a',
+                    padding: '3px 9px',
+                    borderRadius: '999px'
+                  }}
+                >
+                  {cat.shortTitle}
                 </span>
-              </a>
-            ))}
+              ))}
+            </div>
+
+            <a
+              href={getResourcesPath()}
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenResourcesIndex();
+              }}
+              style={{
+                width: '100%',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '7px',
+                backgroundColor: '#0f172a',
+                color: '#fbbf24',
+                padding: '10px 14px',
+                borderRadius: '10px',
+                fontSize: '0.84rem',
+                fontWeight: 800
+              }}
+            >
+              <BookOpen size={15} />
+              <span>पूरा ज्ञान ब्लॉग देखें</span>
+            </a>
           </div>
-        </section>
-      )}
-
-      {/* Bottom Back Control */}
-      <div
-        style={{
-          marginTop: '26px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px'
-        }}
-      >
-        <button
-          type="button"
-          onClick={onBack}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            backgroundColor: '#0f172a',
-            color: '#fbbf24',
-            padding: '10px 18px',
-            borderRadius: '10px',
-            fontSize: '0.88rem',
-            fontWeight: 700
-          }}
-        >
-          <span>← वापस जाएँ</span>
-        </button>
-
-        <a
-          href={getResourcesPath()}
-          onClick={(e) => {
-            e.preventDefault();
-            onOpenResourcesIndex();
-          }}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            backgroundColor: '#ffffff',
-            border: '1px solid var(--color-border)',
-            color: '#0f172a',
-            padding: '10px 16px',
-            borderRadius: '10px',
-            fontSize: '0.86rem',
-            fontWeight: 700
-          }}
-        >
-          <BookOpen size={16} color="#d97706" />
-          <span>सभी ब्लॉग लेख देखें</span>
-        </a>
+        </aside>
       </div>
-    </article>
+    </div>
   );
 };

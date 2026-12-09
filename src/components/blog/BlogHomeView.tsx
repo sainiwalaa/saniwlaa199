@@ -18,7 +18,8 @@ import {
   ArrowRight,
   ShieldCheck,
   Sparkles,
-  BookOpenCheck
+  BookOpenCheck,
+  Compass
 } from 'lucide-react';
 
 interface BlogHomeViewProps {
@@ -31,6 +32,8 @@ const CATEGORY_ICONS = {
   Landmark,
   GraduationCap
 };
+
+const QUICK_SEARCH_TOPICS = ['SSO ID', 'DigiLocker', 'Amazon Affiliate', 'सरकारी नौकरी', 'SWAYAM'];
 
 export const BlogHomeView: React.FC<BlogHomeViewProps> = ({ onOpenArticle }) => {
   const [selectedCategoryId, setSelectedCategoryId] = useState<'all' | BlogCategoryId>('all');
@@ -65,463 +68,591 @@ export const BlogHomeView: React.FC<BlogHomeViewProps> = ({ onOpenArticle }) => 
     });
   }, [selectedCategoryId, query]);
 
+  // Display top 3 featured articles cleanly in the spacious 3-column desktop showcase
   const featuredArticles = useMemo(() => {
-    return BLOG_ARTICLES.filter(a => a.featured);
+    return BLOG_ARTICLES.filter(a => a.featured).slice(0, 3);
   }, []);
 
   const showFeaturedSection = selectedCategoryId === 'all' && query.trim().length === 0;
 
   return (
-    <div style={{ maxWidth: '1160px', margin: '0 auto', padding: '20px 16px 12px' }}>
-      {/* Blog Hero Section */}
-      <section
-        style={{
-          background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #172554 100%)',
-          color: '#ffffff',
-          borderRadius: '20px',
-          padding: '28px 24px',
-          marginBottom: '24px',
-          border: '1px solid #1e293b',
-          boxShadow: '0 12px 30px rgba(15, 23, 42, 0.14)',
-          position: 'relative',
-          overflow: 'hidden'
-        }}
-      >
-        <div
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            right: '-40px',
-            top: '-40px',
-            width: '210px',
-            height: '210px',
-            borderRadius: '50%',
-            background: 'radial-gradient(circle, rgba(245, 158, 11, 0.22) 0%, transparent 70%)',
-            pointerEvents: 'none'
-          }}
-        />
+    <div style={{ width: '100%' }}>
+      {/* Band 1: Full-Width Vibrant Navy + Amber Hero Banner */}
+      <section className="blog-hero-band">
+        <div className="blog-container blog-hero-grid">
+          <div style={{ minWidth: 0 }}>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '7px',
+                backgroundColor: 'rgba(245, 158, 11, 0.16)',
+                border: '1px solid rgba(251, 191, 36, 0.45)',
+                color: '#fbbf24',
+                padding: '5px 14px',
+                borderRadius: '999px',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                marginBottom: '14px'
+              }}
+            >
+              <BookOpenCheck size={15} />
+              <span>सरल हिंदी ज्ञान केंद्र • SAINIWALAA</span>
+            </div>
 
-        <div style={{ position: 'relative', maxWidth: '780px' }}>
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              backgroundColor: 'rgba(245, 158, 11, 0.16)',
-              border: '1px solid rgba(251, 191, 36, 0.45)',
-              color: '#fbbf24',
-              padding: '4px 12px',
-              borderRadius: '999px',
-              fontSize: '0.76rem',
-              fontWeight: 700,
-              marginBottom: '12px'
-            }}
-          >
-            <BookOpenCheck size={14} />
-            <span>सरल हिंदी ज्ञान केंद्र • SAINIWALAA</span>
+            <h1
+              style={{
+                fontSize: 'clamp(1.6rem, 3.1vw, 2.55rem)',
+                fontWeight: 800,
+                lineHeight: 1.26,
+                marginBottom: '12px',
+                color: '#ffffff'
+              }}
+            >
+              उपयोगी वेबसाइट्स, सरकारी सेवाएँ और डिजिटल ज्ञान ब्लॉग
+            </h1>
+
+            <p
+              style={{
+                fontSize: 'clamp(0.92rem, 1.3vw, 1.04rem)',
+                color: '#cbd5e1',
+                lineHeight: 1.72,
+                marginBottom: '20px',
+                maxWidth: '720px'
+              }}
+            >
+              यहाँ आपको ऑनलाइन कमाई के सही तरीके, राजस्थान व भारत सरकारी नौकरी पोर्टल, Rajasthan SSO ID, Jan Aadhaar, DigiLocker और मुफ्त ऑनलाइन शिक्षा से जुड़ी सटीक जानकारी सरल हिंदी में मिलेगी।
+            </p>
+
+            {/* Blog-Only Article Search */}
+            <div className="blog-hero-search">
+              <div style={{ paddingLeft: '16px', paddingRight: '10px', display: 'flex', alignItems: 'center' }}>
+                <Search size={19} color="#fbbf24" />
+              </div>
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="लेख या विषय खोजें (जैसे SSO ID, DigiLocker, Amazon, नौकरी)..."
+                aria-label="ब्लॉग लेख खोजें"
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  height: '100%',
+                  background: 'transparent',
+                  border: 'none',
+                  outline: 'none',
+                  color: '#ffffff',
+                  fontSize: '0.92rem',
+                  fontFamily: 'inherit',
+                  paddingRight: '12px'
+                }}
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  aria-label="खोज साफ करें"
+                  style={{
+                    color: '#94a3b8',
+                    padding: '0 14px',
+                    height: '100%',
+                    display: 'flex',
+                    alignItems: 'center'
+                  }}
+                >
+                  <X size={17} />
+                </button>
+              )}
+            </div>
+
+            {/* Quick Topic Tags */}
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: '8px',
+                marginTop: '14px'
+              }}
+            >
+              <span style={{ fontSize: '0.76rem', color: '#94a3b8', fontWeight: 600 }}>
+                लोकप्रिय विषय:
+              </span>
+              {QUICK_SEARCH_TOPICS.map(topic => (
+                <button
+                  key={topic}
+                  type="button"
+                  onClick={() => setQuery(topic)}
+                  style={{
+                    fontSize: '0.74rem',
+                    fontWeight: 600,
+                    color: '#fde68a',
+                    backgroundColor: 'rgba(30, 41, 59, 0.85)',
+                    border: '1px solid rgba(251, 191, 36, 0.25)',
+                    padding: '4px 10px',
+                    borderRadius: '999px'
+                  }}
+                >
+                  {topic}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <h1
+          {/* Right Column: Interactive Quick Category Navigator Card */}
+          <div
             style={{
-              fontSize: 'clamp(1.45rem, 3vw, 2.05rem)',
-              fontWeight: 800,
-              lineHeight: 1.3,
-              marginBottom: '10px',
-              color: '#ffffff'
+              backgroundColor: 'rgba(15, 23, 42, 0.68)',
+              border: '1px solid rgba(255, 255, 255, 0.12)',
+              borderRadius: '18px',
+              padding: '16px',
+              backdropFilter: 'blur(8px)'
             }}
           >
-            उपयोगी वेबसाइट्स, सरकारी सेवाएँ और डिजिटल ज्ञान ब्लॉग
-          </h1>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: '12px'
+              }}
+            >
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  fontSize: '0.82rem',
+                  fontWeight: 800,
+                  color: '#fbbf24'
+                }}
+              >
+                <Compass size={16} />
+                <span>4 प्रमुख ज्ञान श्रेणियाँ</span>
+              </span>
+              <span style={{ fontSize: '0.74rem', color: '#94a3b8', fontWeight: 600 }}>
+                {BLOG_ARTICLES.length} संपूर्ण गाइड
+              </span>
+            </div>
 
-          <p
-            style={{
-              fontSize: '0.96rem',
-              color: '#cbd5e1',
-              lineHeight: 1.7,
-              marginBottom: '18px'
-            }}
-          >
-            यहाँ आपको ऑनलाइन कमाई के सही तरीके, सरकारी व प्राइवेट नौकरी पोर्टल्स, Rajasthan SSO ID, Jan Aadhaar, DigiLocker और मुफ्त ऑनलाइन शिक्षा से जुड़ी सटीक जानकारी सरल हिंदी में मिलेगी।
-          </p>
+            <div className="blog-hero-highlights">
+              {BLOG_CATEGORIES.map(category => {
+                const Icon = CATEGORY_ICONS[category.iconName];
+                const active = selectedCategoryId === category.id;
+                return (
+                  <button
+                    key={category.id}
+                    type="button"
+                    onClick={() => setSelectedCategoryId(active ? 'all' : category.id)}
+                    style={{
+                      textAlign: 'left',
+                      backgroundColor: active ? '#1e293b' : 'rgba(30, 41, 59, 0.72)',
+                      border: active
+                        ? '1.5px solid #fbbf24'
+                        : '1px solid rgba(148, 163, 184, 0.18)',
+                      borderRadius: '12px',
+                      padding: '11px 12px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px',
+                      transition: 'border-color 0.15s ease, transform 0.15s ease'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <div
+                        style={{
+                          width: '30px',
+                          height: '30px',
+                          borderRadius: '8px',
+                          backgroundColor: category.bgTint,
+                          color: category.accentColor,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center'
+                        }}
+                      >
+                        <Icon size={16} />
+                      </div>
+                      <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#cbd5e1' }}>
+                        {categoryCounts[category.id] || 0} लेख
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#ffffff', lineHeight: 1.3 }}>
+                      {category.shortTitle}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
 
-          {/* Article Search Input (Blog Only) */}
+      {/* Band 2: Four Colorful Category Cards (4 in 1 Row on Desktop) */}
+      <section aria-label="ब्लॉग श्रेणियाँ" className="blog-section-band" style={{ backgroundColor: '#ffffff' }}>
+        <div className="blog-container">
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              backgroundColor: '#0f172a',
-              border: '1px solid #334155',
-              borderRadius: '12px',
-              height: '46px',
-              maxWidth: '560px',
-              overflow: 'hidden'
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '10px',
+              marginBottom: '18px'
             }}
           >
-            <div style={{ paddingLeft: '14px', paddingRight: '8px', display: 'flex', alignItems: 'center' }}>
-              <Search size={18} color="#fbbf24" />
+            <div>
+              <h2 style={{ fontSize: 'clamp(1.18rem, 2vw, 1.45rem)', fontWeight: 800, color: '#0f172a' }}>
+                प्रमुख विषय चुनें (Categories)
+              </h2>
+              <p style={{ fontSize: '0.85rem', color: '#64748b', marginTop: '2px' }}>
+                अपनी जरूरत के अनुसार श्रेणी पर क्लिक करके संबंधित हिंदी गाइड देखें
+              </p>
             </div>
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="लेख या विषय खोजें (जैसे SSO ID, DigiLocker, Amazon, नौकरी)..."
-              aria-label="ब्लॉग लेख खोजें"
-              style={{
-                flex: 1,
-                minWidth: 0,
-                height: '100%',
-                background: 'transparent',
-                border: 'none',
-                outline: 'none',
-                color: '#ffffff',
-                fontSize: '0.88rem',
-                fontFamily: 'inherit',
-                paddingRight: '10px'
-              }}
-            />
-            {query && (
+
+            {selectedCategoryId !== 'all' && (
               <button
                 type="button"
-                onClick={() => setQuery('')}
-                aria-label="खोज साफ करें"
+                onClick={() => setSelectedCategoryId('all')}
                 style={{
-                  color: '#94a3b8',
-                  padding: '0 12px',
-                  height: '100%',
-                  display: 'flex',
-                  alignItems: 'center'
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                  color: '#0f172a',
+                  backgroundColor: '#fef3c7',
+                  border: '1px solid #f59e0b',
+                  padding: '8px 14px',
+                  borderRadius: '10px'
                 }}
               >
-                <X size={16} />
+                सभी विषय दिखाएँ
               </button>
             )}
           </div>
-        </div>
-      </section>
 
-      {/* 4 Main Blog Category Cards */}
-      <section aria-label="ब्लॉग श्रेणियाँ" style={{ marginBottom: '26px' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '8px',
-            marginBottom: '14px'
-          }}
-        >
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
-            प्रमुख विषय (Categories)
-          </h2>
-          {selectedCategoryId !== 'all' && (
-            <button
-              type="button"
-              onClick={() => setSelectedCategoryId('all')}
-              style={{
-                fontSize: '0.8rem',
-                fontWeight: 700,
-                color: '#b45309',
-                textDecoration: 'underline'
-              }}
-            >
-              सभी विषय दिखाएँ
-            </button>
-          )}
-        </div>
+          <div className="blog-categories-grid">
+            {BLOG_CATEGORIES.map(category => {
+              const Icon = CATEGORY_ICONS[category.iconName];
+              const isSelected = selectedCategoryId === category.id;
+              const count = categoryCounts[category.id] || 0;
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-            gap: '14px'
-          }}
-        >
-          {BLOG_CATEGORIES.map(category => {
-            const Icon = CATEGORY_ICONS[category.iconName];
-            const isSelected = selectedCategoryId === category.id;
-            const count = categoryCounts[category.id] || 0;
-
-            return (
-              <button
-                type="button"
-                key={category.id}
-                onClick={() => setSelectedCategoryId(isSelected ? 'all' : category.id)}
-                style={{
-                  textAlign: 'left',
-                  backgroundColor: isSelected ? '#0f172a' : '#ffffff',
-                  color: isSelected ? '#ffffff' : '#0f172a',
-                  border: isSelected ? '2px solid #f59e0b' : '1px solid var(--color-border)',
-                  borderRadius: '14px',
-                  padding: '16px',
-                  boxShadow: isSelected
-                    ? '0 8px 20px rgba(15, 23, 42, 0.14)'
-                    : '0 2px 10px rgba(15, 23, 42, 0.03)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '8px',
-                  transition: 'all 0.16s ease'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-                  <div
-                    style={{
-                      width: '38px',
-                      height: '38px',
-                      borderRadius: '10px',
-                      backgroundColor: isSelected ? 'rgba(245, 158, 11, 0.18)' : category.bgTint,
-                      color: isSelected ? '#fbbf24' : category.accentColor,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center'
-                    }}
-                  >
-                    <Icon size={19} />
-                  </div>
-                  <span
-                    style={{
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      padding: '3px 9px',
-                      borderRadius: '999px',
-                      backgroundColor: isSelected ? '#f59e0b' : '#f1f5f9',
-                      color: isSelected ? '#0f172a' : '#475569'
-                    }}
-                  >
-                    {count} गाइड
-                  </span>
-                </div>
-
-                <div style={{ fontSize: '0.96rem', fontWeight: 800, lineHeight: 1.35 }}>
-                  {category.title}
-                </div>
-
-                <p
+              return (
+                <button
+                  type="button"
+                  key={category.id}
+                  onClick={() => setSelectedCategoryId(isSelected ? 'all' : category.id)}
+                  className="blog-card-interactive"
                   style={{
-                    fontSize: '0.8rem',
-                    color: isSelected ? '#cbd5e1' : '#64748b',
-                    lineHeight: 1.55
+                    textAlign: 'left',
+                    backgroundColor: isSelected ? '#0f172a' : '#f8fafc',
+                    color: isSelected ? '#ffffff' : '#0f172a',
+                    border: isSelected ? '2px solid #f59e0b' : '1px solid #e2e8f0',
+                    borderTop: `4px solid ${isSelected ? '#fbbf24' : category.accentColor}`,
+                    borderRadius: '16px',
+                    padding: '18px',
+                    boxShadow: isSelected
+                      ? '0 14px 28px rgba(15, 23, 42, 0.16)'
+                      : '0 4px 14px rgba(15, 23, 42, 0.04)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px',
+                    height: '100%'
                   }}
                 >
-                  {category.description}
-                </p>
-              </button>
-            );
-          })}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                    <div
+                      style={{
+                        width: '42px',
+                        height: '42px',
+                        borderRadius: '12px',
+                        backgroundColor: isSelected ? 'rgba(251, 191, 36, 0.18)' : category.bgTint,
+                        color: isSelected ? '#fbbf24' : category.accentColor,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}
+                    >
+                      <Icon size={21} />
+                    </div>
+                    <span
+                      style={{
+                        fontSize: '0.74rem',
+                        fontWeight: 800,
+                        padding: '4px 10px',
+                        borderRadius: '999px',
+                        backgroundColor: isSelected ? '#f59e0b' : '#ffffff',
+                        color: isSelected ? '#0f172a' : '#334155',
+                        border: isSelected ? 'none' : '1px solid #e2e8f0'
+                      }}
+                    >
+                      {count} गाइड
+                    </span>
+                  </div>
+
+                  <div style={{ fontSize: '1.02rem', fontWeight: 800, lineHeight: 1.38 }}>
+                    {category.title}
+                  </div>
+
+                  <p
+                    style={{
+                      fontSize: '0.82rem',
+                      color: isSelected ? '#cbd5e1' : '#475569',
+                      lineHeight: 1.58,
+                      flexGrow: 1
+                    }}
+                  >
+                    {category.description}
+                  </p>
+
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      fontSize: '0.8rem',
+                      fontWeight: 700,
+                      color: isSelected ? '#fbbf24' : category.accentColor,
+                      marginTop: '2px'
+                    }}
+                  >
+                    <span>{isSelected ? 'चयनित श्रेणी' : 'गाइड देखें'}</span>
+                    <ArrowRight size={14} />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 
-      {/* Simple Category Filter Pills */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          overflowX: 'auto',
-          paddingBottom: '6px',
-          marginBottom: '22px'
-        }}
-        className="no-scrollbar"
-      >
-        <button
-          type="button"
-          onClick={() => setSelectedCategoryId('all')}
-          style={{
-            padding: '8px 14px',
-            borderRadius: '999px',
-            fontSize: '0.8rem',
-            fontWeight: 700,
-            whiteSpace: 'nowrap',
-            backgroundColor: selectedCategoryId === 'all' ? '#0f172a' : '#ffffff',
-            color: selectedCategoryId === 'all' ? '#fbbf24' : '#334155',
-            border: selectedCategoryId === 'all' ? '1px solid #f59e0b' : '1px solid #cbd5e1'
-          }}
-        >
-          सभी लेख ({BLOG_ARTICLES.length})
-        </button>
-
-        {BLOG_CATEGORIES.map(cat => {
-          const active = selectedCategoryId === cat.id;
-          return (
-            <button
-              type="button"
-              key={cat.id}
-              onClick={() => setSelectedCategoryId(cat.id)}
+      {/* Band 3: Featured Articles (Spacious 3-Column Desktop Grid) */}
+      {showFeaturedSection && featuredArticles.length > 0 && (
+        <section aria-label="प्रमुख लेख" className="blog-featured-band">
+          <div className="blog-container">
+            <div
               style={{
-                padding: '8px 14px',
-                borderRadius: '999px',
-                fontSize: '0.8rem',
-                fontWeight: active ? 700 : 600,
-                whiteSpace: 'nowrap',
-                backgroundColor: active ? '#0f172a' : '#ffffff',
-                color: active ? '#fbbf24' : '#334155',
-                border: active ? '1px solid #f59e0b' : '1px solid #cbd5e1'
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '10px',
+                marginBottom: '18px'
               }}
             >
-              {cat.shortTitle} ({categoryCounts[cat.id] || 0})
-            </button>
-          );
-        })}
-      </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div
+                  style={{
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: '10px',
+                    backgroundColor: '#0f172a',
+                    color: '#fbbf24',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  <Sparkles size={18} />
+                </div>
+                <div>
+                  <h2 style={{ fontSize: 'clamp(1.18rem, 2vw, 1.45rem)', fontWeight: 800, color: '#0f172a' }}>
+                    प्रमुख और सर्वाधिक पढ़े जाने वाले गाइड
+                  </h2>
+                  <p style={{ fontSize: '0.84rem', color: '#78350f' }}>
+                    शुरुआत करने के लिए हमारे सबसे उपयोगी और लोकप्रिय हिंदी लेख
+                  </p>
+                </div>
+              </div>
+            </div>
 
-      {/* Featured Articles */}
-      {showFeaturedSection && featuredArticles.length > 0 && (
-        <section aria-label="प्रमुख लेख" style={{ marginBottom: '30px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-            <Sparkles size={18} color="#f59e0b" />
-            <h2 style={{ fontSize: '1.18rem', fontWeight: 800, color: '#0f172a' }}>
-              प्रमुख और सर्वाधिक पढ़े जाने वाले गाइड
-            </h2>
-          </div>
-
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-              gap: '16px'
-            }}
-          >
-            {featuredArticles.map(article => (
-              <BlogArticleCard
-                key={article.slug}
-                article={article}
-                onOpen={() => onOpenArticle(article.slug)}
-                featuredHighlight
-              />
-            ))}
+            <div className="blog-featured-grid">
+              {featuredArticles.map(article => (
+                <BlogArticleCard
+                  key={article.slug}
+                  article={article}
+                  onOpen={() => onOpenArticle(article.slug)}
+                  featuredHighlight
+                />
+              ))}
+            </div>
           </div>
         </section>
       )}
 
-      {/* Latest / Filtered Articles */}
-      <section aria-label="नवीनतम लेख">
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '8px',
-            marginBottom: '14px'
-          }}
-        >
-          <h2 style={{ fontSize: '1.18rem', fontWeight: 800, color: '#0f172a' }}>
-            {selectedCategoryId === 'all'
-              ? query.trim()
-                ? `खोज के परिणाम (${filteredArticles.length})`
-                : `नवीनतम हिंदी लेख (${filteredArticles.length})`
-              : `${getBlogCategoryById(selectedCategoryId)?.title || ''} (${filteredArticles.length})`}
-          </h2>
-
-          {(selectedCategoryId !== 'all' || query.trim()) && (
+      {/* Band 4: Latest / Filtered Articles (Full-Width Responsive Multi-Column Grid) */}
+      <section aria-label="नवीनतम लेख" className="blog-section-band">
+        <div className="blog-container">
+          {/* Quick Category Filter Pills */}
+          <div className="blog-filter-pills no-scrollbar">
             <button
               type="button"
-              onClick={() => {
-                setSelectedCategoryId('all');
-                setQuery('');
-              }}
+              onClick={() => setSelectedCategoryId('all')}
               style={{
-                fontSize: '0.8rem',
+                padding: '9px 16px',
+                borderRadius: '999px',
+                fontSize: '0.82rem',
                 fontWeight: 700,
-                color: '#0f172a',
-                backgroundColor: '#fef3c7',
-                border: '1px solid #fde68a',
-                padding: '6px 12px',
-                borderRadius: '8px'
+                whiteSpace: 'nowrap',
+                backgroundColor: selectedCategoryId === 'all' ? '#0f172a' : '#ffffff',
+                color: selectedCategoryId === 'all' ? '#fbbf24' : '#334155',
+                border: selectedCategoryId === 'all' ? '1.5px solid #f59e0b' : '1px solid #cbd5e1',
+                boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)'
               }}
             >
-              फ़िल्टर हटाएँ
+              सभी लेख ({BLOG_ARTICLES.length})
             </button>
-          )}
-        </div>
 
-        {filteredArticles.length === 0 ? (
+            {BLOG_CATEGORIES.map(cat => {
+              const active = selectedCategoryId === cat.id;
+              return (
+                <button
+                  type="button"
+                  key={cat.id}
+                  onClick={() => setSelectedCategoryId(cat.id)}
+                  style={{
+                    padding: '9px 16px',
+                    borderRadius: '999px',
+                    fontSize: '0.82rem',
+                    fontWeight: active ? 700 : 600,
+                    whiteSpace: 'nowrap',
+                    backgroundColor: active ? '#0f172a' : '#ffffff',
+                    color: active ? '#fbbf24' : '#334155',
+                    border: active ? '1.5px solid #f59e0b' : '1px solid #cbd5e1',
+                    boxShadow: '0 2px 6px rgba(15, 23, 42, 0.04)'
+                  }}
+                >
+                  {cat.shortTitle} ({categoryCounts[cat.id] || 0})
+                </button>
+              );
+            })}
+          </div>
+
           <div
             style={{
-              backgroundColor: '#ffffff',
-              border: '1px solid var(--color-border)',
-              borderRadius: '16px',
-              padding: '36px 20px',
-              textAlign: 'center'
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '10px',
+              marginBottom: '18px'
             }}
           >
-            <p style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', marginBottom: '6px' }}>
-              आपकी खोज से जुड़ा कोई लेख नहीं मिला
-            </p>
-            <p style={{ fontSize: '0.86rem', color: '#64748b', marginBottom: '16px' }}>
-              कृपया दूसरा शब्द आज़माएँ या सभी लेख देखें।
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setQuery('');
-                setSelectedCategoryId('all');
-              }}
+            <h2 style={{ fontSize: 'clamp(1.18rem, 2vw, 1.45rem)', fontWeight: 800, color: '#0f172a' }}>
+              {selectedCategoryId === 'all'
+                ? query.trim()
+                  ? `खोज के परिणाम (${filteredArticles.length})`
+                  : `नवीनतम हिंदी लेख और गाइड (${filteredArticles.length})`
+                : `${getBlogCategoryById(selectedCategoryId)?.title || ''} (${filteredArticles.length})`}
+            </h2>
+
+            {(selectedCategoryId !== 'all' || query.trim()) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategoryId('all');
+                  setQuery('');
+                }}
+                style={{
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  color: '#0f172a',
+                  backgroundColor: '#fef3c7',
+                  border: '1px solid #fde68a',
+                  padding: '7px 14px',
+                  borderRadius: '9px'
+                }}
+              >
+                फ़िल्टर हटाएँ
+              </button>
+            )}
+          </div>
+
+          {filteredArticles.length === 0 ? (
+            <div
               style={{
-                backgroundColor: '#f59e0b',
-                color: '#0f172a',
-                fontWeight: 800,
-                fontSize: '0.86rem',
-                padding: '10px 18px',
-                borderRadius: '10px'
+                backgroundColor: '#ffffff',
+                border: '1px solid var(--color-border)',
+                borderRadius: '18px',
+                padding: '44px 20px',
+                textAlign: 'center',
+                boxShadow: '0 6px 20px rgba(15, 23, 42, 0.04)'
               }}
             >
-              सभी लेख देखें
-            </button>
-          </div>
-        ) : (
-          <div
+              <p style={{ fontSize: '1.08rem', fontWeight: 800, color: '#0f172a', marginBottom: '6px' }}>
+                आपकी खोज से जुड़ा कोई लेख नहीं मिला
+              </p>
+              <p style={{ fontSize: '0.88rem', color: '#64748b', marginBottom: '18px' }}>
+                कृपया दूसरा शब्द आज़माएँ या सभी लेख देखें।
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  setSelectedCategoryId('all');
+                }}
+                style={{
+                  backgroundColor: '#f59e0b',
+                  color: '#0f172a',
+                  fontWeight: 800,
+                  fontSize: '0.88rem',
+                  padding: '11px 20px',
+                  borderRadius: '10px'
+                }}
+              >
+                सभी लेख देखें
+              </button>
+            </div>
+          ) : (
+            <div className="blog-latest-grid">
+              {filteredArticles.map(article => (
+                <BlogArticleCard
+                  key={article.slug}
+                  article={article}
+                  onOpen={() => onOpenArticle(article.slug)}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Band 5: Transparency & Source Distinction Banner */}
+          <section
+            aria-label="वेबसाइट और स्रोतों की स्पष्टता"
             style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-              gap: '16px'
+              marginTop: '34px',
+              background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+              color: '#e2e8f0',
+              border: '1px solid #334155',
+              borderRadius: '18px',
+              padding: '20px 24px',
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '14px',
+              boxShadow: '0 10px 26px rgba(15, 23, 42, 0.1)'
             }}
           >
-            {filteredArticles.map(article => (
-              <BlogArticleCard
-                key={article.slug}
-                article={article}
-                onOpen={() => onOpenArticle(article.slug)}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Transparency & Source Distinction Banner */}
-      <section
-        aria-label="वेबसाइट और स्रोतों की स्पष्टता"
-        style={{
-          marginTop: '32px',
-          backgroundColor: '#ffffff',
-          border: '1px solid var(--color-border)',
-          borderRadius: '16px',
-          padding: '18px 20px',
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: '12px'
-        }}
-      >
-        <div
-          style={{
-            width: '38px',
-            height: '38px',
-            borderRadius: '10px',
-            backgroundColor: '#dcfce7',
-            color: '#166534',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0
-          }}
-        >
-          <ShieldCheck size={20} />
-        </div>
-        <div style={{ fontSize: '0.84rem', color: '#334155', lineHeight: 1.65 }}>
-          <strong style={{ color: '#0f172a', display: 'block', marginBottom: '4px' }}>
-            विश्वसनीयता और स्रोतों की स्पष्ट पहचान
-          </strong>
-          प्रत्येक लेख में आधिकारिक सरकारी वेबसाइट्स (.gov.in), Affiliate प्रोग्राम, निजी प्लेटफॉर्म और शैक्षिक वेबसाइट्स को अलग-अलग लेबल के साथ दर्शाया गया है। सरकारी योजनाओं, परीक्षा तिथियों, पात्रता व शुल्कों से जुड़े नियम समय-समय पर बदल सकते हैं—इसलिए आवेदन से पहले हमेशा संबंधित आधिकारिक पोर्टल की जांच करें।
+            <div
+              style={{
+                width: '42px',
+                height: '42px',
+                borderRadius: '12px',
+                backgroundColor: 'rgba(22, 163, 74, 0.2)',
+                border: '1px solid rgba(74, 222, 128, 0.4)',
+                color: '#4ade80',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}
+            >
+              <ShieldCheck size={22} />
+            </div>
+            <div style={{ fontSize: '0.86rem', lineHeight: 1.7 }}>
+              <strong style={{ color: '#fbbf24', display: 'block', marginBottom: '4px', fontSize: '0.95rem' }}>
+                विश्वसनीयता और स्रोतों की स्पष्ट पहचान
+              </strong>
+              प्रत्येक लेख में आधिकारिक सरकारी वेबसाइट्स (.gov.in), Affiliate प्रोग्राम, निजी प्लेटफॉर्म और शैक्षिक वेबसाइट्स को अलग-अलग लेबल के साथ दर्शाया गया है। सरकारी योजनाओं, परीक्षा तिथियों, पात्रता व शुल्कों से जुड़े नियम समय-समय पर बदल सकते हैं—इसलिए आवेदन से पहले हमेशा संबंधित आधिकारिक पोर्टल की जांच करें।
+            </div>
+          </section>
         </div>
       </section>
     </div>
@@ -543,15 +674,17 @@ const BlogArticleCard: React.FC<BlogArticleCardProps> = ({
 
   return (
     <article
-      className="product-card-hover"
+      className="blog-card-interactive"
       style={{
         backgroundColor: '#ffffff',
-        border: featuredHighlight ? '1px solid #fde68a' : '1px solid var(--color-border)',
-        borderRadius: '16px',
+        border: featuredHighlight ? '1.5px solid #fcd34d' : '1px solid #e2e8f0',
+        borderRadius: '18px',
         overflow: 'hidden',
         display: 'flex',
         flexDirection: 'column',
-        boxShadow: '0 4px 14px rgba(15, 23, 42, 0.04)'
+        boxShadow: featuredHighlight
+          ? '0 8px 24px rgba(245, 158, 11, 0.1)'
+          : '0 4px 14px rgba(15, 23, 42, 0.04)'
       }}
     >
       <a
@@ -583,50 +716,78 @@ const BlogArticleCard: React.FC<BlogArticleCardProps> = ({
             <span
               style={{
                 position: 'absolute',
-                top: '10px',
-                left: '10px',
-                backgroundColor: 'rgba(15, 23, 42, 0.88)',
+                top: '12px',
+                left: '12px',
+                backgroundColor: 'rgba(15, 23, 42, 0.9)',
                 color: '#fbbf24',
-                border: '1px solid rgba(251, 191, 36, 0.4)',
-                fontSize: '0.68rem',
+                border: '1px solid rgba(251, 191, 36, 0.45)',
+                fontSize: '0.7rem',
                 fontWeight: 700,
-                padding: '3px 9px',
+                padding: '4px 10px',
                 borderRadius: '999px'
               }}
             >
               {category.shortTitle}
             </span>
           )}
+          {featuredHighlight && (
+            <span
+              style={{
+                position: 'absolute',
+                top: '12px',
+                right: '12px',
+                backgroundColor: '#f59e0b',
+                color: '#0f172a',
+                fontSize: '0.68rem',
+                fontWeight: 800,
+                padding: '4px 10px',
+                borderRadius: '999px'
+              }}
+            >
+              प्रमुख गाइड
+            </span>
+          )}
         </div>
 
-        <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
+        <div
+          style={{
+            padding: '18px',
+            display: 'flex',
+            flexDirection: 'column',
+            flexGrow: 1,
+            background: featuredHighlight
+              ? 'linear-gradient(180deg, #ffffff 0%, #fffdf5 100%)'
+              : '#ffffff'
+          }}
+        >
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: '12px',
-              fontSize: '0.73rem',
+              fontSize: '0.74rem',
               color: '#64748b',
-              marginBottom: '8px'
+              marginBottom: '10px',
+              fontWeight: 600
             }}
           >
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <Calendar size={12} />
+              <Calendar size={12} color="#d97706" />
               <span>{article.updatedLabel}</span>
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <Clock size={12} />
+              <Clock size={12} color="#2563eb" />
               <span>{article.readingTime}</span>
             </span>
           </div>
 
           <h3
             style={{
-              fontSize: '1.02rem',
+              fontSize: '1.05rem',
               fontWeight: 800,
               color: '#0f172a',
-              lineHeight: 1.4,
-              marginBottom: '8px'
+              lineHeight: 1.42,
+              marginBottom: '9px'
             }}
           >
             {article.title}
@@ -634,29 +795,42 @@ const BlogArticleCard: React.FC<BlogArticleCardProps> = ({
 
           <p
             style={{
-              fontSize: '0.84rem',
+              fontSize: '0.85rem',
               color: '#475569',
-              lineHeight: 1.6,
-              marginBottom: '14px',
+              lineHeight: 1.62,
+              marginBottom: '16px',
               flexGrow: 1
             }}
           >
-            {article.introduction.slice(0, 130)}...
+            {article.introduction.slice(0, 125)}...
           </p>
 
           <div
             style={{
-              display: 'inline-flex',
+              display: 'flex',
               alignItems: 'center',
-              gap: '6px',
-              color: '#b45309',
-              fontSize: '0.84rem',
-              fontWeight: 800,
+              justifyContent: 'space-between',
+              paddingTop: '12px',
+              borderTop: '1px solid #f1f5f9',
               marginTop: 'auto'
             }}
           >
-            <span>पूरा लेख पढ़ें</span>
-            <ArrowRight size={15} />
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                color: '#b45309',
+                fontSize: '0.85rem',
+                fontWeight: 800
+              }}
+            >
+              <span>पूरा लेख पढ़ें</span>
+              <ArrowRight size={15} />
+            </span>
+            <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600 }}>
+              {article.officialLinks.length} आधिकारिक लिंक
+            </span>
           </div>
         </div>
       </a>
