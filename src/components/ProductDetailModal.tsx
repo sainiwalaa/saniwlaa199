@@ -12,7 +12,7 @@ import {
   isTopPick,
   normalizeMarket
 } from '../utils/productUtils';
-import { getProductPath } from '../utils/urlUtils';
+import { getCategoryPath, getProductPath } from '../utils/urlUtils';
 import { X, Star, Heart, Share2, ExternalLink, ShieldCheck, Sparkles, ImageOff } from 'lucide-react';
 
 interface ProductDetailModalProps {
@@ -22,6 +22,7 @@ interface ProductDetailModalProps {
   isWishlisted: boolean;
   onToggleWishlist: () => void;
   onAffiliateClick?: () => void;
+  onSelectCategory?: (category: string) => void;
 }
 
 export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
@@ -30,7 +31,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   onClose,
   isWishlisted,
   onToggleWishlist,
-  onAffiliateClick
+  onAffiliateClick,
+  onSelectCategory
 }) => {
   const [imgError, setImgError] = useState(false);
 
@@ -264,9 +266,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
           </div>
 
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 700, lineHeight: 1.4, marginBottom: '14px' }}>
+          <h1 style={{ fontSize: '1.25rem', fontWeight: 700, lineHeight: 1.4, marginBottom: '14px' }}>
             {product.NAME || 'Untitled Product'}
-          </h2>
+          </h1>
 
           {/* Pricing Row */}
           <div style={{
@@ -311,8 +313,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           {cats.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '16px' }}>
               {cats.map((c, i) => (
-                <span
+                <a
                   key={i}
+                  href={getCategoryPath(c)}
+                  onClick={(e) => {
+                    if (onSelectCategory) {
+                      e.preventDefault();
+                      onSelectCategory(c);
+                    }
+                  }}
                   style={{
                     backgroundColor: '#f1f5f9',
                     color: '#475569',
@@ -323,7 +332,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   }}
                 >
                   {c}
-                </span>
+                </a>
               ))}
             </div>
           )}

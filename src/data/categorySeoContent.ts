@@ -10,31 +10,31 @@ export interface CategorySeoIntro {
 const CATEGORY_COPY_BY_KEY: Record<string, { summary: string; browsingTip: string }> = {
   'fashion & clothing': {
     summary:
-      'Browse everyday apparel, kurtis, shirts, tops, ethnic sets, and wardrobe essentials curated across online fashion marketplaces.',
+      "Browse women's fashion, kurtis, kurti sets, shirts, tops, and everyday apparel deals curated across Amazon, Flipkart, Meesho & AJIO.",
     browsingTip:
       'Use the marketplace pills above to focus on Amazon, Flipkart, Meesho, or AJIO, or sort by Highest Discount and Price to compare apparel deals quickly.'
   },
   footwear: {
     summary:
-      'Explore casual sneakers, lace-up walking shoes, juttis, and everyday footwear deals gathered from major Indian shopping stores.',
+      'Explore footwear online shopping deals on casual sneakers, lace-up walking shoes, and everyday footwear gathered from major Indian stores.',
     browsingTip:
       'Open any listing to check available store details before choosing your preferred size and color on the seller website.'
   },
   shoes: {
     summary:
-      'Discover men’s and everyday shoes, sneakers, and footwear offers listed with current deal prices and MRP comparisons.',
+      'Discover affordable men’s and everyday shoes, sneakers, and footwear offers listed with current deal prices and MRP comparisons.',
     browsingTip:
       'Sort by Price: Low to High or type a budget query such as "under 500" in the search bar to narrow down shoe options.'
   },
   'kitchen & appliances': {
     summary:
-      'Find practical kitchen organizers, storage racks, table accessories, and home utility appliances compiled in one view.',
+      'Find practical home and kitchen products, kitchen appliances online, organizers, storage containers, and utility essentials in one place.',
     browsingTip:
       'Click any product card to view its listed item details and visit the partner marketplace for full dimensions and seller policies.'
   },
   'mobiles & accessories': {
     summary:
-      'Compare true wireless earbuds, audio gear, charging essentials, and mobile accessory listings from online electronics sellers.',
+      'Compare electronics & gadgets deals including true wireless earbuds, earphones, and mobile accessory listings from online sellers.',
     browsingTip:
       'Use price sorting or search by brand or model keyword to quickly locate compatible accessories within your budget.'
   },
@@ -46,37 +46,37 @@ const CATEGORY_COPY_BY_KEY: Record<string, { summary: string; browsingTip: strin
   },
   'electronics & gadgets': {
     summary:
-      'Browse useful home electronics, utility devices, and everyday tech offers curated from verified marketplace listings.',
+      'Browse electronics & gadgets deals, home utility appliances, and everyday tech offers curated from verified marketplace listings.',
     browsingTip:
       'Verify voltage, capacity, and warranty details directly on the merchant product page linked from each card.'
   },
   'health & wellness': {
     summary:
-      'Explore personal care and daily wellness products collected from partner marketplaces with transparent price and discount highlights.',
+      'Explore personal care and daily health & wellness products collected from partner marketplaces with transparent price and discount highlights.',
     browsingTip:
       'Always review pack size, ingredients, and seller authenticity details on the destination marketplace before checkout.'
   },
   'grocery & daily needs': {
     summary:
-      'Check everyday skincare, household care, and daily-use essentials offered at discounted deal prices.',
+      'Check everyday skincare, personal care, and daily-use essentials offered at discounted deal prices across Indian marketplaces.',
     browsingTip:
       'Compare net quantity and current MRP savings shown on each card before proceeding to the seller listing.'
   },
   'wall lamps': {
     summary:
-      'Explore decorative and functional wall lighting options suited for living rooms, bedrooms, and indoor corners.',
+      'Explore decorative wall lamps and home decor products online suited for living rooms, bedrooms, and indoor lighting corners.',
     browsingTip:
       'Open the product link on the store page to verify bulb compatibility, mounting type, and shade material.'
   },
   smartwatches: {
     summary:
-      'Browse watches and wristwear listings featured under the Smartwatches and timepiece section.',
+      'Browse watches and wristwear deals featured under the Smartwatches and timepiece section from verified Indian sellers.',
     browsingTip:
       'Review strap style, display details, and seller warranty terms on the merchant listing prior to purchase.'
   },
   'toys & games': {
     summary:
-      'Discover interactive toys and play items curated for gifting and kids’ entertainment from partner stores.',
+      'Discover interactive kids toys and play items curated for gifting and family entertainment from partner stores.',
     browsingTip:
       'Check recommended age guidance and battery or safety notes directly on the source marketplace page.'
   }

@@ -78,14 +78,17 @@ export const BLOG_ARTICLES: BlogArticle[] = [
     slug: 'amazon-affiliate-account-kaise-banaye',
     categoryId: 'online-earning-affiliate',
     title: 'Amazon Affiliate Account कैसे बनाएँ? पूरी जानकारी और आसान स्टेप्स',
-    seoTitle: 'Amazon Affiliate Account कैसे बनाएँ? (पूरी हिंदी गाइड) – SAINIWALAA ब्लॉग',
+    seoTitle: 'Amazon Affiliate Account कैसे बनाएँ? (Associates India Registration Guide) – SAINIWALAA ब्लॉग',
     seoDescription:
-      'Amazon Associates India पर मुफ्त Affiliate Account बनाने के आसान स्टेप्स, पात्रता नियम, बिना खुद का प्रोडक्ट बनाए कमाई का तरीका और महत्वपूर्ण नियम हिंदी में जानें।',
+      'Affiliate Marketing Kya Hai और Amazon Affiliate Account Kaise Banaye? Amazon Associates India Registration, पात्रता नियम व Amazon Affiliate Se Paise Kaise Kamaye सरल हिंदी में जानें।',
     keywords: [
+      'Affiliate Marketing Kya Hai',
+      'Amazon Affiliate Account Kaise Banaye',
       'Amazon Affiliate Account कैसे बनाएँ',
-      'Amazon Associates India हिंदी',
-      'Affiliate Marketing क्या है',
-      'ऑनलाइन कमाई भारत'
+      'Amazon Associates India Registration',
+      'Amazon Affiliate Se Paise Kaise Kamaye',
+      'Affiliate Marketing in Hindi',
+      'Online Paise Kaise Kamaye'
     ],
     image: '/blog/amazon-affiliate-guide.svg',
     imageAlt: 'Amazon Affiliate Account बनाने और प्रोडक्ट लिंक शेयर करके कमाई समझने का इलस्ट्रेशन',
@@ -161,14 +164,16 @@ export const BLOG_ARTICLES: BlogArticle[] = [
     slug: 'meesho-creator-aur-referral-se-kamai',
     categoryId: 'online-earning-affiliate',
     title: 'Meesho और Creator Referral Programs से ऑनलाइन कमाई कैसे करें?',
-    seoTitle: 'Meesho और Creator Programs से ऑनलाइन कमाई के तरीके – SAINIWALAA ब्लॉग',
+    seoTitle: 'Meesho Creator Program & Referral से ऑनलाइन कमाई कैसे करें? (Hindi Guide) – SAINIWALAA ब्लॉग',
     seoDescription:
-      'Meesho Creator Club, Reselling मॉडल और YouTube Creators जैसे वैध विकल्पों को समझें। बिना खुद का प्रोडक्ट बनाए कमाई के सुरक्षित नियम और सावधानियाँ पढ़ें।',
+      'Meesho Creator Program, Reselling मॉडल और Creator Referral Program India से Online Paise Kaise Kamaye? Affiliate Marketing in Hindi और सुरक्षा नियम यहाँ पढ़ें।',
     keywords: [
-      'Meesho पर कमाई के अवसर',
-      'Meesho Creator Club हिंदी',
-      'Reselling कैसे करें',
-      'Creator Referral Program'
+      'Meesho Creator Program',
+      'Online Paise Kaise Kamaye',
+      'Creator Referral Program India',
+      'Affiliate Marketing in Hindi',
+      'Meesho Reselling कैसे करें',
+      'Meesho Creator Club हिंदी'
     ],
     image: '/blog/meesho-creator-earning.svg',
     imageAlt: 'Meesho Creator Club और Reselling से ऑनलाइन कमाई मॉडल का इलस्ट्रेशन',
@@ -249,14 +254,18 @@ export const BLOG_ARTICLES: BlogArticle[] = [
     slug: 'rajasthan-government-jobs-websites',
     categoryId: 'jobs-and-career',
     title: 'राजस्थान में सरकारी नौकरी की जानकारी कहाँ देखें? आधिकारिक वेबसाइट्स की पूरी गाइड',
-    seoTitle: 'राजस्थान सरकारी नौकरी की आधिकारिक वेबसाइट्स और Recruitment Portal गाइड – SAINIWALAA ब्लॉग',
+    seoTitle: 'Rajasthan Government Jobs Portal Guide – RPSC, RSSB & Sarkari Naukri | SAINIWALAA ब्लॉग',
     seoDescription:
-      'राजस्थान में सरकारी भर्ती नोटिफिकेशन, online form, Admit Card और Result देखने के लिए Rajasthan Recruitment Portal, RPSC और RSSB की आधिकारिक जानकारी हिंदी में पढ़ें।',
+      'Rajasthan Sarkari Naukri, Government Jobs in Rajasthan, RPSC Official Website, RSSB Recruitment और Rajasthan Recruitment Portal से Admit Card व Result देखने की पूरी गाइड।',
     keywords: [
+      'Rajasthan Government Jobs',
+      'Rajasthan Sarkari Naukri',
+      'Rajasthan Recruitment Portal',
+      'RPSC Official Website',
+      'RSSB Recruitment',
+      'Government Jobs in Rajasthan',
       'राजस्थान सरकारी नौकरी वेबसाइट',
-      'Rajasthan Recruitment Portal कैसे इस्तेमाल करें',
-      'RPSC RSSB Admit Card Result',
-      'Rajasthan SSO Recruitment'
+      'RPSC RSSB Admit Card Result'
     ],
     image: '/blog/rajasthan-govt-jobs.svg',
     imageAlt: 'Rajasthan Recruitment Portal, RPSC और RSSB आधिकारिक सरकारी वेबसाइट गाइड इलस्ट्रेशन',
@@ -340,12 +349,14 @@ export const BLOG_ARTICLES: BlogArticle[] = [
     slug: 'national-career-service-aur-private-jobs',
     categoryId: 'jobs-and-career',
     title: 'National Career Service (NCS) और Private Job Websites से नौकरी कैसे खोजें?',
-    seoTitle: 'National Career Service (NCS) और Private Job Websites गाइड – SAINIWALAA ब्लॉग',
+    seoTitle: 'National Career Service (NCS) Registration & Private Jobs in India – SAINIWALAA ब्लॉग',
     seoDescription:
-      'भारत सरकार के National Career Service पोर्टल (ncs.gov.in) पर मुफ्त रजिस्ट्रेशन, नौकरी खोज, करियर काउंसलिंग और सुरक्षित Private Job Websites की पूरी जानकारी हिंदी में जानें।',
+      'National Career Service Registration (ncs.gov.in) पर मुफ्त पंजीकरण कैसे करें और Private Jobs in India खोजने के लिए सुरक्षित जॉब वेबसाइट्स की पूरी हिंदी गाइड।',
     keywords: [
-      'National Career Service क्या है',
+      'National Career Service Registration',
+      'Private Jobs in India',
       'ncs.gov.in registration',
+      'National Career Service क्या है',
       'Private Job Websites भारत',
       'सरकारी जॉब पोर्टल भारत'
     ],
@@ -414,14 +425,16 @@ export const BLOG_ARTICLES: BlogArticle[] = [
     slug: 'rajasthan-sso-id-registration',
     categoryId: 'government-portals-services',
     title: 'Rajasthan SSO ID Registration कैसे करें? Jan Aadhaar और Google से पूरी प्रक्रिया',
-    seoTitle: 'Rajasthan SSO ID Registration कैसे करें? (आसान हिंदी गाइड) – SAINIWALAA ब्लॉग',
+    seoTitle: 'Rajasthan SSO ID Kaise Banaye? (SSO Registration & Login Guide Hindi) – SAINIWALAA ब्लॉग',
     seoDescription:
-      'Rajasthan SSO ID (sso.rajasthan.gov.in) पर Jan Aadhaar या Google Account से नया रजिस्ट्रेशन कैसे करें और SSO Portal की मुख्य सेवाओं की जानकारी सरल हिंदी में जानें।',
+      'Rajasthan SSO ID Kaise Banaye और Rajasthan SSO Registration कैसे करें? Jan Aadhaar व Google से SSO ID Login Rajasthan, Recruitment व e-Mitra सेवाओं की पूरी गाइड।',
     keywords: [
-      'Rajasthan SSO ID Registration कैसे करें',
+      'Rajasthan SSO ID Kaise Banaye',
+      'Rajasthan SSO Registration',
+      'SSO ID Login Rajasthan',
       'SSO ID Jan Aadhaar से कैसे बनाएं',
       'sso.rajasthan.gov.in हिंदी गाइड',
-      'SSO Portal सेवाएं'
+      'Jan Aadhaar Card Online'
     ],
     image: '/blog/rajasthan-sso-id.svg',
     imageAlt: 'Rajasthan SSO ID रजिस्ट्रेशन प्रक्रिया और Jan Aadhaar / Google विकल्प इलस्ट्रेशन',
@@ -497,10 +510,12 @@ export const BLOG_ARTICLES: BlogArticle[] = [
     slug: 'digilocker-se-document-download',
     categoryId: 'government-portals-services',
     title: 'DigiLocker से Documents कैसे डाउनलोड करें? Aadhaar, PAN और मार्कशीट गाइड',
-    seoTitle: 'DigiLocker से Documents कैसे डाउनलोड करें? (पूरी हिंदी गाइड) – SAINIWALAA ब्लॉग',
+    seoTitle: 'DigiLocker Se Documents Download Kaise Kare? (Registration & PDF Guide Hindi) – SAINIWALAA',
     seoDescription:
-      'DigiLocker (digilocker.gov.in) पर Aadhaar और Mobile OTP से लॉगिन करके e-Aadhaar, PAN, Driving License और स्कूल/कॉलेज की मार्कशीट PDF डाउनलोड करने की आसान गाइड।',
+      'DigiLocker Se Documents Download Kaise Kare और DigiLocker Registration Hindi में जानें। digilocker.gov.in से Aadhaar, PAN, Driving License और मार्कशीट PDF डाउनलोड करें।',
     keywords: [
+      'DigiLocker Se Documents Download Kaise Kare',
+      'DigiLocker Registration Hindi',
       'DigiLocker से Documents कैसे डाउनलोड करें',
       'digilocker.gov.in हिंदी',
       'DigiLocker Aadhaar OTP login',
@@ -561,12 +576,14 @@ export const BLOG_ARTICLES: BlogArticle[] = [
     slug: 'jan-aadhaar-emitra-umang-portal-guide',
     categoryId: 'government-portals-services',
     title: 'Jan Aadhaar, e-Mitra और UMANG Portal से सरकारी सेवाएँ कैसे इस्तेमाल करें?',
-    seoTitle: 'Jan Aadhaar, e-Mitra और UMANG Portal की पूरी हिंदी गाइड – SAINIWALAA ब्लॉग',
+    seoTitle: 'Jan Aadhaar Card Online, e-Mitra Rajasthan & UMANG App Services Guide – SAINIWALAA ब्लॉग',
     seoDescription:
-      'Jan Aadhaar Portal, राजस्थान e-Mitra सेवाएँ और भारत सरकार के UMANG App/Portal का सही उपयोग कैसे करें—आसान हिंदी जानकारी और आधिकारिक लिंक यहाँ पढ़ें।',
+      'Jan Aadhaar Card Online, e-Mitra Rajasthan Services और UMANG App Services का उपयोग कैसे करें? जन आधार, ई-मित्र रसीद और सरकारी पोर्टल्स की आसान हिंदी गाइड।',
     keywords: [
+      'Jan Aadhaar Card Online',
+      'e-Mitra Rajasthan Services',
+      'UMANG App Services',
       'Jan Aadhaar Portal जानकारी',
-      'e-Mitra सेवाएं राजस्थान',
       'UMANG App Portal कैसे इस्तेमाल करें',
       'सरकारी ऑनलाइन पोर्टल हिंदी'
     ],
@@ -644,14 +661,17 @@ export const BLOG_ARTICLES: BlogArticle[] = [
     slug: 'free-online-courses-digital-skills-india',
     categoryId: 'online-education-digital-skills',
     title: 'Free Online Courses कहाँ से करें? Digital Marketing और Computer Skills सीखने के भरोसेमंद प्लेटफॉर्म',
-    seoTitle: 'Free Online Courses और Digital Skills सीखने के आधिकारिक प्लेटफॉर्म – SAINIWALAA ब्लॉग',
+    seoTitle: 'Free Online Courses in India – SWAYAM, Skill India Digital Hub & Digital Marketing Hindi',
     seoDescription:
-      'SWAYAM और Skill India Digital Hub जैसे सरकारी पोर्टल से मुफ्त ऑनलाइन कोर्स, Digital Marketing और कंप्यूटर स्किल्स कहाँ और कैसे सीखें—सरल हिंदी गाइड।',
+      'Free Online Courses in India कहाँ से करें? SWAYAM Online Courses, Skill India Digital Hub, Free Computer Courses Online और Digital Marketing Course in Hindi की पूरी गाइड।',
     keywords: [
-      'Free Online Courses कहाँ से करें',
-      'SWAYAM portal हिंदी',
+      'Free Online Courses in India',
+      'SWAYAM Online Courses',
       'Skill India Digital Hub',
-      'Digital Marketing और Computer Skills कैसे सीखें'
+      'Free Computer Courses Online',
+      'Digital Marketing Course in Hindi',
+      'Online Learning Platforms India',
+      'Free Online Courses कहाँ से करें'
     ],
     image: '/blog/free-online-courses.svg',
     imageAlt: 'SWAYAM और Skill India Digital Hub से मुफ्त ऑनलाइन शिक्षा व डिजिटल स्किल सीखने का इलस्ट्रेशन',

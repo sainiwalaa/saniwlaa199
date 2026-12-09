@@ -286,6 +286,9 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({ onNavigateResources }) 
               <CategoryIntroBanner
                 category={selectedCategory}
                 products={filteredProducts}
+                allProducts={allProducts}
+                headingAs={selectedProduct ? 'h2' : 'h1'}
+                onSelectProduct={handleOpenProduct}
               />
             )}
 
@@ -330,9 +333,15 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({ onNavigateResources }) 
                   )}
                 </div>
 
-                <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.25 }}>
-                  {getFilteredHeading()}
-                </h2>
+                {!showCategoryIntro && !selectedProduct ? (
+                  <h1 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.25 }}>
+                    {getFilteredHeading()}
+                  </h1>
+                ) : (
+                  <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.25 }}>
+                    {getFilteredHeading()}
+                  </h2>
+                )}
 
                 <p style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', marginTop: '2px' }}>
                   Showing <strong>{filteredProducts.length}</strong> verified{' '}
@@ -492,9 +501,15 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({ onNavigateResources }) 
                 }}
               >
                 <div>
-                  <h2 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#0f172a' }}>
-                    Explore All Deals
-                  </h2>
+                  {!selectedProduct ? (
+                    <h1 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#0f172a' }}>
+                      Explore All Deals
+                    </h1>
+                  ) : (
+                    <h2 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#0f172a' }}>
+                      Explore All Deals
+                    </h2>
+                  )}
                   <p style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)' }}>
                     Showing <strong>{filteredProducts.length}</strong> verified deals across Amazon, Flipkart, Meesho &amp; AJIO
                   </p>
@@ -561,6 +576,7 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({ onNavigateResources }) 
           if (selectedProductId) toggleWishlist(selectedProductId);
         }}
         onAffiliateClick={handleAffiliateClick}
+        onSelectCategory={setSelectedCategory}
       />
 
       {/* Legal & About Footer Page Modal */}

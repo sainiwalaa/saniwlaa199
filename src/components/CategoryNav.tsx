@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Crown, Menu } from 'lucide-react';
 import { HeaderCategory } from '../types/deals';
 import { hasValidLink } from '../utils/productUtils';
+import { getCategoryPath } from '../utils/urlUtils';
 
 interface CategoryNavProps {
   categories: string[];
@@ -56,10 +57,11 @@ export const CategoryNav: React.FC<CategoryNavProps> = ({
         }}
         className="no-scrollbar"
       >
-        {/* All Categories Button */}
-        <button
-          type="button"
-          onClick={() => {
+        {/* All Categories Link */}
+        <a
+          href="/"
+          onClick={(e) => {
+            e.preventDefault();
             if (onlyTopPicks) onToggleTopPicks();
             onSelectCategory('All');
           }}
@@ -80,7 +82,7 @@ export const CategoryNav: React.FC<CategoryNavProps> = ({
         >
           <Menu size={14} color={isAllActive ? '#fbbf24' : '#94a3b8'} />
           <span>All Categories</span>
-        </button>
+        </a>
 
         {/* Top Picks Chip */}
         <button
@@ -115,13 +117,15 @@ export const CategoryNav: React.FC<CategoryNavProps> = ({
             const iconUrl = (meta?.ICON || '').trim();
             const validIcon = hasValidLink(iconUrl) && !failedIcons.has(iconUrl);
             const validPageLink = hasValidLink(meta?.PAGELINK);
+            const categoryHref = getCategoryPath(category);
 
             return (
-              <button
-                type="button"
+              <a
                 key={category}
+                href={categoryHref}
                 title={textInfo || undefined}
-                onClick={() => {
+                onClick={(e) => {
+                  e.preventDefault();
                   if (onlyTopPicks) onToggleTopPicks();
                   onSelectCategory(category);
                   if (validPageLink && meta?.PAGELINK) {
@@ -165,7 +169,7 @@ export const CategoryNav: React.FC<CategoryNavProps> = ({
                   />
                 )}
                 <span>{category}</span>
-              </button>
+              </a>
             );
           })}
       </div>

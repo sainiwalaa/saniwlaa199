@@ -112,9 +112,9 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
             }}>
               <Sparkles size={12} /> OFFICIAL PARTNER DEALS
             </div>
-            <h1 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '6px', lineHeight: 1.3 }}>
+            <h2 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '6px', lineHeight: 1.3 }}>
               हर दिन कुछ नया, हर खरीदारी में बचत!
-            </h1>
+            </h2>
             <p style={{ color: '#cbd5e1', fontSize: '0.85rem', maxWidth: '650px' }}>
               Amazon, Flipkart &amp; Meesho ke behtareen products aur trending offers ek hi jagah.
             </p>

@@ -1,19 +1,19 @@
 import { Product } from '../types/deals';
 import { BlogArticle } from '../types/blog';
 import { INFO_PAGES_META } from '../data/sitePages';
+import { BLOG_ARTICLES } from '../data/blogData';
 import {
-  formatPrice,
-  getCategories,
-  getDiscountPercentage,
-  getParsedPrice,
-  hasValidLink,
-  normalizeMarket
-} from '../utils/productUtils';
+  BLOG_INDEX_SEO,
+  buildProductSeoMetadata,
+  getCategorySeoMetadata,
+  HOME_BASE_KEYWORDS,
+  HOME_SEO_DEFAULT
+} from '../data/seoKeywordMap';
+import { hasValidLink } from '../utils/productUtils';
 import {
   getBlogArticlePath,
   getCategoryPath,
   getInfoPagePath,
-  getProductPath,
   getResourcesPath,
   InfoPageSlug,
   SITE_ORIGIN
@@ -33,10 +33,6 @@ interface SeoUpdateInput {
   isKnownCategory: boolean;
   fallbackImage?: string;
 }
-
-const DEFAULT_TITLE = 'SAINIWALAA Deals – Amazon, Flipkart & Meesho Best Deals';
-const DEFAULT_DESCRIPTION =
-  'Best deals, trending products and offers from Amazon, Flipkart, Meesho & AJIO. Shop smarter with SAINIWALAA Deals.';
 
 function upsertMeta(attrName: 'name' | 'property', attrValue: string, content: string | null) {
   const selector = `meta[${attrName}="${attrValue}"]`;
@@ -89,12 +85,15 @@ export function updateDocumentSeo({
   isKnownCategory,
   fallbackImage
 }: SeoUpdateInput): void {
+  document.documentElement.lang = 'en';
+
   const hasSearch = searchQuery.trim().length > 0;
   const hasLowValueFilter = hasSearch || onlyWishlist || onlyTopPicks || selectedMarket !== 'All';
   const validFallbackImage = hasValidLink(fallbackImage) ? fallbackImage!.trim() : null;
 
-  let title = DEFAULT_TITLE;
-  let description = DEFAULT_DESCRIPTION;
+  let title = HOME_SEO_DEFAULT.title;
+  let description = HOME_SEO_DEFAULT.description;
+  let keywords: string | null = HOME_BASE_KEYWORDS.join(', ');
   let canonicalUrl = `${SITE_ORIGIN}/`;
   let ogType = 'website';
   let ogImage: string | null = validFallbackImage;
@@ -116,33 +115,17 @@ export function updateDocumentSeo({
   ];
 
   if (selectedProduct && (selectedProduct.NAME || '').trim()) {
-    const prodName = selectedProduct.NAME!.trim();
-    const market = normalizeMarket(selectedProduct.MARKET);
-    const parsedPrice = getParsedPrice(selectedProduct);
-    const priceStr = parsedPrice !== null ? formatPrice(selectedProduct) : '';
-    const discount = getDiscountPercentage(selectedProduct);
-    const prodDesc =
-      selectedProduct.DESCRIPTION && selectedProduct.DESCRIPTION.trim() !== '...'
-        ? selectedProduct.DESCRIPTION.trim()
-        : '';
-    const prodPath = getProductPath(selectedProduct, selectedProductIndex);
+    const prodSeo = buildProductSeoMetadata(selectedProduct, selectedProductIndex);
+    const prodName = (selectedProduct.NAME || '').trim();
 
-    title = priceStr
-      ? `${prodName} (${priceStr}) – SAINIWALAA Deals`
-      : `${prodName} – SAINIWALAA Deals`;
-
-    description = prodDesc
-      ? prodDesc.slice(0, 160)
-      : `${prodName} on ${market}${priceStr ? ` at ${priceStr}` : ''}${discount > 0 ? ` (${discount}% off)` : ''} – SAINIWALAA Deals.`;
-
-    canonicalUrl = `${SITE_ORIGIN}${prodPath}`;
+    title = prodSeo.title;
+    description = prodSeo.description;
+    keywords = prodSeo.keywords.join(', ');
+    canonicalUrl = `${SITE_ORIGIN}${prodSeo.canonicalPath}`;
     ogType = 'product';
     ogImage = hasValidLink(selectedProduct.IMAGE) ? selectedProduct.IMAGE!.trim() : validFallbackImage;
     robots = 'index, follow';
-
-    if (parsedPrice !== null && parsedPrice > 0) {
-      productPriceAmount = parsedPrice;
-    }
+    productPriceAmount = prodSeo.priceAmount;
 
     const productSchema: Record<string, unknown> = {
       '@type': 'Product',
@@ -153,48 +136,68 @@ export function updateDocumentSeo({
     if (hasValidLink(selectedProduct.IMAGE)) {
       productSchema.image = [selectedProduct.IMAGE!.trim()];
     }
-    if (prodDesc) {
-      productSchema.description = prodDesc;
+    if (prodSeo.cleanDescription) {
+      productSchema.description = prodSeo.cleanDescription;
     }
-    const cats = getCategories(selectedProduct);
-    if (cats.length > 0) {
-      productSchema.category = cats.join(' > ');
+    if (prodSeo.categories.length > 0) {
+      productSchema.category = prodSeo.categories.join(' > ');
     }
-    if (parsedPrice !== null && parsedPrice > 0) {
+    if (prodSeo.priceAmount !== null) {
       productSchema.offers = {
         '@type': 'Offer',
         priceCurrency: 'INR',
-        price: parsedPrice,
+        price: prodSeo.priceAmount,
         url: hasValidLink(selectedProduct.LINK) ? selectedProduct.LINK!.trim() : canonicalUrl
       };
     }
 
     graph.push(productSchema);
+
+    const breadcrumbItems: Record<string, unknown>[] = [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: 'Home',
+        item: `${SITE_ORIGIN}/`
+      }
+    ];
+    if (prodSeo.categories.length > 0) {
+      const primaryCat = prodSeo.categories[0];
+      breadcrumbItems.push({
+        '@type': 'ListItem',
+        position: 2,
+        name: primaryCat,
+        item: `${SITE_ORIGIN}${getCategoryPath(primaryCat)}`
+      });
+      breadcrumbItems.push({
+        '@type': 'ListItem',
+        position: 3,
+        name: prodName,
+        item: canonicalUrl
+      });
+    } else {
+      breadcrumbItems.push({
+        '@type': 'ListItem',
+        position: 2,
+        name: prodName,
+        item: canonicalUrl
+      });
+    }
+
     graph.push({
       '@type': 'BreadcrumbList',
-      itemListElement: [
-        {
-          '@type': 'ListItem',
-          position: 1,
-          name: 'Home',
-          item: `${SITE_ORIGIN}/`
-        },
-        {
-          '@type': 'ListItem',
-          position: 2,
-          name: prodName,
-          item: canonicalUrl
-        }
-      ]
+      itemListElement: breadcrumbItems
     });
   } else if (onlyWishlist) {
     title = 'Saved Wishlist – SAINIWALAA Deals';
     description = 'Your saved wishlist deals on SAINIWALAA Deals.';
+    keywords = null;
     robots = 'noindex, follow';
     canonicalUrl = `${SITE_ORIGIN}/`;
   } else if (hasSearch) {
     title = `Search: ${searchQuery.trim()} – SAINIWALAA Deals`;
     description = `Deals matching "${searchQuery.trim()}" on SAINIWALAA Deals.`;
+    keywords = null;
     robots = 'noindex, follow';
     canonicalUrl = `${SITE_ORIGIN}/`;
   } else if (activeInfoPage && !hasLowValueFilter) {
@@ -202,6 +205,7 @@ export function updateDocumentSeo({
     const pagePath = getInfoPagePath(activeInfoPage);
     title = pageMeta.seoTitle;
     description = pageMeta.seoDescription;
+    keywords = `${pageMeta.navLabel}, SAINIWALAA Deals, Online Shopping Deals India`;
     canonicalUrl = `${SITE_ORIGIN}${pagePath}`;
     robots = 'index, follow';
     ogType = 'website';
@@ -231,17 +235,25 @@ export function updateDocumentSeo({
     });
   } else if (selectedCategory !== 'All') {
     const catPath = getCategoryPath(selectedCategory);
+    const catMeta = getCategorySeoMetadata(selectedCategory, filteredCount, isKnownCategory);
     canonicalUrl = `${SITE_ORIGIN}${catPath}`;
-    title = `${selectedCategory} Deals & Offers – SAINIWALAA Deals`;
-    description =
-      filteredCount > 0
-        ? `Browse ${filteredCount} ${selectedCategory} deals and offers from Amazon, Flipkart, Meesho & AJIO on SAINIWALAA Deals.`
-        : `Explore ${selectedCategory} deals on SAINIWALAA Deals.`;
+    title = catMeta.title;
+    description = catMeta.description;
+    keywords = hasLowValueFilter ? null : catMeta.keywords.join(', ');
 
     if (hasLowValueFilter || (!isLoading && (filteredCount === 0 || !isKnownCategory))) {
       robots = 'noindex, follow';
     } else {
       robots = 'index, follow';
+    }
+
+    if (isKnownCategory && !hasLowValueFilter && filteredCount > 0) {
+      graph.push({
+        '@type': 'CollectionPage',
+        name: `${selectedCategory} Deals & Offers`,
+        description: catMeta.description,
+        url: canonicalUrl
+      });
     }
 
     if (isKnownCategory) {
@@ -265,6 +277,7 @@ export function updateDocumentSeo({
     }
   } else if (hasLowValueFilter || (!isLoading && filteredCount === 0)) {
     robots = 'noindex, follow';
+    keywords = null;
     canonicalUrl = `${SITE_ORIGIN}/`;
     if (onlyTopPicks) {
       title = 'Top Picks – SAINIWALAA Deals';
@@ -276,6 +289,7 @@ export function updateDocumentSeo({
   document.title = title;
   upsertCanonical(canonicalUrl);
   upsertMeta('name', 'description', description);
+  upsertMeta('name', 'keywords', keywords);
   upsertMeta('name', 'robots', robots);
 
   upsertMeta('property', 'og:site_name', 'SAINIWALAA Deals');
@@ -303,7 +317,6 @@ export function updateDocumentSeo({
 
   upsertMeta('property', 'article:published_time', null);
   upsertMeta('property', 'article:modified_time', null);
-  upsertMeta('name', 'keywords', null);
 
   upsertJsonLd({
     '@context': 'https://schema.org',
@@ -312,20 +325,17 @@ export function updateDocumentSeo({
 }
 
 export function updateBlogIndexSeo(): void {
+  document.documentElement.lang = 'hi';
+
   const canonicalUrl = `${SITE_ORIGIN}${getResourcesPath()}`;
-  const title = 'ज्ञान ब्लॉग और उपयोगी वेबसाइट्स (Hindi Knowledge Blog) – SAINIWALAA Deals';
-  const description =
-    'ऑनलाइन कमाई और Affiliate Marketing, राजस्थान/भारत सरकारी नौकरी, SSO ID, Jan Aadhaar, DigiLocker और मुफ्त ऑनलाइन कोर्सेज की सरल हिंदी गाइड।';
+  const title = BLOG_INDEX_SEO.title;
+  const description = BLOG_INDEX_SEO.description;
   const ogImage = `${SITE_ORIGIN}/blog/rajasthan-sso-id.svg`;
 
   document.title = title;
   upsertCanonical(canonicalUrl);
   upsertMeta('name', 'description', description);
-  upsertMeta(
-    'name',
-    'keywords',
-    'SAINIWALAA ब्लॉग, हिंदी ज्ञान ब्लॉग, उपयोगी सरकारी वेबसाइट्स, Amazon Affiliate गाइड, Rajasthan SSO ID, DigiLocker, सरकारी नौकरी राजस्थान'
-  );
+  upsertMeta('name', 'keywords', BLOG_INDEX_SEO.keywords.join(', '));
   upsertMeta('name', 'robots', 'index, follow');
 
   upsertMeta('property', 'og:site_name', 'SAINIWALAA Deals');
@@ -341,6 +351,9 @@ export function updateBlogIndexSeo(): void {
   upsertMeta('name', 'twitter:title', title);
   upsertMeta('name', 'twitter:description', description);
   upsertMeta('name', 'twitter:image', ogImage);
+
+  upsertMeta('property', 'article:published_time', null);
+  upsertMeta('property', 'article:modified_time', null);
 
   upsertJsonLd({
     '@context': 'https://schema.org',
@@ -361,7 +374,18 @@ export function updateBlogIndexSeo(): void {
         name: 'SAINIWALAA हिंदी ज्ञान ब्लॉग और उपयोगी वेबसाइट्स',
         description,
         url: canonicalUrl,
-        inLanguage: 'hi'
+        inLanguage: 'hi',
+        keywords: BLOG_INDEX_SEO.keywords
+      },
+      {
+        '@type': 'ItemList',
+        name: 'SAINIWALAA Hindi Knowledge Guides',
+        itemListElement: BLOG_ARTICLES.map((article, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          name: article.title,
+          url: `${SITE_ORIGIN}${getBlogArticlePath(article.slug)}`
+        }))
       },
       {
         '@type': 'BreadcrumbList',
@@ -385,6 +409,8 @@ export function updateBlogIndexSeo(): void {
 }
 
 export function updateBlogArticleSeo(article: BlogArticle | undefined | null): void {
+  document.documentElement.lang = 'hi';
+
   if (!article) {
     const fallbackUrl = `${SITE_ORIGIN}${getResourcesPath()}`;
     const title = 'लेख नहीं मिला – SAINIWALAA ज्ञान ब्लॉग';
@@ -447,6 +473,7 @@ export function updateBlogArticleSeo(article: BlogArticle | undefined | null): v
         '@type': 'Article',
         headline: article.title,
         description: article.seoDescription,
+        keywords: article.keywords.join(', '),
         image: [imageUrl],
         datePublished: article.publishedAt,
         dateModified: article.updatedAt,
