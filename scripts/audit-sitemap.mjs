@@ -83,58 +83,135 @@ function createMockDom() {
   };
 }
 
+const EXPECTED_NAMESPACE = 'http://www.sitemaps.org/schemas/sitemap/0.9';
+const MAX_SITEMAP_BYTES = 50 * 1024 * 1024;
+const MAX_SITEMAP_URLS = 50000;
+
+function decodeXmlEntities(raw, errors, contextLabel) {
+  if (/&(?!amp;|lt;|gt;|quot;|apos;)/.test(raw)) {
+    errors.push(`Unescaped ampersand or invalid entity in ${contextLabel}: ${raw}`);
+  }
+  return raw
+    .replace(/&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&gt;/g, '>')
+    .replace(/&lt;/g, '<')
+    .replace(/&amp;/g, '&');
+}
+
+function isValidW3cCalendarDate(val) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(val);
+  if (!m) return false;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return (
+    d.getUTCFullYear() === year &&
+    d.getUTCMonth() + 1 === month &&
+    d.getUTCDate() === day
+  );
+}
+
 function validateXmlStructure(xmlText) {
   const errors = [];
+  let namespace = null;
+  let missingLocCount = 0;
+
+  if (!xmlText || !xmlText.trim()) {
+    errors.push('Sitemap XML is empty');
+    return { errors, entries: [], namespace, missingLocCount };
+  }
   if (xmlText.charCodeAt(0) === 0xfeff) {
     errors.push('UTF-8 BOM detected');
+  }
+  if (Buffer.byteLength(xmlText, 'utf8') > MAX_SITEMAP_BYTES) {
+    errors.push('Sitemap exceeds 50 MB uncompressed limit');
   }
   if (!xmlText.startsWith('<?xml version="1.0" encoding="UTF-8"?>')) {
     errors.push('Missing or invalid XML UTF-8 declaration');
   }
-  if (!xmlText.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')) {
-    errors.push('Missing standard sitemap <urlset> namespace');
-  }
-  if (!xmlText.trim().endsWith('</urlset>')) {
-    errors.push('Sitemap does not end cleanly with </urlset>');
+
+  // Strip XML declaration & comments after verifying declaration
+  const afterDecl = xmlText.slice('<?xml version="1.0" encoding="UTF-8"?>'.length);
+  const rootMatch = /^\s*<urlset\s+xmlns="([^"]+)"\s*>([\s\S]*)<\/urlset>\s*$/.exec(afterDecl);
+  if (!rootMatch) {
+    errors.push('Invalid root element: expected single <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">...</urlset> with no trailing content');
+    return { errors, entries: [], namespace, missingLocCount };
   }
 
-  const urlBlocks = xmlText.match(/<url>[\s\S]*?<\/url>/g) || [];
-  const openUrlCount = (xmlText.match(/<url>/g) || []).length;
-  const closeUrlCount = (xmlText.match(/<\/url>/g) || []).length;
-  if (urlBlocks.length !== openUrlCount || openUrlCount !== closeUrlCount) {
-    errors.push(`Unbalanced <url> tags (${openUrlCount} open vs ${closeUrlCount} close)`);
+  namespace = rootMatch[1];
+  if (namespace !== EXPECTED_NAMESPACE) {
+    errors.push(`Invalid sitemap namespace "${namespace}", expected "${EXPECTED_NAMESPACE}"`);
+  }
+
+  const innerXml = rootMatch[2];
+  // Ensure there is no stray non-whitespace text or non-<url> tags directly inside <urlset>
+  const strippedUrlBlocks = innerXml.replace(/<url>[\s\S]*?<\/url>/g, '');
+  if (strippedUrlBlocks.trim().length > 0) {
+    errors.push(`Unexpected content or malformed <url> tag inside <urlset>: ${strippedUrlBlocks.trim().slice(0, 120)}`);
+  }
+
+  const urlBlocks = innerXml.match(/<url>[\s\S]*?<\/url>/g) || [];
+  if (urlBlocks.length === 0) {
+    errors.push('Sitemap contains 0 <url> entries');
+  }
+  if (urlBlocks.length > MAX_SITEMAP_URLS) {
+    errors.push(`Sitemap exceeds ${MAX_SITEMAP_URLS} URL limit (${urlBlocks.length})`);
   }
 
   const entries = [];
-  for (const block of urlBlocks) {
-    const locMatch = /<loc>([\s\S]*?)<\/loc>/.exec(block);
-    const lastmodMatch = /<lastmod>([\s\S]*?)<\/lastmod>/.exec(block);
-    const freqMatch = /<changefreq>([\s\S]*?)<\/changefreq>/.exec(block);
-    const prioMatch = /<priority>([\s\S]*?)<\/priority>/.exec(block);
-    if (!locMatch) {
-      errors.push('A <url> block is missing <loc>');
+  const allowedTags = new Set(['loc', 'lastmod', 'changefreq', 'priority']);
+
+  for (let i = 0; i < urlBlocks.length; i++) {
+    const block = urlBlocks[i];
+    const body = block.slice('<url>'.length, -'</url>'.length);
+    const childTagRegex = /<([a-zA-Z0-9:_-]+)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/g;
+    const seenTags = new Set();
+    const fields = {};
+    let remainder = body;
+    let m;
+
+    while ((m = childTagRegex.exec(body)) !== null) {
+      const tagName = m[1];
+      const rawVal = m[2];
+      remainder = remainder.replace(m[0], '');
+
+      if (!allowedTags.has(tagName)) {
+        errors.push(`Unsupported tag <${tagName}> in <url> #${i + 1}`);
+        continue;
+      }
+      if (seenTags.has(tagName)) {
+        errors.push(`Duplicate <${tagName}> in <url> #${i + 1}`);
+        continue;
+      }
+      if (/<[^>]+>/.test(rawVal)) {
+        errors.push(`Unexpected nested markup inside <${tagName}> in <url> #${i + 1}`);
+        continue;
+      }
+      seenTags.add(tagName);
+      fields[tagName] = decodeXmlEntities(rawVal, errors, `<${tagName}> #${i + 1}`).trim();
+    }
+
+    if (remainder.trim().length > 0) {
+      errors.push(`Malformed or unclosed XML inside <url> #${i + 1}: ${remainder.trim().slice(0, 80)}`);
+    }
+
+    if (!('loc' in fields) || !fields.loc) {
+      missingLocCount++;
+      errors.push(`<url> #${i + 1} has missing or empty <loc>`);
       continue;
     }
-    const rawLoc = locMatch[1];
-    if (/&(?!amp;|lt;|gt;|quot;|apos;)/.test(rawLoc)) {
-      errors.push(`Unescaped ampersand in <loc>: ${rawLoc}`);
-    }
-    const decodedLoc = rawLoc
-      .replace(/&apos;/g, "'")
-      .replace(/&quot;/g, '"')
-      .replace(/&gt;/g, '>')
-      .replace(/&lt;/g, '<')
-      .replace(/&amp;/g, '&');
 
     entries.push({
-      loc: decodedLoc,
-      lastmod: lastmodMatch ? lastmodMatch[1].trim() : null,
-      changefreq: freqMatch ? freqMatch[1].trim() : null,
-      priority: prioMatch ? prioMatch[1].trim() : null
+      loc: fields.loc,
+      lastmod: fields.lastmod ?? null,
+      changefreq: fields.changefreq ?? null,
+      priority: fields.priority ?? null
     });
   }
 
-  return { errors, entries };
+  return { errors, entries, namespace, missingLocCount };
 }
 
 function parseRobotsTxt(robotsContent) {
@@ -177,11 +254,34 @@ async function runAudit() {
   const blogData = bundleCjs('src/data/blogData.ts', '/tmp/audit_blogData.cjs');
   const seo = bundleCjs('src/services/seoService.ts', '/tmp/audit_seoService.cjs');
 
-  const res = await fetch(API_URL, { headers: { Accept: 'application/json' } });
-  if (!res.ok) {
-    throw new Error(`Google Sheets API HTTP ${res.status}`);
+  let apiData;
+  let lastFetchError;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    try {
+      const res = await fetch(API_URL, {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' }
+      });
+      if (!res.ok) {
+        throw new Error(`Google Sheets API HTTP ${res.status}`);
+      }
+      apiData = await res.json();
+      lastFetchError = null;
+      break;
+    } catch (err) {
+      lastFetchError = err;
+      if (attempt < 2) {
+        await new Promise(r => setTimeout(r, 1500));
+      }
+    } finally {
+      clearTimeout(timeout);
+    }
   }
-  const apiData = await res.json();
+  if (lastFetchError) {
+    throw lastFetchError;
+  }
 
   const rawProducts = apiData.products || [];
   const visibleProducts = rawProducts.filter(prodUtils.isVisible);
@@ -307,9 +407,10 @@ async function runAudit() {
   const publicXml = fs.readFileSync(PUBLIC_SITEMAP_PATH, 'utf8');
   const xmlAudit = validateXmlStructure(publicXml);
 
-  const distXmlMatches = fs.existsSync(DIST_SITEMAP_PATH)
-    ? fs.readFileSync(DIST_SITEMAP_PATH, 'utf8') === publicXml
-    : false;
+  const distExists = fs.existsSync(DIST_SITEMAP_PATH);
+  const distXml = distExists ? fs.readFileSync(DIST_SITEMAP_PATH, 'utf8') : '';
+  const distXmlMatches = distExists && distXml === publicXml;
+  const distXmlAudit = distExists ? validateXmlStructure(distXml) : { errors: ['dist/sitemap.xml missing'] };
 
   const sitemapUrls = xmlAudit.entries.map(e => e.loc);
   const sitemapSet = new Set(sitemapUrls);
@@ -317,13 +418,16 @@ async function runAudit() {
 
   const invalidEntries = [];
   for (const entry of xmlAudit.entries) {
+    if (/\s/.test(entry.loc) || /[^\x20-\x7E]/.test(entry.loc)) {
+      invalidEntries.push(`${entry.loc} (contains whitespace or non-ASCII characters)`);
+    }
     try {
       const parsed = new URL(entry.loc);
       if (parsed.origin !== SITE_ORIGIN || parsed.protocol !== 'https:') {
         invalidEntries.push(`${entry.loc} (wrong origin/protocol)`);
       }
-      if (parsed.search) {
-        invalidEntries.push(`${entry.loc} (contains query string)`);
+      if (parsed.search || parsed.hash) {
+        invalidEntries.push(`${entry.loc} (contains query string or hash)`);
       }
     } catch {
       invalidEntries.push(`${entry.loc} (malformed URL)`);
@@ -331,7 +435,7 @@ async function runAudit() {
     if (entry.loc.length > 2048) {
       invalidEntries.push(`${entry.loc} (exceeds 2048 chars)`);
     }
-    if (entry.lastmod && !/^\d{4}-\d{2}-\d{2}$/.test(entry.lastmod)) {
+    if (entry.lastmod !== null && !isValidW3cCalendarDate(entry.lastmod)) {
       invalidEntries.push(`${entry.loc} (invalid lastmod: ${entry.lastmod})`);
     }
     if (
@@ -340,7 +444,7 @@ async function runAudit() {
     ) {
       invalidEntries.push(`${entry.loc} (invalid changefreq: ${entry.changefreq})`);
     }
-    if (entry.priority !== null && !(Number(entry.priority) >= 0 && Number(entry.priority) <= 1)) {
+    if (entry.priority !== null && (Number.isNaN(Number(entry.priority)) || !(Number(entry.priority) >= 0 && Number(entry.priority) <= 1))) {
       invalidEntries.push(`${entry.loc} (invalid priority: ${entry.priority})`);
     }
   }
@@ -525,9 +629,56 @@ async function runAudit() {
     products: Array.from(discoveredUrls.values()).filter(v => v.group === 'product').length
   };
 
+  const xmlValid = xmlAudit.errors.length === 0 && distXmlAudit.errors.length === 0;
+  const failed =
+    missingFromSitemap.length > 0 ||
+    extraInSitemap.length > 0 ||
+    duplicates.length > 0 ||
+    invalidEntries.length > 0 ||
+    xmlAudit.missingLocCount > 0 ||
+    wrongProductMatches.length > 0 ||
+    wrongCategoryMatches.length > 0 ||
+    brokenBlogSlugs.length > 0 ||
+    canonicalMismatches.length > 0 ||
+    accidentalNoindex.length > 0 ||
+    robotsBlockedUrls.length > 0 ||
+    !xmlValid ||
+    !distXmlMatches ||
+    !hasExactSitemapRef ||
+    !hasXmlContentTypeHeader ||
+    sitemapUrls.length === 0 ||
+    noindexVerification.some(item => item.robots !== 'noindex, follow');
+
+  const statusLabel = failed ? 'FAIL' : 'PASS';
+  const publicBytes = Buffer.byteLength(publicXml, 'utf8');
+  const distBytes = distExists ? Buffer.byteLength(distXml, 'utf8') : 0;
+
+  console.log('=== SAINIWALAA SITEMAP AUDIT REPORT ===');
+  console.log(`XML validation result          : ${xmlValid ? 'VALID' : 'INVALID'}`);
+  console.log(`Sitemap namespace              : ${xmlAudit.namespace || 'MISSING'}`);
+  console.log(`Total URL count                : ${sitemapUrls.length}`);
+  console.log(`Duplicate URL count            : ${duplicates.length}`);
+  console.log(`Invalid URL count              : ${invalidEntries.length + extraInSitemap.length}`);
+  console.log(`Missing route count            : ${missingFromSitemap.length}`);
+  console.log(`Missing loc count              : ${xmlAudit.missingLocCount}`);
+  console.log(
+    `Public vs dist comparison      : ${distXmlMatches ? `MATCH (${publicBytes} bytes)` : `MISMATCH (public=${publicBytes} bytes, dist=${distExists ? distBytes + ' bytes' : 'MISSING'})`}`
+  );
+  console.log(`Final status                   : ${statusLabel}`);
+  console.log('=======================================');
+
   const report = {
+    status: statusLabel,
+    xmlValidationResult: xmlValid ? 'VALID' : 'INVALID',
+    sitemapNamespace: xmlAudit.namespace,
     discoveredUrlCount: discoveredUrls.size,
     sitemapUrlCount: sitemapUrls.length,
+    duplicateUrlCount: duplicates.length,
+    invalidUrlCount: invalidEntries.length + extraInSitemap.length,
+    missingRouteCount: missingFromSitemap.length,
+    missingLocCount: xmlAudit.missingLocCount,
+    publicBytes,
+    distBytes,
     counts,
     missingFromSitemap,
     extraInSitemap,
@@ -540,6 +691,7 @@ async function runAudit() {
     accidentalNoindex,
     robotsBlockedUrls,
     xmlErrors: xmlAudit.errors,
+    distXmlErrors: distXmlAudit.errors,
     distXmlMatchesPublic: distXmlMatches,
     hasExactSitemapRefInRobots: hasExactSitemapRef,
     hasXmlContentTypeHeader,
@@ -549,23 +701,6 @@ async function runAudit() {
   };
 
   console.log(JSON.stringify(report, null, 2));
-
-  const failed =
-    missingFromSitemap.length > 0 ||
-    extraInSitemap.length > 0 ||
-    duplicates.length > 0 ||
-    invalidEntries.length > 0 ||
-    wrongProductMatches.length > 0 ||
-    wrongCategoryMatches.length > 0 ||
-    brokenBlogSlugs.length > 0 ||
-    canonicalMismatches.length > 0 ||
-    accidentalNoindex.length > 0 ||
-    robotsBlockedUrls.length > 0 ||
-    xmlAudit.errors.length > 0 ||
-    !distXmlMatches ||
-    !hasExactSitemapRef ||
-    !hasXmlContentTypeHeader ||
-    noindexVerification.some(item => item.robots !== 'noindex, follow');
 
   if (failed) {
     process.exitCode = 1;

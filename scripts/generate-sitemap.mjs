@@ -109,25 +109,46 @@ function getLatestBlogDate(blogEntries) {
   return dates.length > 0 ? dates[dates.length - 1] : null;
 }
 
+async function fetchApiJson(retries = 2, timeoutMs = 30000) {
+  let lastError;
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(API_URL, {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' }
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      return await res.json();
+    } catch (err) {
+      lastError = err;
+      if (attempt < retries) {
+        await new Promise(r => setTimeout(r, 1500));
+      }
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  throw lastError;
+}
+
 async function generate() {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30000);
   const blogEntries = readBlogEntries();
   const latestBlogDate = getLatestBlogDate(blogEntries);
 
   try {
-    const res = await fetch(API_URL, {
-      signal: controller.signal,
-      headers: { Accept: 'application/json' }
-    });
-    clearTimeout(timeout);
-
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+    const data = await fetchApiJson();
+    if (!data || !Array.isArray(data.products) || data.products.length === 0) {
+      throw new Error('API returned empty or invalid products payload');
     }
 
-    const data = await res.json();
-    const visibleProducts = (data.products || []).filter(isVisibleProduct);
+    const visibleProducts = data.products.filter(isVisibleProduct);
+    if (visibleProducts.length === 0) {
+      throw new Error('API returned 0 visible named products');
+    }
     const visibleHeaders = (data.header || []).filter(isVisible);
 
     const categorySet = new Set();
@@ -198,6 +219,13 @@ async function generate() {
     });
 
     const xml = buildXmlDocument(urls);
+    if (
+      urls.size === 0 ||
+      !xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">') ||
+      !xml.trimEnd().endsWith('</urlset>')
+    ) {
+      throw new Error('Generated sitemap XML failed structural pre-write check');
+    }
 
     fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });
     fs.writeFileSync(OUTPUT_PATH, xml, 'utf8');
@@ -205,7 +233,6 @@ async function generate() {
       `Generated sitemap.xml with ${urls.size} indexable URLs (1 home, ${INFO_PAGES.length} info, 1 blog index, ${blogEntries.length} blog articles, ${indexableCategoryPaths.size} categories, ${urls.size - (1 + INFO_PAGES.length + 1 + blogEntries.length + indexableCategoryPaths.size)} products).`
     );
   } catch (err) {
-    clearTimeout(timeout);
     console.warn(`Skipped live sitemap refresh (${err?.message || err}); preserving existing sitemap.xml.`);
     if (!fs.existsSync(OUTPUT_PATH)) {
       const fallbackUrls = new Map();
