@@ -6,7 +6,7 @@ import {
   getBlogArticleBySlug,
   getBlogCategoryById
 } from '../../data/blogData';
-import { getBlogArticlePath, getResourcesPath } from '../../utils/urlUtils';
+import { getBlogArticlePath, getResourcesPath, getSarkariKaamPath } from '../../utils/urlUtils';
 import {
   ArrowLeft,
   Calendar,
@@ -19,7 +19,13 @@ import {
   ArrowRight,
   Link2,
   Compass,
-  ListOrdered
+  ListOrdered,
+  ShieldCheck,
+  FileText,
+  HelpCircle,
+  Users,
+  BadgeIndianRupee,
+  ClipboardCheck
 } from 'lucide-react';
 
 interface BlogArticleViewProps {
@@ -27,13 +33,15 @@ interface BlogArticleViewProps {
   onBack: () => void;
   onOpenArticle: (slug: string) => void;
   onOpenResourcesIndex: () => void;
+  onOpenSarkariKaam?: () => void;
 }
 
 export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
   slug,
   onBack,
   onOpenArticle,
-  onOpenResourcesIndex
+  onOpenResourcesIndex,
+  onOpenSarkariKaam
 }) => {
   const article = getBlogArticleBySlug(slug);
 
@@ -149,7 +157,20 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
               ज्ञान ब्लॉग (/resources)
             </a>
             <span>/</span>
-            {category && <span style={{ fontWeight: 600, color: '#e2e8f0' }}>{category.shortTitle}</span>}
+            {article.categoryId === 'sarkari-kaam' && onOpenSarkariKaam ? (
+              <a
+                href={getSarkariKaamPath()}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenSarkariKaam();
+                }}
+                style={{ color: '#6ee7b7', fontWeight: 700, textDecoration: 'underline' }}
+              >
+                Sarkari Kaam (/sarkari-kaam)
+              </a>
+            ) : (
+              category && <span style={{ fontWeight: 600, color: '#e2e8f0' }}>{category.shortTitle}</span>
+            )}
           </nav>
 
           {/* Meta Pills */}
@@ -312,6 +333,25 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
               >
                 आधिकारिक वेबसाइट लिंक्स
               </button>
+              {article.faqs && article.faqs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('blog-sec-faqs')}
+                  style={{
+                    textAlign: 'left',
+                    fontSize: '0.8rem',
+                    fontWeight: 700,
+                    color: '#1e40af',
+                    backgroundColor: '#eff6ff',
+                    border: '1px solid #bfdbfe',
+                    borderRadius: '9px',
+                    padding: '8px 10px',
+                    lineHeight: 1.45
+                  }}
+                >
+                  अक्सर पूछे जाने वाले सवाल (FAQ)
+                </button>
+              )}
             </nav>
           </div>
         </aside>
@@ -388,6 +428,109 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
                     <strong>Affiliate Disclosure (पारदर्शिता सूचना):</strong> इस गाइड में Affiliate प्रोग्राम से जुड़े लिंक और जानकारी शामिल है। यदि कोई व्यक्ति Affiliate लिंक के माध्यम से खरीदारी करता है, तो पब्लिशर को कंपनी के तय नियमों के अनुसार कमीशन मिल सकता है—इससे खरीदार पर कोई अतिरिक्त शुल्क नहीं लगता।
                   </div>
                 </div>
+              )}
+
+              {/* Structured 14-Point Sarkari Service Overview Blocks */}
+              {article.whatIsIt && (
+                <section
+                  style={{
+                    backgroundColor: '#f0fdfa',
+                    border: '1px solid #99f6e4',
+                    borderRadius: '14px',
+                    padding: '16px 18px',
+                    marginBottom: '22px'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '7px' }}>
+                    <BookOpen size={18} color="#0f766e" />
+                    <h2 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#115e59' }}>
+                      यह सेवा/योजना क्या है? (Overview)
+                    </h2>
+                  </div>
+                  <p style={{ fontSize: '0.96rem', color: '#1e293b', lineHeight: 1.78 }}>
+                    {article.whatIsIt}
+                  </p>
+                </section>
+              )}
+
+              {(article.whoCanUse?.length || article.eligibility?.length) && (
+                <div className="sarkari-meta-grid">
+                  {article.whoCanUse && article.whoCanUse.length > 0 && (
+                    <section
+                      style={{
+                        backgroundColor: '#eff6ff',
+                        border: '1px solid #bfdbfe',
+                        borderRadius: '14px',
+                        padding: '16px 18px'
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+                        <Users size={18} color="#1d4ed8" />
+                        <h2 style={{ fontSize: '1.04rem', fontWeight: 800, color: '#1e3a8a' }}>
+                          कौन उपयोग कर सकता है?
+                        </h2>
+                      </div>
+                      <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        {article.whoCanUse.map((item, idx) => (
+                          <li key={idx} style={{ fontSize: '0.92rem', color: '#1e293b', lineHeight: 1.65 }}>
+                            • {item}
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+
+                  {article.eligibility && article.eligibility.length > 0 && (
+                    <section
+                      style={{
+                        backgroundColor: '#faf5ff',
+                        border: '1px solid #e9d5ff',
+                        borderRadius: '14px',
+                        padding: '16px 18px'
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+                        <ClipboardCheck size={18} color="#7e22ce" />
+                        <h2 style={{ fontSize: '1.04rem', fontWeight: 800, color: '#581c87' }}>
+                          प्रमुख पात्रता शर्तें (Eligibility)
+                        </h2>
+                      </div>
+                      <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        {article.eligibility.map((item, idx) => (
+                          <li key={idx} style={{ fontSize: '0.92rem', color: '#1e293b', lineHeight: 1.65 }}>
+                            • {item}
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+                </div>
+              )}
+
+              {article.requiredDocuments && article.requiredDocuments.length > 0 && (
+                <section
+                  style={{
+                    backgroundColor: '#f8fafc',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '14px',
+                    padding: '16px 18px',
+                    marginBottom: '24px'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+                    <FileText size={18} color="#d97706" />
+                    <h2 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#0f172a' }}>
+                      आवश्यक दस्तावेज़ (Required Documents)
+                    </h2>
+                  </div>
+                  <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {article.requiredDocuments.map((doc, idx) => (
+                      <li key={idx} style={{ fontSize: '0.94rem', color: '#1e293b', lineHeight: 1.68 }}>
+                        ✓ {doc}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               )}
 
               {/* Structured Article Sections (H2 / H3 / Steps / Bullets) */}
@@ -596,6 +739,52 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
                 </section>
               )}
 
+              {/* Status Checking Steps & Fees/Deadlines */}
+              {article.statusCheckSteps && article.statusCheckSteps.length > 0 && (
+                <section
+                  style={{
+                    marginTop: '30px',
+                    backgroundColor: '#eff6ff',
+                    border: '1px solid #93c5fd',
+                    borderRadius: '16px',
+                    padding: '20px'
+                  }}
+                >
+                  <h2 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#1e3a8a', marginBottom: '12px' }}>
+                    आवेदन / भुगतान स्टेटस कैसे जांचें? (Status Check Process)
+                  </h2>
+                  <ol style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    {article.statusCheckSteps.map((st, idx) => (
+                      <li key={idx} style={{ fontSize: '0.94rem', color: '#1e293b', lineHeight: 1.7 }}>
+                        <strong>{idx + 1}.</strong> {st}
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              )}
+
+              {article.feesAndDeadlines && (
+                <section
+                  style={{
+                    marginTop: '22px',
+                    backgroundColor: '#fffbeb',
+                    border: '1px solid #fcd34d',
+                    borderRadius: '16px',
+                    padding: '18px 20px'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                    <BadgeIndianRupee size={19} color="#b45309" />
+                    <h2 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#78350f' }}>
+                      शुल्क और महत्वपूर्ण समय-सीमा (Fees &amp; Deadlines)
+                    </h2>
+                  </div>
+                  <p style={{ fontSize: '0.94rem', color: '#78350f', lineHeight: 1.75 }}>
+                    {article.feesAndDeadlines}
+                  </p>
+                </section>
+              )}
+
               {/* Verified Official Website Links */}
               <section id="blog-sec-links" style={{ marginTop: '32px', scrollMarginTop: '92px' }}>
                 <h2 style={{ fontSize: '1.16rem', fontWeight: 800, color: '#0f172a', marginBottom: '14px' }}>
@@ -673,6 +862,65 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
                 </div>
               </section>
 
+              {/* FAQs */}
+              {article.faqs && article.faqs.length > 0 && (
+                <section id="blog-sec-faqs" style={{ marginTop: '30px', scrollMarginTop: '92px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                    <HelpCircle size={20} color="#1d4ed8" />
+                    <h2 style={{ fontSize: '1.14rem', fontWeight: 800, color: '#0f172a' }}>
+                      अक्सर पूछे जाने वाले सवाल (FAQs)
+                    </h2>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    {article.faqs.map((faq, fIdx) => (
+                      <div
+                        key={fIdx}
+                        style={{
+                          backgroundColor: '#f8fafc',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '14px',
+                          padding: '15px 17px'
+                        }}
+                      >
+                        <h3 style={{ fontSize: '0.98rem', fontWeight: 800, color: '#0f172a', marginBottom: '6px' }}>
+                          Q{fIdx + 1}. {faq.question}
+                        </h3>
+                        <p style={{ fontSize: '0.92rem', color: '#334155', lineHeight: 1.7 }}>
+                          {faq.answer}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* Important Safety Precautions & Private Website Disclosure */}
+              {article.safetyPrecautions && article.safetyPrecautions.length > 0 && (
+                <section
+                  style={{
+                    marginTop: '28px',
+                    backgroundColor: '#0f172a',
+                    color: '#e2e8f0',
+                    borderRadius: '16px',
+                    padding: '20px'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+                    <ShieldCheck size={20} color="#4ade80" />
+                    <h2 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#fbbf24' }}>
+                      महत्वपूर्ण सुरक्षा सावधानियाँ और प्रकटीकरण
+                    </h2>
+                  </div>
+                  <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {article.safetyPrecautions.map((item, sIdx) => (
+                      <li key={sIdx} style={{ fontSize: '0.89rem', color: '#cbd5e1', lineHeight: 1.68 }}>
+                        • {item}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
               {/* Bottom Back Control */}
               <div
                 style={{
@@ -705,29 +953,54 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
                   <span>← वापस जाएँ</span>
                 </button>
 
-                <a
-                  href={getResourcesPath()}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onOpenResourcesIndex();
-                  }}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '7px',
-                    backgroundColor: '#fffbeb',
-                    border: '1px solid #fcd34d',
-                    color: '#92400e',
-                    padding: '11px 18px',
-                    borderRadius: '11px',
-                    fontSize: '0.88rem',
-                    fontWeight: 800,
-                    minHeight: '44px'
-                  }}
-                >
-                  <BookOpen size={16} color="#d97706" />
-                  <span>सभी ब्लॉग लेख देखें</span>
-                </a>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                  {article.categoryId === 'sarkari-kaam' && onOpenSarkariKaam && (
+                    <a
+                      href={getSarkariKaamPath()}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onOpenSarkariKaam();
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '7px',
+                        backgroundColor: '#0f766e',
+                        color: '#ffffff',
+                        padding: '11px 18px',
+                        borderRadius: '11px',
+                        fontSize: '0.88rem',
+                        fontWeight: 800,
+                        minHeight: '44px'
+                      }}
+                    >
+                      <span>Sarkari Kaam हब</span>
+                    </a>
+                  )}
+                  <a
+                    href={getResourcesPath()}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onOpenResourcesIndex();
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '7px',
+                      backgroundColor: '#fffbeb',
+                      border: '1px solid #fcd34d',
+                      color: '#92400e',
+                      padding: '11px 18px',
+                      borderRadius: '11px',
+                      fontSize: '0.88rem',
+                      fontWeight: 800,
+                      minHeight: '44px'
+                    }}
+                  >
+                    <BookOpen size={16} color="#d97706" />
+                    <span>सभी ब्लॉग लेख देखें</span>
+                  </a>
+                </div>
               </div>
             </div>
           </div>

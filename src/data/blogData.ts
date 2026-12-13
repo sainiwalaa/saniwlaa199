@@ -1,4 +1,8 @@
 import { BlogArticle, BlogCategory, BlogPlatformType } from '../types/blog';
+import { SARKARI_ARTICLES_AB } from './sarkari/articlesGroupAB';
+import { SARKARI_ARTICLES_CD } from './sarkari/articlesGroupCD';
+import { SARKARI_ARTICLES_EF } from './sarkari/articlesGroupEF';
+import { SARKARI_ARTICLES_GL } from './sarkari/articlesGroupGL';
 
 export const BLOG_PLATFORM_LABELS: Record<
   BlogPlatformType,
@@ -70,7 +74,24 @@ export const BLOG_CATEGORIES: BlogCategory[] = [
     accentColor: '#9333ea',
     bgTint: '#f3e8ff',
     iconName: 'GraduationCap'
+  },
+  {
+    id: 'sarkari-kaam',
+    title: 'Sarkari Kaam – सरकारी काम और Online Citizen Services',
+    shortTitle: 'सरकारी काम (Sarkari Kaam)',
+    description:
+      'आधार, पैन, पासपोर्ट, वोटर कार्ड, पीएम किसान, छात्रवृत्ति, आवास, सोलर, वाहन, EPFO, भूलेख व आयुष्मान कार्ड की सत्यापित आधिकारिक .gov.in गाइड।',
+    accentColor: '#0f766e',
+    bgTint: '#ccfbf1',
+    iconName: 'Building2'
   }
+];
+
+export const SARKARI_ARTICLES: BlogArticle[] = [
+  ...SARKARI_ARTICLES_AB,
+  ...SARKARI_ARTICLES_CD,
+  ...SARKARI_ARTICLES_EF,
+  ...SARKARI_ARTICLES_GL
 ];
 
 export const BLOG_ARTICLES: BlogArticle[] = [
@@ -739,7 +760,8 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       'national-career-service-aur-private-jobs',
       'amazon-affiliate-account-kaise-banaye'
     ]
-  }
+  },
+  ...SARKARI_ARTICLES
 ];
 
 export function getBlogArticleBySlug(slug: string): BlogArticle | undefined {

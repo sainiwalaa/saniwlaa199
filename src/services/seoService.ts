@@ -1,13 +1,14 @@
 import { Product } from '../types/deals';
 import { BlogArticle } from '../types/blog';
 import { INFO_PAGES_META } from '../data/sitePages';
-import { BLOG_ARTICLES } from '../data/blogData';
+import { BLOG_ARTICLES, SARKARI_ARTICLES } from '../data/blogData';
 import {
   BLOG_INDEX_SEO,
   buildProductSeoMetadata,
   getCategorySeoMetadata,
   HOME_BASE_KEYWORDS,
-  HOME_SEO_DEFAULT
+  HOME_SEO_DEFAULT,
+  SARKARI_KAAM_HUB_SEO
 } from '../data/seoKeywordMap';
 import { hasValidLink } from '../utils/productUtils';
 import {
@@ -15,6 +16,7 @@ import {
   getCategoryPath,
   getInfoPagePath,
   getResourcesPath,
+  getSarkariKaamPath,
   InfoPageSlug,
   isValidHomePathname,
   parseRouteFromPathname,
@@ -458,6 +460,98 @@ export function updateBlogIndexSeo(): void {
   });
 }
 
+export function updateSarkariKaamHubSeo(): void {
+  document.documentElement.lang = 'hi';
+
+  const canonicalUrl = `${SITE_ORIGIN}${getSarkariKaamPath()}`;
+  const title = SARKARI_KAAM_HUB_SEO.title;
+  const description = SARKARI_KAAM_HUB_SEO.description;
+  const ogImage = `${SITE_ORIGIN}/blog/sarkari-kaam-hub.svg`;
+  const hasUrlQueryParams =
+    typeof window !== 'undefined' && window.location.search.trim().length > 1;
+
+  document.title = title;
+  upsertCanonical(canonicalUrl);
+  upsertMeta('name', 'description', description);
+  upsertMeta('name', 'keywords', SARKARI_KAAM_HUB_SEO.keywords.join(', '));
+  upsertMeta('name', 'robots', hasUrlQueryParams ? 'noindex, follow' : 'index, follow');
+
+  upsertMeta('property', 'og:site_name', 'SAINIWALAA Deals');
+  upsertMeta('property', 'og:type', 'website');
+  upsertMeta('property', 'og:title', title);
+  upsertMeta('property', 'og:description', description);
+  upsertMeta('property', 'og:url', canonicalUrl);
+  upsertMeta('property', 'og:image', ogImage);
+  upsertMeta('property', 'product:price:amount', null);
+  upsertMeta('property', 'product:price:currency', null);
+
+  upsertMeta('name', 'twitter:card', 'summary_large_image');
+  upsertMeta('name', 'twitter:title', title);
+  upsertMeta('name', 'twitter:description', description);
+  upsertMeta('name', 'twitter:image', ogImage);
+
+  upsertMeta('property', 'article:published_time', null);
+  upsertMeta('property', 'article:modified_time', null);
+
+  upsertJsonLd({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        name: 'SAINIWALAA Deals',
+        url: `${SITE_ORIGIN}/`,
+        logo: `${SITE_ORIGIN}/favicon.svg`
+      },
+      {
+        '@type': 'WebSite',
+        name: 'SAINIWALAA Deals',
+        url: `${SITE_ORIGIN}/`
+      },
+      {
+        '@type': 'CollectionPage',
+        name: 'Sarkari Kaam – सरकारी काम और Online Citizen Services',
+        description,
+        url: canonicalUrl,
+        inLanguage: 'hi',
+        keywords: SARKARI_KAAM_HUB_SEO.keywords
+      },
+      {
+        '@type': 'ItemList',
+        name: 'Verified Government Citizen Services Guides',
+        itemListElement: SARKARI_ARTICLES.map((article, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          name: article.title,
+          url: `${SITE_ORIGIN}${getBlogArticlePath(article.slug)}`
+        }))
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Home',
+            item: `${SITE_ORIGIN}/`
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: 'Blog & Useful Websites',
+            item: `${SITE_ORIGIN}${getResourcesPath()}`
+          },
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: 'Sarkari Kaam',
+            item: canonicalUrl
+          }
+        ]
+      }
+    ]
+  });
+}
+
 export function updateBlogArticleSeo(article: BlogArticle | undefined | null): void {
   document.documentElement.lang = 'hi';
 
@@ -528,64 +622,98 @@ export function updateBlogArticleSeo(article: BlogArticle | undefined | null): v
   upsertMeta('name', 'twitter:description', article.seoDescription);
   upsertMeta('name', 'twitter:image', imageUrl);
 
-  upsertJsonLd({
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
+  const breadcrumbElements: Record<string, unknown>[] = [
+    {
+      '@type': 'ListItem',
+      position: 1,
+      name: 'Home',
+      item: `${SITE_ORIGIN}/`
+    },
+    {
+      '@type': 'ListItem',
+      position: 2,
+      name: 'Blog & Useful Websites',
+      item: `${SITE_ORIGIN}${getResourcesPath()}`
+    }
+  ];
+
+  if (article.categoryId === 'sarkari-kaam') {
+    breadcrumbElements.push({
+      '@type': 'ListItem',
+      position: 3,
+      name: 'Sarkari Kaam',
+      item: `${SITE_ORIGIN}${getSarkariKaamPath()}`
+    });
+    breadcrumbElements.push({
+      '@type': 'ListItem',
+      position: 4,
+      name: article.title,
+      item: canonicalUrl
+    });
+  } else {
+    breadcrumbElements.push({
+      '@type': 'ListItem',
+      position: 3,
+      name: article.title,
+      item: canonicalUrl
+    });
+  }
+
+  const graphNodes: Record<string, unknown>[] = [
+    {
+      '@type': 'Organization',
+      name: 'SAINIWALAA Deals',
+      url: `${SITE_ORIGIN}/`,
+      logo: `${SITE_ORIGIN}/favicon.svg`
+    },
+    {
+      '@type': 'Article',
+      headline: article.title,
+      description: article.seoDescription,
+      keywords: article.keywords.join(', '),
+      image: [imageUrl],
+      datePublished: article.publishedAt,
+      dateModified: article.updatedAt,
+      inLanguage: 'hi',
+      mainEntityOfPage: {
+        '@type': 'WebPage',
+        '@id': canonicalUrl
+      },
+      author: {
+        '@type': 'Organization',
+        name: 'SAINIWALAA Deals Editorial'
+      },
+      publisher: {
         '@type': 'Organization',
         name: 'SAINIWALAA Deals',
-        url: `${SITE_ORIGIN}/`,
-        logo: `${SITE_ORIGIN}/favicon.svg`
-      },
-      {
-        '@type': 'Article',
-        headline: article.title,
-        description: article.seoDescription,
-        keywords: article.keywords.join(', '),
-        image: [imageUrl],
-        datePublished: article.publishedAt,
-        dateModified: article.updatedAt,
-        inLanguage: 'hi',
-        mainEntityOfPage: {
-          '@type': 'WebPage',
-          '@id': canonicalUrl
-        },
-        author: {
-          '@type': 'Organization',
-          name: 'SAINIWALAA Deals Editorial'
-        },
-        publisher: {
-          '@type': 'Organization',
-          name: 'SAINIWALAA Deals',
-          logo: {
-            '@type': 'ImageObject',
-            url: `${SITE_ORIGIN}/favicon.svg`
-          }
+        logo: {
+          '@type': 'ImageObject',
+          url: `${SITE_ORIGIN}/favicon.svg`
         }
-      },
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          {
-            '@type': 'ListItem',
-            position: 1,
-            name: 'Home',
-            item: `${SITE_ORIGIN}/`
-          },
-          {
-            '@type': 'ListItem',
-            position: 2,
-            name: 'Blog & Useful Websites',
-            item: `${SITE_ORIGIN}${getResourcesPath()}`
-          },
-          {
-            '@type': 'ListItem',
-            position: 3,
-            name: article.title,
-            item: canonicalUrl
-          }
-        ]
       }
-    ]
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: breadcrumbElements
+    }
+  ];
+
+  if (article.faqs && article.faqs.length > 0) {
+    graphNodes.push({
+      '@type': 'FAQPage',
+      mainEntity: article.faqs.map(faq => ({
+        '@type': 'Question',
+        name: faq.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: faq.answer
+        }
+      }))
+    });
+  }
+
+  upsertJsonLd({
+    '@context': 'https://schema.org',
+    '@graph': graphNodes
   });
 }

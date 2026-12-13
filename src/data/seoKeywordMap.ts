@@ -343,3 +343,20 @@ export const BLOG_INDEX_SEO = {
     'Digital Marketing Course in Hindi'
   ]
 };
+
+export const SARKARI_KAAM_HUB_SEO = {
+  title: 'Sarkari Kaam – सरकारी काम और Online Citizen Services (Aadhaar, PAN, PM-KISAN, Bhulekh) | SAINIWALAA',
+  description:
+    'SAINIWALAA Deals पर Sarkari Kaam गाइड: आधार, पैन, पासपोर्ट, वोटर आईडी, किसान सम्मान निधि, NSP छात्रवृत्ति, PM आवास, सूर्य घर, वाहन, EPFO, भूलेख (10 राज्य) व आयुष्मान कार्ड के सत्यापित आधिकारिक .gov.in पोर्टल्स की हिंदी जानकारी।',
+  keywords: [
+    'Sarkari Kaam Online Services',
+    'सरकारी काम और ऑनलाइन नागरिक सेवाएँ',
+    'Aadhaar PAN Passport Online Guide',
+    'PM Kisan Farmer Registry Status',
+    'PM Surya Ghar PMAY Yojana',
+    'Sanchar Saathi Parivahan EPFO',
+    'Bhulekh Apna Khata Land Records',
+    'Ayushman Bharat e-Shram Card',
+    'SAINIWALAA Deals Sarkari Kaam'
+  ]
+};

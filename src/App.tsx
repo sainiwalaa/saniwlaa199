@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useDeals } from './hooks/useDeals';
 import { Header } from './components/Header';
 import { CategoryNav } from './components/CategoryNav';
@@ -14,9 +14,6 @@ import { Footer } from './components/Footer';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { LoadingSkeleton } from './components/LoadingSkeleton';
 import { EmptyState } from './components/EmptyState';
-import { BlogLayoutShell } from './components/blog/BlogLayoutShell';
-import { BlogHomeView } from './components/blog/BlogHomeView';
-import { BlogArticleView } from './components/blog/BlogArticleView';
 import { getBlogArticleBySlug } from './data/blogData';
 import { Product, SortOption } from './types/deals';
 import { getStableId } from './utils/productUtils';
@@ -25,6 +22,7 @@ import {
   getBlogArticlePath,
   getProductPath,
   getResourcesPath,
+  getSarkariKaamPath,
   navigateToPath,
   parseRouteFromPathname
 } from './utils/urlUtils';
@@ -32,8 +30,22 @@ import { filterAndRankProducts } from './services/rankingService';
 import {
   updateBlogArticleSeo,
   updateBlogIndexSeo,
-  updateDocumentSeo
+  updateDocumentSeo,
+  updateSarkariKaamHubSeo
 } from './services/seoService';
+
+const BlogLayoutShell = React.lazy(() =>
+  import('./components/blog/BlogLayoutShell').then(m => ({ default: m.BlogLayoutShell }))
+);
+const BlogHomeView = React.lazy(() =>
+  import('./components/blog/BlogHomeView').then(m => ({ default: m.BlogHomeView }))
+);
+const SarkariKaamView = React.lazy(() =>
+  import('./components/blog/SarkariKaamView').then(m => ({ default: m.SarkariKaamView }))
+);
+const BlogArticleView = React.lazy(() =>
+  import('./components/blog/BlogArticleView').then(m => ({ default: m.BlogArticleView }))
+);
 import {
   getSiteActivity,
   recordMarketplaceClick,
@@ -644,6 +656,8 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (route.type === 'resources') {
       updateBlogIndexSeo();
+    } else if (route.type === 'sarkari-kaam') {
+      updateSarkariKaamHubSeo();
     } else if (route.type === 'blog') {
       updateBlogArticleSeo(getBlogArticleBySlug(route.slug));
     }
@@ -656,10 +670,24 @@ export const App: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const navigateToSarkariKaam = () => {
+    inAppHistoryRef.current += 1;
+    navigateToPath(getSarkariKaamPath());
+    setRoute({ type: 'sarkari-kaam' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const navigateToBlogArticle = (slug: string) => {
     inAppHistoryRef.current += 1;
     navigateToPath(getBlogArticlePath(slug));
     setRoute({ type: 'blog', slug });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const navigateToDealsHome = () => {
+    inAppHistoryRef.current += 1;
+    navigateToPath('/');
+    setRoute({ type: 'home' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -679,24 +707,64 @@ export const App: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const blogFallback = (
+    <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#475569', fontWeight: 700 }}>
+      लोड हो रहा है...
+    </div>
+  );
+
   if (route.type === 'resources') {
     return (
-      <BlogLayoutShell onBack={handleBlogBack}>
-        <BlogHomeView onOpenArticle={navigateToBlogArticle} />
-      </BlogLayoutShell>
+      <Suspense fallback={blogFallback}>
+        <BlogLayoutShell
+          onBack={handleBlogBack}
+          onOpenResources={navigateToResources}
+          onOpenSarkariKaam={navigateToSarkariKaam}
+        >
+          <BlogHomeView
+            onOpenArticle={navigateToBlogArticle}
+            onOpenSarkariKaam={navigateToSarkariKaam}
+          />
+        </BlogLayoutShell>
+      </Suspense>
+    );
+  }
+
+  if (route.type === 'sarkari-kaam') {
+    return (
+      <Suspense fallback={blogFallback}>
+        <BlogLayoutShell
+          onBack={handleBlogBack}
+          onOpenResources={navigateToResources}
+          onOpenSarkariKaam={navigateToSarkariKaam}
+        >
+          <SarkariKaamView
+            onOpenArticle={navigateToBlogArticle}
+            onOpenResourcesIndex={navigateToResources}
+            onGoHomeDeals={navigateToDealsHome}
+          />
+        </BlogLayoutShell>
+      </Suspense>
     );
   }
 
   if (route.type === 'blog') {
     return (
-      <BlogLayoutShell onBack={handleBlogBack}>
-        <BlogArticleView
-          slug={route.slug}
+      <Suspense fallback={blogFallback}>
+        <BlogLayoutShell
           onBack={handleBlogBack}
-          onOpenArticle={navigateToBlogArticle}
-          onOpenResourcesIndex={navigateToResources}
-        />
-      </BlogLayoutShell>
+          onOpenResources={navigateToResources}
+          onOpenSarkariKaam={navigateToSarkariKaam}
+        >
+          <BlogArticleView
+            slug={route.slug}
+            onBack={handleBlogBack}
+            onOpenArticle={navigateToBlogArticle}
+            onOpenResourcesIndex={navigateToResources}
+            onOpenSarkariKaam={navigateToSarkariKaam}
+          />
+        </BlogLayoutShell>
+      </Suspense>
     );
   }
 

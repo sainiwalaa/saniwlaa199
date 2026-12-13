@@ -364,9 +364,12 @@ async function runAudit() {
     discoveredUrls.set(`${SITE_ORIGIN}${p}`, { group: 'static', path: p, infoSlug: slug });
   }
 
-  // 3. Blog index & articles
+  // 3. Blog index, Sarkari Kaam hub & articles
   const resourcesPath = urlUtils.getResourcesPath();
   discoveredUrls.set(`${SITE_ORIGIN}${resourcesPath}`, { group: 'blog_index', path: resourcesPath });
+
+  const sarkariKaamPath = urlUtils.getSarkariKaamPath();
+  discoveredUrls.set(`${SITE_ORIGIN}${sarkariKaamPath}`, { group: 'sarkari_hub', path: sarkariKaamPath });
 
   for (const article of blogData.BLOG_ARTICLES) {
     const p = urlUtils.getBlogArticlePath(article.slug);
@@ -537,12 +540,28 @@ async function runAudit() {
         canonicalMismatches.push({ fullUrl, reason: 'resources route mismatch' });
       }
       seo.updateBlogIndexSeo();
+    } else if (meta.group === 'sarkari_hub') {
+      const route = urlUtils.parseRouteFromPathname(meta.path);
+      if (route.type !== 'sarkari-kaam') {
+        canonicalMismatches.push({ fullUrl, reason: 'sarkari-kaam route mismatch' });
+      }
+      seo.updateSarkariKaamHubSeo();
     } else if (meta.group === 'blog_article') {
       const route = urlUtils.parseRouteFromPathname(meta.path);
       const resolvedArticle =
         route.type === 'blog' ? blogData.getBlogArticleBySlug(route.slug) : null;
       if (!resolvedArticle || resolvedArticle.slug !== meta.article.slug) {
         brokenBlogSlugs.push(fullUrl);
+      } else {
+        const assetPath = path.resolve(process.cwd(), 'public', resolvedArticle.image.replace(/^\//, ''));
+        if (!fs.existsSync(assetPath)) {
+          brokenBlogSlugs.push(`${fullUrl} (missing asset ${resolvedArticle.image})`);
+        }
+        for (const rel of resolvedArticle.relatedSlugs || []) {
+          if (!blogData.getBlogArticleBySlug(rel)) {
+            brokenBlogSlugs.push(`${fullUrl} (broken relatedSlug: ${rel})`);
+          }
+        }
       }
       seo.updateBlogArticleSeo(resolvedArticle);
     } else if (meta.group === 'category') {
@@ -723,7 +742,7 @@ async function runAudit() {
   const counts = {
     staticPages: 1 + urlUtils.INFO_PAGE_SLUGS.length, // Homepage + 5 info pages
     categories: categoryCountMap.size,
-    blogPages: 1 + blogData.BLOG_ARTICLES.length, // /resources + 8 articles
+    blogPages: 2 + blogData.BLOG_ARTICLES.length, // /resources + /sarkari-kaam + articles
     products: Array.from(discoveredUrls.values()).filter(v => v.group === 'product').length
   };
 

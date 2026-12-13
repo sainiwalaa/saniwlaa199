@@ -187,8 +187,13 @@ async function generate() {
       urls.set(`${SITE_ORIGIN}${pagePath}`, { changefreq: 'monthly', priority: '0.6' });
     }
 
-    // 3. Hindi Knowledge Blog & Resources section (use real curated article dates)
+    // 3. Hindi Knowledge Blog, Sarkari Kaam Hub & Resources section (use real curated article dates)
     urls.set(`${SITE_ORIGIN}/resources`, {
+      changefreq: 'weekly',
+      priority: '0.8',
+      lastmod: latestBlogDate
+    });
+    urls.set(`${SITE_ORIGIN}/sarkari-kaam`, {
       changefreq: 'weekly',
       priority: '0.8',
       lastmod: latestBlogDate
@@ -230,7 +235,7 @@ async function generate() {
     fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });
     fs.writeFileSync(OUTPUT_PATH, xml, 'utf8');
     console.log(
-      `Generated sitemap.xml with ${urls.size} indexable URLs (1 home, ${INFO_PAGES.length} info, 1 blog index, ${blogEntries.length} blog articles, ${indexableCategoryPaths.size} categories, ${urls.size - (1 + INFO_PAGES.length + 1 + blogEntries.length + indexableCategoryPaths.size)} products).`
+      `Generated sitemap.xml with ${urls.size} indexable URLs (1 home, ${INFO_PAGES.length} info, 2 blog/hub pages, ${blogEntries.length} blog articles, ${indexableCategoryPaths.size} categories, ${urls.size - (1 + INFO_PAGES.length + 2 + blogEntries.length + indexableCategoryPaths.size)} products).`
     );
   } catch (err) {
     console.warn(`Skipped live sitemap refresh (${err?.message || err}); preserving existing sitemap.xml.`);
@@ -241,6 +246,11 @@ async function generate() {
         fallbackUrls.set(`${SITE_ORIGIN}${pagePath}`, { changefreq: 'monthly', priority: '0.6' });
       }
       fallbackUrls.set(`${SITE_ORIGIN}/resources`, {
+        changefreq: 'weekly',
+        priority: '0.8',
+        lastmod: latestBlogDate
+      });
+      fallbackUrls.set(`${SITE_ORIGIN}/sarkari-kaam`, {
         changefreq: 'weekly',
         priority: '0.8',
         lastmod: latestBlogDate

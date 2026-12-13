@@ -5,7 +5,7 @@ import {
   getBlogCategoryById
 } from '../../data/blogData';
 import { BlogArticle, BlogCategoryId } from '../../types/blog';
-import { getBlogArticlePath } from '../../utils/urlUtils';
+import { getBlogArticlePath, getSarkariKaamPath } from '../../utils/urlUtils';
 import {
   Search,
   X,
@@ -13,6 +13,7 @@ import {
   Briefcase,
   Landmark,
   GraduationCap,
+  Building2,
   Clock,
   Calendar,
   ArrowRight,
@@ -24,13 +25,15 @@ import {
 
 interface BlogHomeViewProps {
   onOpenArticle: (slug: string) => void;
+  onOpenSarkariKaam: () => void;
 }
 
 const CATEGORY_ICONS = {
   Wallet,
   Briefcase,
   Landmark,
-  GraduationCap
+  GraduationCap,
+  Building2
 };
 
 const QUICK_SEARCH_TOPICS = ['SSO ID', 'DigiLocker', 'Amazon Affiliate', 'सरकारी नौकरी', 'SWAYAM'];
@@ -77,10 +80,21 @@ const CATEGORY_CARD_PALETTES: Record<
     pillBg: '#f3e8ff',
     pillText: '#6b21a8',
     shadowColor: 'rgba(147, 51, 234, 0.12)'
+  },
+  'sarkari-kaam': {
+    cardBg: 'linear-gradient(155deg, #f2fbf9 0%, #ccfbf1 100%)',
+    articleBg: 'linear-gradient(180deg, #ffffff 0%, #f0fdfa 100%)',
+    borderColor: '#5eead4',
+    pillBg: '#ccfbf1',
+    pillText: '#0f766e',
+    shadowColor: 'rgba(15, 118, 110, 0.14)'
   }
 };
 
-export const BlogHomeView: React.FC<BlogHomeViewProps> = ({ onOpenArticle }) => {
+export const BlogHomeView: React.FC<BlogHomeViewProps> = ({
+  onOpenArticle,
+  onOpenSarkariKaam
+}) => {
   const [selectedCategoryId, setSelectedCategoryId] = useState<'all' | BlogCategoryId>('all');
   const [query, setQuery] = useState('');
 
@@ -274,7 +288,7 @@ export const BlogHomeView: React.FC<BlogHomeViewProps> = ({ onOpenArticle }) => 
                 }}
               >
                 <Compass size={16} />
-                <span>4 प्रमुख ज्ञान श्रेणियाँ</span>
+                <span>{BLOG_CATEGORIES.length} प्रमुख ज्ञान श्रेणियाँ</span>
               </span>
               <span style={{ fontSize: '0.74rem', color: '#94a3b8', fontWeight: 600 }}>
                 {BLOG_ARTICLES.length} संपूर्ण गाइड
@@ -356,27 +370,54 @@ export const BlogHomeView: React.FC<BlogHomeViewProps> = ({ onOpenArticle }) => 
               </p>
             </div>
 
-            {selectedCategoryId !== 'all' && (
-              <button
-                type="button"
-                onClick={() => setSelectedCategoryId('all')}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <a
+                href={getSarkariKaamPath()}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenSarkariKaam();
+                }}
                 className="blog-pill-btn"
                 style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
                   fontSize: '0.84rem',
-                  fontWeight: 700,
-                  color: '#0f172a',
-                  backgroundColor: '#fef3c7',
-                  border: '1px solid #f59e0b',
-                  padding: '8px 14px',
+                  fontWeight: 800,
+                  color: '#ffffff',
+                  backgroundColor: '#0f766e',
+                  border: '1px solid #0d9488',
+                  padding: '9px 15px',
                   borderRadius: '10px'
                 }}
               >
-                सभी विषय दिखाएँ
-              </button>
-            )}
+                <Building2 size={16} />
+                <span>Sarkari Kaam हब खोलें (/sarkari-kaam)</span>
+                <ArrowRight size={14} />
+              </a>
+
+              {selectedCategoryId !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategoryId('all')}
+                  className="blog-pill-btn"
+                  style={{
+                    fontSize: '0.84rem',
+                    fontWeight: 700,
+                    color: '#0f172a',
+                    backgroundColor: '#fef3c7',
+                    border: '1px solid #f59e0b',
+                    padding: '8px 14px',
+                    borderRadius: '10px'
+                  }}
+                >
+                  सभी विषय दिखाएँ
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="blog-categories-grid">
+          <div className="blog-categories-grid-5">
             {BLOG_CATEGORIES.map(category => {
               const Icon = CATEGORY_ICONS[category.iconName];
               const isSelected = selectedCategoryId === category.id;

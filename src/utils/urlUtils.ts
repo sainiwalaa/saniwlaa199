@@ -24,6 +24,7 @@ export type AppRoute =
   | { type: 'category'; param: string }
   | { type: 'product'; param: string }
   | { type: 'resources' }
+  | { type: 'sarkari-kaam' }
   | { type: 'blog'; slug: string };
 
 export function slugify(text: string): string {
@@ -50,6 +51,10 @@ export function getInfoPagePath(slug: InfoPageSlug): string {
 
 export function getResourcesPath(): string {
   return '/resources';
+}
+
+export function getSarkariKaamPath(): string {
+  return '/sarkari-kaam';
 }
 
 export function getBlogArticlePath(slug: string): string {
@@ -154,6 +159,10 @@ export function parseRouteFromPathname(pathname: string): AppRoute {
 
   if (lowerClean === '/resources') {
     return { type: 'resources' };
+  }
+
+  if (lowerClean === '/sarkari-kaam') {
+    return { type: 'sarkari-kaam' };
   }
 
   if (lowerClean.startsWith('/blog/')) {

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450" role="img" aria-label="टेलीकॉम सुरक्षा और सिम कार्ड जांच — Sanchar Saathi, TAFCOP, CEIR">
+  <defs><linearGradient id="bgI" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#1e3a8a"/></linearGradient></defs>
+  <rect width="800" height="450" rx="24" fill="url(#bgI)"/>
+  <circle cx="680" cy="90" r="120" fill="#ef4444" opacity="0.18"/>
+  <rect x="64" y="64" width="275" height="36" rx="18" fill="#ef4444" opacity="0.22" stroke="#fca5a5" stroke-width="1.5"/>
+  <text x="201" y="87" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#fee2e2">TELECOM SECURITY • CEIR</text>
+  <rect x="64" y="130" width="420" height="240" rx="20" fill="#131c31" stroke="#334155" stroke-width="2"/>
+  <text x="274" y="182" text-anchor="middle" font-family="sans-serif" font-size="22" font-weight="800" fill="#ffffff">संचार साथी व सिम सुरक्षा</text>
+  <rect x="92" y="208" width="175" height="54" rx="12" fill="#1e293b" stroke="#fca5a5" stroke-width="1.6"/>
+  <text x="179" y="240" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="800" fill="#fee2e2">TAFCOP SIM Check</text>
+  <rect x="282" y="208" width="175" height="54" rx="12" fill="#1e293b" stroke="#fbbf24" stroke-width="1.6"/>
+  <text x="369" y="240" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="800" fill="#fde68a">Lost Phone Block</text>
+  <rect x="92" y="284" width="365" height="54" rx="12" fill="#dc2626"/>
+  <text x="274" y="317" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="800" fill="#ffffff">sancharsaathi.gov.in (DoT)</text>
+  <circle cx="628" cy="242" r="84" fill="#1e293b" stroke="#fca5a5" stroke-width="3"/>
+  <rect x="598" y="192" width="60" height="100" rx="10" fill="#f8fafc" stroke="#dc2626" stroke-width="4"/>
+  <circle cx="628" cy="276" r="5" fill="#dc2626"/>
+</svg>

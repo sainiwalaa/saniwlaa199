@@ -1,26 +1,72 @@
 import React from 'react';
-import { BookOpen, ShieldCheck } from 'lucide-react';
+import { BookOpen, ShieldCheck, Building2 } from 'lucide-react';
+import { getResourcesPath, getSarkariKaamPath } from '../../utils/urlUtils';
 import '../../styles/blog.css';
 
 interface BlogLayoutShellProps {
   onBack: () => void;
+  onOpenResources?: () => void;
+  onOpenSarkariKaam?: () => void;
   children: React.ReactNode;
 }
 
-export const BlogLayoutShell: React.FC<BlogLayoutShellProps> = ({ onBack, children }) => {
+export const BlogLayoutShell: React.FC<BlogLayoutShellProps> = ({
+  onBack,
+  onOpenResources,
+  onOpenSarkariKaam,
+  children
+}) => {
   return (
     <div className="blog-shell">
       {/* Full-Width Sticky Blog-Only Top Bar (Zero Shopping/Product Controls) */}
       <header className="blog-topbar">
         <div className="blog-topbar-accent" />
         <div className="blog-container blog-topbar-inner">
-          <button
-            type="button"
-            onClick={onBack}
-            className="blog-back-btn"
-          >
-            <span>← वापस जाएँ</span>
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={onBack}
+              className="blog-back-btn"
+            >
+              <span>← वापस जाएँ</span>
+            </button>
+
+            {onOpenResources && (
+              <a
+                href={getResourcesPath()}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenResources();
+                }}
+                className="blog-back-btn"
+                style={{ fontSize: '0.82rem', padding: '8px 13px' }}
+              >
+                <BookOpen size={15} />
+                <span>ज्ञान ब्लॉग</span>
+              </a>
+            )}
+
+            {onOpenSarkariKaam && (
+              <a
+                href={getSarkariKaamPath()}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenSarkariKaam();
+                }}
+                className="blog-back-btn"
+                style={{
+                  fontSize: '0.82rem',
+                  padding: '8px 13px',
+                  backgroundColor: '#0f766e',
+                  color: '#ffffff',
+                  borderColor: 'rgba(94, 234, 212, 0.45)'
+                }}
+              >
+                <Building2 size={15} />
+                <span>Sarkari Kaam</span>
+              </a>
+            )}
+          </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
             <span
@@ -98,8 +144,8 @@ export const BlogLayoutShell: React.FC<BlogLayoutShellProps> = ({ onBack, childr
             <p style={{ color: '#f8fafc', fontWeight: 700, marginBottom: '2px' }}>
               SAINIWALAA ज्ञान ब्लॉग — सरकारी पोर्टल, करियर, डिजिटल कौशल और ऑनलाइन जानकारी की हिंदी मार्गदर्शिका
             </p>
-            <p style={{ fontSize: '0.76rem', color: '#64748b' }}>
-              सभी आधिकारिक वेबसाइट नियमों, पात्रता और तिथियों की पुष्टि संबंधित मूल पोर्टल पर अवश्य करें।
+            <p style={{ fontSize: '0.76rem', color: '#94a3b8' }}>
+              SAINIWALAA Deals एक निजी सूचनात्मक वेबसाइट है (किसी सरकारी विभाग या CSC केंद्र से संबद्ध नहीं)। कृपया कभी भी आधार, OTP या बैंक विवरण यहाँ दर्ज न करें और नियमों की पुष्टि हमेशा संबंधित .gov.in पोर्टल पर करें।
             </p>
           </div>
           <div style={{ fontSize: '0.78rem', color: '#94a3b8', fontWeight: 600 }}>

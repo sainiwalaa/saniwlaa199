@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450" role="img" aria-label="भूलेख, अपना खाता, नरेगा और ग्राम पंचायत सेवाएँ">
+  <defs><linearGradient id="bgK" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#064e3b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs>
+  <rect width="800" height="450" rx="24" fill="url(#bgK)"/>
+  <circle cx="680" cy="90" r="120" fill="#34d399" opacity="0.22"/>
+  <rect x="64" y="64" width="275" height="36" rx="18" fill="#10b981" opacity="0.24" stroke="#6ee7b7" stroke-width="1.5"/>
+  <text x="201" y="87" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#d1fae5">LAND RECORDS &amp; PANCHAYAT</text>
+  <rect x="64" y="130" width="420" height="240" rx="20" fill="#131c31" stroke="#334155" stroke-width="2"/>
+  <text x="274" y="182" text-anchor="middle" font-family="sans-serif" font-size="22" font-weight="800" fill="#ffffff">भूलेख, नरेगा और ग्राम सेवा</text>
+  <rect x="92" y="208" width="175" height="54" rx="12" fill="#1e293b" stroke="#6ee7b7" stroke-width="1.6"/>
+  <text x="179" y="240" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="800" fill="#d1fae5">Bhulekh • Khata</text>
+  <rect x="282" y="208" width="175" height="54" rx="12" fill="#1e293b" stroke="#fbbf24" stroke-width="1.6"/>
+  <text x="369" y="240" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="800" fill="#fde68a">NREGA • SBM</text>
+  <rect x="92" y="284" width="365" height="54" rx="12" fill="#059669"/>
+  <text x="274" y="317" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="800" fill="#ffffff">nrega.nic.in • State Bhulekh</text>
+  <circle cx="628" cy="242" r="84" fill="#065f46" stroke="#6ee7b7" stroke-width="3"/>
+  <rect x="576" y="198" width="104" height="88" rx="10" fill="none" stroke="#fbbf24" stroke-width="6"/>
+  <line x1="628" y1="198" x2="628" y2="286" stroke="#6ee7b7" stroke-width="4"/>
+  <line x1="576" y1="242" x2="680" y2="242" stroke="#6ee7b7" stroke-width="4"/>
+</svg>
