@@ -89,6 +89,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             alt={product.NAME || 'Product'}
             style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '14px' }}
             loading="lazy"
+            decoding="async"
             onError={() => setImgError(true)}
           />
         ) : (

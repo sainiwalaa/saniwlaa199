@@ -1,362 +1,350 @@
-import { Product } from '../types/deals';
-import {
-  formatMrp,
-  formatPrice,
-  getCategories,
-  getDiscountPercentage,
-  getParsedMrp,
-  getParsedPrice,
-  normalizeMarket
-} from '../utils/productUtils';
-import { getProductPath } from '../utils/urlUtils';
+import { BlogArticle, BlogCategoryId } from '../types/blog';
+import { BLOG_ARTICLES, SARKARI_ARTICLES } from './blogData';
+export {
+  buildProductSeoMetadata,
+  getCategorySeoMetadata,
+  HOME_BASE_KEYWORDS,
+  HOME_SEO_DEFAULT,
+  type CategorySeoMetadata,
+  type ProductSeoMetadata
+} from './dealsSeoMap';
 
-export const HOME_BASE_KEYWORDS: string[] = [
-  'Online Shopping Deals India',
-  'Best Shopping Deals in India',
-  'Amazon Deals India',
-  'Flipkart Deals Today',
-  'Meesho Products Online',
-  'AJIO Offers',
-  'Trending Products Online India',
-  'SAINIWALAA Deals'
+export type BlogKeywordGroupId =
+  | 'sarkari-kaam'
+  | 'government-schemes'
+  | 'documents-citizen-services'
+  | 'scholarship-education'
+  | 'farmer-services'
+  | 'other-blog-categories';
+
+export interface BlogKeywordGroup {
+  id: BlogKeywordGroupId;
+  label: string;
+  keywords: string[];
+  matchesArticle: (article: BlogArticle) => boolean;
+}
+
+export const BLOG_KEYWORD_GROUPS: BlogKeywordGroup[] = [
+  {
+    id: 'sarkari-kaam',
+    label: 'Sarkari Kaam',
+    keywords: [
+      'Sarkari Kaam',
+      'Sarkari Kam',
+      'सरकारी काम',
+      'Online Sarkari Services',
+      'Government Online Services',
+      'सरकारी ऑनलाइन सेवाएं'
+    ],
+    matchesArticle: (article) =>
+      article.categoryId === 'sarkari-kaam' || article.categoryId === 'government-portals-services'
+  },
+  {
+    id: 'government-schemes',
+    label: 'Government Schemes',
+    keywords: [
+      'Sarkari Yojana',
+      'सरकारी योजना',
+      'Government Schemes',
+      'Online Yojana Apply',
+      'Central Government Schemes',
+      'Rajasthan Government Schemes'
+    ],
+    matchesArticle: (article) =>
+      (article.categoryId === 'sarkari-kaam' &&
+        ['C', 'E', 'F', 'G', 'K', 'L'].includes(article.subGroupId || '')) ||
+      article.slug === 'jan-aadhaar-emitra-umang-portal-guide'
+  },
+  {
+    id: 'documents-citizen-services',
+    label: 'Documents and Citizen Services',
+    keywords: [
+      'Aadhaar Card Services',
+      'PAN Card Online Services',
+      'Ration Card Download',
+      'Voter ID Services',
+      'Birth Certificate Online',
+      'Driving Licence Online',
+      'सरकारी दस्तावेज'
+    ],
+    matchesArticle: (article) =>
+      (article.categoryId === 'sarkari-kaam' &&
+        ['A', 'B', 'H', 'I', 'K'].includes(article.subGroupId || '')) ||
+      article.categoryId === 'government-portals-services'
+  },
+  {
+    id: 'scholarship-education',
+    label: 'Scholarship and Education',
+    keywords: [
+      'Scholarship 2026',
+      'Scholarship Status Check',
+      'NSP Scholarship',
+      'Student Scholarship',
+      'Government Scholarship',
+      'Education Loan Scheme'
+    ],
+    matchesArticle: (article) =>
+      (article.categoryId === 'sarkari-kaam' && article.subGroupId === 'D') ||
+      article.slug === 'apaar-id-card-abc-id-kaise-banaye'
+  },
+  {
+    id: 'farmer-services',
+    label: 'Farmer Services',
+    keywords: [
+      'PM Kisan',
+      'Farmer Registry',
+      'Kisan Online Services',
+      'Agriculture Subsidy',
+      'Farmer Government Schemes'
+    ],
+    matchesArticle: (article) =>
+      (article.categoryId === 'sarkari-kaam' && article.subGroupId === 'C') ||
+      article.slug === 'bhulekh-apna-khata-land-records-india'
+  },
+  {
+    id: 'other-blog-categories',
+    label: 'Other Blog Categories',
+    keywords: [
+      'Government Jobs',
+      'Online Results',
+      'Admit Card',
+      'Answer Key',
+      'Pension Services'
+    ],
+    matchesArticle: (article) =>
+      article.categoryId === 'jobs-and-career' ||
+      article.slug === 'epfo-pf-balance-uan-pension-nps-nsap'
+  }
 ];
 
-export const HOME_SEO_DEFAULT = {
-  title: 'SAINIWALAA Deals – Online Shopping Deals India | Amazon, Flipkart, Meesho & AJIO',
-  description:
-    'Discover the best shopping deals in India across Amazon, Flipkart, Meesho & AJIO. Browse trending products, daily price drops, fashion, footwear, kitchen & electronics offers on SAINIWALAA Deals.'
+function dedupeKeywords(candidates: string[], maxCount?: number): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of candidates) {
+    const clean = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(clean);
+    if (maxCount && result.length >= maxCount) break;
+  }
+  return result;
+}
+
+const SPECIFIC_SLUG_KEYWORDS: Record<string, string[]> = {
+  'aadhaar-card-online-services-update-download': ['Aadhaar Card Services', 'सरकारी दस्तावेज'],
+  'pan-card-apply-correction-instant-epan': ['PAN Card Online Services', 'सरकारी दस्तावेज'],
+  'passport-online-apply-status-check': ['सरकारी दस्तावेज'],
+  'birth-certificate-online-apply-crs-portal': ['Birth Certificate Online', 'सरकारी दस्तावेज'],
+  'voter-id-card-apply-download-epic': ['Voter ID Services', 'सरकारी दस्तावेज'],
+  'apaar-id-card-abc-id-kaise-banaye': ['Student Scholarship', 'सरकारी दस्तावेज'],
+  'abha-health-id-card-kaise-banaye': ['सरकारी दस्तावेज'],
+  'aadhaar-bank-linking-npci-status-check': ['Aadhaar Card Services', 'सरकारी दस्तावेज'],
+  'ration-card-download-nfsa-mera-ration': ['Ration Card Download', 'सरकारी दस्तावेज'],
+  'farmer-registry-agristack-farmer-id': [
+    'Farmer Registry',
+    'Kisan Online Services',
+    'Farmer Government Schemes'
+  ],
+  'pm-kisan-samman-nidhi-status-ekyc': [
+    'PM Kisan',
+    'Kisan Online Services',
+    'Farmer Government Schemes',
+    'Sarkari Yojana'
+  ],
+  'pm-fasal-bima-krishi-yantra-subsidy': [
+    'Agriculture Subsidy',
+    'Kisan Online Services',
+    'Farmer Government Schemes',
+    'Sarkari Yojana'
+  ],
+  'nsp-scholarship-otr-registration-status': [
+    'Scholarship 2026',
+    'Scholarship Status Check',
+    'NSP Scholarship',
+    'Student Scholarship',
+    'Government Scholarship'
+  ],
+  'aicte-saraswati-pm-vidya-lakshmi-inspire': [
+    'Scholarship 2026',
+    'Student Scholarship',
+    'Government Scholarship',
+    'Education Loan Scheme'
+  ],
+  'parivahan-driving-licence-rc-echallan': ['Driving Licence Online', 'सरकारी दस्तावेज'],
+  'epfo-pf-balance-uan-pension-nps-nsap': ['Pension Services'],
+  'bhulekh-apna-khata-land-records-india': [
+    'Rajasthan Government Schemes',
+    'Kisan Online Services',
+    'सरकारी दस्तावेज'
+  ],
+  'rajasthan-government-jobs-websites': [
+    'Government Jobs',
+    'Online Results',
+    'Admit Card',
+    'Answer Key'
+  ],
+  'national-career-service-aur-private-jobs': ['Government Jobs'],
+  'rajasthan-sso-id-registration': [
+    'Rajasthan Government Schemes',
+    'Online Sarkari Services',
+    'सरकारी ऑनलाइन सेवाएं',
+    'सरकारी दस्तावेज'
+  ],
+  'jan-aadhaar-emitra-umang-portal-guide': [
+    'Rajasthan Government Schemes',
+    'Sarkari Yojana',
+    'Online Sarkari Services',
+    'सरकारी ऑनलाइन सेवाएं',
+    'सरकारी दस्तावेज'
+  ],
+  'digilocker-se-document-download': [
+    'Aadhaar Card Services',
+    'PAN Card Online Services',
+    'Driving Licence Online',
+    'सरकारी दस्तावेज',
+    'Online Sarkari Services'
+  ]
 };
 
-interface CategorySeoProfile {
-  seoTitle: string;
-  seoDescription: string;
-  keywords: string[];
-}
+export function getDynamicArticleKeywords(article: BlogArticle): string[] {
+  const candidates: string[] = [...(article.keywords || [])];
+  const slugSpecific = SPECIFIC_SLUG_KEYWORDS[article.slug] || [];
+  candidates.push(...slugSpecific);
 
-const CATEGORY_SEO_PROFILES: Record<string, CategorySeoProfile> = {
-  'fashion & clothing': {
-    seoTitle: "Fashion & Clothing Deals – Women's Fashion, Kurtis & Apparel | SAINIWALAA Deals",
-    seoDescription:
-      "Shop verified Fashion & Clothing deals on kurtis, kurti sets, shirts, tops, and women's fashion from AJIO, Flipkart, Meesho & Amazon on SAINIWALAA Deals.",
-    keywords: [
-      'Fashion & Clothing Deals India',
-      "Women's Fashion Online",
-      'Kurtis & Ethnic Wear Offers',
-      'AJIO Fashion Deals',
-      'Flipkart & Meesho Clothing Deals'
-    ]
-  },
-  footwear: {
-    seoTitle: 'Footwear Online Shopping – Sneakers & Walking Shoes Deals | SAINIWALAA Deals',
-    seoDescription:
-      'Compare footwear online shopping deals on sneakers, casual shoes, and walking shoes across AJIO, Flipkart & Amazon on SAINIWALAA Deals.',
-    keywords: [
-      'Footwear Online Shopping India',
-      'Sneakers & Casual Shoes Deals',
-      'Walking Shoes Online',
-      'AJIO & Flipkart Footwear Offers'
-    ]
-  },
-  shoes: {
-    seoTitle: 'Shoes & Sneakers Offers – Budget Footwear Online | SAINIWALAA Deals',
-    seoDescription:
-      'Browse affordable men’s and everyday shoes, sneakers, and footwear offers from Meesho and partner marketplaces on SAINIWALAA Deals.',
-    keywords: [
-      'Footwear Online Shopping',
-      'Men Shoes & Sneakers India',
-      'Meesho Shoes Deals',
-      'Budget Footwear Online'
-    ]
-  },
-  'kitchen & appliances': {
-    seoTitle: 'Kitchen & Appliances – Home and Kitchen Products Deals | SAINIWALAA Deals',
-    seoDescription:
-      'Discover home and kitchen products, kitchen organizers, storage containers, and utility appliances from Amazon & Flipkart on SAINIWALAA Deals.',
-    keywords: [
-      'Home and Kitchen Products India',
-      'Kitchen Appliances Online',
-      'Kitchen Storage Containers Deals',
-      'Amazon & Flipkart Kitchen Offers'
-    ]
-  },
-  'mobiles & accessories': {
-    seoTitle: 'Mobiles & Accessories – Earbuds & Electronics Deals | SAINIWALAA Deals',
-    seoDescription:
-      'Compare electronics & gadgets deals on true wireless earbuds, earphones, and mobile accessories from Flipkart & Amazon on SAINIWALAA Deals.',
-    keywords: [
-      'Mobiles & Accessories Deals India',
-      'Electronics & Gadgets Deals',
-      'Wireless Earbuds Offers',
-      'Flipkart & Amazon Mobile Accessories'
-    ]
-  },
-  mobiles: {
-    seoTitle: 'Mobiles & Tech Deals – Featured Electronics | SAINIWALAA Deals',
-    seoDescription:
-      'Explore mobile-section gadgets and tech listings curated from partner online marketplaces on SAINIWALAA Deals.',
-    keywords: [
-      'Mobiles & Tech Deals India',
-      'Electronics & Gadgets Deals',
-      'Online Tech Shopping India'
-    ]
-  },
-  'electronics & gadgets': {
-    seoTitle: 'Electronics & Gadgets Deals – Home Tech & Appliances | SAINIWALAA Deals',
-    seoDescription:
-      'Browse electronics & gadgets deals including home utility appliances and everyday devices from Flipkart & Amazon on SAINIWALAA Deals.',
-    keywords: [
-      'Electronics & Gadgets Deals',
-      'Home Appliances Online India',
-      'Flipkart & Amazon Electronics Offers'
-    ]
-  },
-  'wall lamps': {
-    seoTitle: 'Wall Lamps & Home Decor Products Online | SAINIWALAA Deals',
-    seoDescription:
-      'Shop decorative wall lamps and home decor products online from Amazon India with direct retailer links on SAINIWALAA Deals.',
-    keywords: [
-      'Wall Lamps Online India',
-      'Home Decor Products Online',
-      'Indoor Wall Lighting Deals',
-      'Amazon Home Decor Offers'
-    ]
-  },
-  'health & wellness': {
-    seoTitle: 'Health & Wellness Products – Personal Care Deals | SAINIWALAA Deals',
-    seoDescription:
-      'Explore personal care and daily health & wellness products from Amazon India and partner stores on SAINIWALAA Deals.',
-    keywords: [
-      'Health & Wellness Products India',
-      'Personal Care Deals Online',
-      'Daily Wellness Essentials'
-    ]
-  },
-  'grocery & daily needs': {
-    seoTitle: 'Grocery & Daily Needs – Skincare & Everyday Essentials | SAINIWALAA Deals',
-    seoDescription:
-      'Find everyday personal care, face wash, and daily-use essentials with current deal prices on SAINIWALAA Deals.',
-    keywords: [
-      'Grocery & Daily Needs India',
-      'Daily Essentials Online Deals',
-      'Skincare & Face Wash Offers'
-    ]
-  },
-  'toys & games': {
-    seoTitle: 'Toys & Games Online – Kids Musical Toys Deals | SAINIWALAA Deals',
-    seoDescription:
-      'Browse interactive kids toys and play items curated from Amazon India on SAINIWALAA Deals.',
-    keywords: [
-      'Toys & Games Online India',
-      'Kids Musical Toys Deals',
-      'Amazon Toys Offers'
-    ]
-  },
-  smartwatches: {
-    seoTitle: 'Smartwatches & Watches Deals Online | SAINIWALAA Deals',
-    seoDescription:
-      'Discover wristwear and watch deals listed under Smartwatches from Flipkart and partner marketplaces on SAINIWALAA Deals.',
-    keywords: [
-      'Watches & Smartwatches Deals India',
-      'Online Watch Offers Flipkart'
-    ]
-  }
-};
-
-export interface CategorySeoMetadata {
-  title: string;
-  description: string;
-  keywords: string[];
-}
-
-export function getCategorySeoMetadata(
-  category: string,
-  filteredCount: number,
-  isKnownCategory: boolean
-): CategorySeoMetadata {
-  const cleanCat = category.trim();
-  const key = cleanCat.toLowerCase();
-  const profile = CATEGORY_SEO_PROFILES[key];
-
-  // Only emit rich category keywords when this category exists and actually has deals
-  if (profile && isKnownCategory && filteredCount > 0) {
-    return {
-      title: profile.seoTitle,
-      description: `${profile.seoDescription} (${filteredCount} active listing${filteredCount === 1 ? '' : 's'}).`,
-      keywords: [...profile.keywords, 'Online Shopping Deals India', 'SAINIWALAA Deals']
-    };
+  if (article.categoryId === 'sarkari-kaam') {
+    if (article.subGroupId && ['E', 'F', 'G', 'K', 'L'].includes(article.subGroupId)) {
+      candidates.push(
+        'Sarkari Yojana',
+        'सरकारी योजना',
+        'Government Schemes',
+        'Online Yojana Apply',
+        'Central Government Schemes'
+      );
+      if (article.schemeScope === 'state' || article.schemeScope === 'mixed') {
+        candidates.push('Rajasthan Government Schemes');
+      }
+    }
+    candidates.push('Sarkari Kaam', 'सरकारी काम', 'Online Sarkari Services', 'Government Online Services');
+  } else if (article.categoryId === 'government-portals-services') {
+    candidates.push('Sarkari Kaam', 'Online Sarkari Services', 'Government Online Services', 'सरकारी दस्तावेज');
+  } else if (article.categoryId === 'jobs-and-career') {
+    candidates.push('Government Jobs', 'Online Sarkari Services');
+  } else if (article.categoryId === 'online-education-digital-skills') {
+    candidates.push('Government Online Services', 'Student Scholarship');
+  } else if (article.categoryId === 'online-earning-affiliate') {
+    candidates.push('Online Paise Kaise Kamaye', 'Affiliate Marketing in Hindi');
   }
 
-  return {
-    title: `${cleanCat} Deals & Offers – SAINIWALAA Deals`,
-    description:
-      filteredCount > 0
-        ? `Browse ${filteredCount} ${cleanCat} deals and offers from Amazon, Flipkart, Meesho & AJIO on SAINIWALAA Deals.`
-        : `Explore ${cleanCat} deals on SAINIWALAA Deals.`,
-    keywords:
-      filteredCount > 0 && isKnownCategory
-        ? [`${cleanCat} Deals India`, `${cleanCat} Online Shopping`, 'SAINIWALAA Deals']
-        : ['Online Shopping Deals India', 'SAINIWALAA Deals']
-  };
+  return dedupeKeywords(candidates, 14);
 }
 
-export interface ProductSeoMetadata {
-  title: string;
-  description: string;
-  keywords: string[];
-  canonicalPath: string;
-  cleanDescription: string;
-  categories: string[];
-  market: string;
-  priceAmount: number | null;
-  mrpAmount: number | null;
-  discountPercent: number;
-}
-
-function trimMetaText(text: string, maxLen = 160): string {
-  const clean = text.replace(/\s+/g, ' ').trim();
-  if (clean.length <= maxLen) return clean;
-  const sliced = clean.slice(0, maxLen - 1);
-  const lastSpace = sliced.lastIndexOf(' ');
-  return `${(lastSpace > 90 ? sliced.slice(0, lastSpace) : sliced).replace(/[.,;:\-–]+$/, '')}.`;
-}
-
-export function buildProductSeoMetadata(
-  product: Product,
-  index: number,
-  allProducts?: Product[]
-): ProductSeoMetadata {
-  const prodName = (product.NAME || 'Untitled Product').trim();
-  const market = normalizeMarket(product.MARKET);
-  const priceAmount = getParsedPrice(product);
-  const mrpAmount = getParsedMrp(product);
-  const priceStr = priceAmount !== null ? formatPrice(product) : '';
-  const mrpStr = mrpAmount !== null && priceAmount !== null && mrpAmount > priceAmount ? formatMrp(product) : '';
-  const discountPercent = getDiscountPercentage(product);
-  const rawDesc = (product.DESCRIPTION || '').trim();
-  const cleanDescription = rawDesc && rawDesc !== '...' ? rawDesc : '';
-  const categories = getCategories(product);
-  const primaryCategory = categories[0] || '';
-  const canonicalPath = getProductPath(product, index);
-
-  const marketLabel = market && market !== 'Online' ? market : 'India Online Store';
-
-  let duplicateSuffix = '';
-  if (allProducts && allProducts.length > 1) {
-    const buildCollisionKey = (item: Product) => {
-      const n = (item.NAME || 'Untitled Product').trim().toLowerCase();
-      const m = normalizeMarket(item.MARKET);
-      const mLabel = m && m !== 'Online' ? m : 'India Online Store';
-      const pAmt = getParsedPrice(item);
-      const pStr = pAmt !== null ? formatPrice(item) : '';
-      return `${n}||${pStr}||${mLabel}`;
-    };
-    const myKey = buildCollisionKey(product);
-    const matchingPaths = allProducts
-      .map((item, idx) => ({ item, idx, key: buildCollisionKey(item) }))
-      .filter(entry => entry.key === myKey)
-      .map(entry => getProductPath(entry.item, entry.idx));
-
-    if (matchingPaths.length > 1) {
-      const pos = matchingPaths.indexOf(canonicalPath);
-      const seq = pos >= 0 ? pos + 1 : index + 1;
-      duplicateSuffix = `Option #${seq}`;
+function getActiveClusterKeywords(articles: BlogArticle[]): string[] {
+  const collected: string[] = [];
+  for (const group of BLOG_KEYWORD_GROUPS) {
+    if (articles.some(group.matchesArticle)) {
+      collected.push(...group.keywords);
     }
   }
+  return collected;
+}
 
-  const title = priceStr
-    ? duplicateSuffix
-      ? `${prodName} (${duplicateSuffix}, ${priceStr}) – ${marketLabel} Deal | SAINIWALAA Deals`
-      : `${prodName} (${priceStr}) – ${marketLabel} Deal | SAINIWALAA Deals`
-    : duplicateSuffix
-      ? `${prodName} (${duplicateSuffix}) – ${marketLabel} Deal | SAINIWALAA Deals`
-      : `${prodName} – ${marketLabel} Deal | SAINIWALAA Deals`;
+const CATEGORY_INDEX_CORE_KEYWORDS: Partial<Record<BlogCategoryId, string[]>> = {
+  'online-earning-affiliate': [
+    'Affiliate Marketing Kya Hai',
+    'Amazon Affiliate Account Kaise Banaye',
+    'Meesho Creator Program',
+    'Online Paise Kaise Kamaye'
+  ],
+  'jobs-and-career': [
+    'Rajasthan Government Jobs',
+    'RPSC RSSB Recruitment',
+    'National Career Service Registration'
+  ],
+  'government-portals-services': [
+    'Rajasthan SSO ID Kaise Banaye',
+    'Jan Aadhaar Card Online',
+    'DigiLocker Se Documents Download Kaise Kare',
+    'e-Mitra UMANG Services'
+  ],
+  'online-education-digital-skills': [
+    'Free Online Courses in India',
+    'SWAYAM Online Courses',
+    'Skill India Digital Hub'
+  ]
+};
 
-  let description: string;
-  if (cleanDescription) {
-    const basePrefix = priceStr ? `${prodName} at ${priceStr} on ${marketLabel}` : `${prodName} on ${marketLabel}`;
-    const prefix = duplicateSuffix ? `${basePrefix} (${duplicateSuffix}). ` : `${basePrefix}. `;
-    description = trimMetaText(`${prefix}${cleanDescription}`, 160);
-  } else {
-    const parts: string[] = [`Buy ${prodName} on ${marketLabel}`];
-    if (priceStr) parts.push(`at ${priceStr}`);
-    if (mrpStr) parts.push(`(MRP ${mrpStr})`);
-    if (discountPercent > 0) parts.push(`with ${discountPercent}% off`);
-    if (primaryCategory) parts.push(`in ${primaryCategory}`);
-    if (duplicateSuffix) parts.push(`(${duplicateSuffix})`);
-    const baseSentence = `${parts.join(' ')}.`;
-    const withBrand = `${baseSentence} Verified deal on SAINIWALAA Deals.`;
-    description = withBrand.length <= 160 ? withBrand : trimMetaText(`${parts.join(' ')} – SAINIWALAA Deals.`, 160);
+export function getDynamicBlogIndexSeo(articles: BlogArticle[] = BLOG_ARTICLES) {
+  const activeCategoryIds = new Set(articles.map(a => a.categoryId));
+  const categoryCore: string[] = [];
+  for (const catId of activeCategoryIds) {
+    const terms = CATEGORY_INDEX_CORE_KEYWORDS[catId];
+    if (terms) categoryCore.push(...terms);
   }
 
-  const keywordSet = new Set<string>([prodName]);
-  if (market && market !== 'Online') {
-    keywordSet.add(`${prodName} ${market}`);
-    keywordSet.add(`${market} Deals India`);
-  }
-  categories.forEach(cat => {
-    keywordSet.add(cat);
-    keywordSet.add(`${cat} Deals India`);
-  });
-  keywordSet.add('Online Shopping Deals India');
-  keywordSet.add('SAINIWALAA Deals');
+  const featuredArticleTerms = articles
+    .filter(a => a.featured)
+    .flatMap(a => a.keywords.slice(0, 2));
+
+  const keywords = dedupeKeywords(
+    [
+      'SAINIWALAA हिंदी ज्ञान ब्लॉग',
+      ...getActiveClusterKeywords(articles),
+      ...categoryCore,
+      ...featuredArticleTerms
+    ],
+    44
+  );
 
   return {
-    title,
-    description,
-    keywords: Array.from(keywordSet),
-    canonicalPath,
-    cleanDescription,
-    categories,
-    market,
-    priceAmount: priceAmount !== null && priceAmount > 0 ? priceAmount : null,
-    mrpAmount: mrpAmount !== null && mrpAmount > 0 ? mrpAmount : null,
-    discountPercent
+    title:
+      'हिंदी ज्ञान ब्लॉग – Sarkari Kaam, Sarkari Yojana, सरकारी नौकरी, Scholarship & Affiliate Guide | SAINIWALAA',
+    description:
+      `SAINIWALAA हिंदी ज्ञान ब्लॉग (${articles.length} गाइड): Sarkari Kaam, सरकारी योजना, आधार/पैन/राशन/वोटर/ड्राइविंग लाइसेंस सेवाएँ, NSP Scholarship, PM-KISAN, सरकारी नौकरी (Admit Card/Result), EPFO पेंशन, Affiliate व Free Online Courses।`,
+    keywords
   };
 }
 
-export const BLOG_INDEX_SEO = {
-  title: 'हिंदी ज्ञान ब्लॉग – Affiliate Marketing, सरकारी नौकरी, SSO ID, DigiLocker & Free Courses | SAINIWALAA',
-  description:
-    'ऑनलाइन कमाई और Amazon Affiliate Account, Meesho Creator Program, Rajasthan Government Jobs (RPSC/RSSB), Rajasthan SSO ID, Jan Aadhaar, DigiLocker, e-Mitra, UMANG और SWAYAM/Skill India Free Online Courses की सरल हिंदी गाइड।',
-  keywords: [
-    'SAINIWALAA हिंदी ज्ञान ब्लॉग',
-    'Affiliate Marketing Kya Hai',
-    'Amazon Affiliate Account Kaise Banaye',
-    'Amazon Associates India Registration',
-    'Meesho Creator Program',
-    'Online Paise Kaise Kamaye',
-    'Rajasthan Government Jobs',
-    'Rajasthan Sarkari Naukri',
-    'Rajasthan Recruitment Portal',
-    'RPSC Official Website',
-    'RSSB Recruitment',
-    'National Career Service Registration',
-    'Rajasthan SSO ID Kaise Banaye',
-    'SSO ID Login Rajasthan',
-    'Jan Aadhaar Card Online',
-    'DigiLocker Se Documents Download Kaise Kare',
-    'e-Mitra Rajasthan Services',
-    'UMANG App Services',
-    'Free Online Courses in India',
-    'SWAYAM Online Courses',
-    'Skill India Digital Hub',
-    'Digital Marketing Course in Hindi'
-  ]
-};
+export function getDynamicSarkariHubSeo(articles: BlogArticle[] = SARKARI_ARTICLES) {
+  const sarkariArticles = articles.filter(a => a.categoryId === 'sarkari-kaam');
+  const popularTerms = sarkariArticles
+    .filter(a => a.popularSarkari)
+    .flatMap(a => a.keywords.slice(0, 2));
 
-export const SARKARI_KAAM_HUB_SEO = {
-  title: 'Sarkari Kaam – सरकारी काम और Online Citizen Services (Aadhaar, PAN, PM-KISAN, Bhulekh) | SAINIWALAA',
-  description:
-    'SAINIWALAA Deals पर Sarkari Kaam गाइड: आधार, पैन, पासपोर्ट, वोटर आईडी, किसान सम्मान निधि, NSP छात्रवृत्ति, PM आवास, सूर्य घर, वाहन, EPFO, भूलेख (10 राज्य) व आयुष्मान कार्ड के सत्यापित आधिकारिक .gov.in पोर्टल्स की हिंदी जानकारी।',
-  keywords: [
-    'Sarkari Kaam Online Services',
-    'सरकारी काम और ऑनलाइन नागरिक सेवाएँ',
-    'Aadhaar PAN Passport Online Guide',
-    'PM Kisan Farmer Registry Status',
-    'PM Surya Ghar PMAY Yojana',
-    'Sanchar Saathi Parivahan EPFO',
-    'Bhulekh Apna Khata Land Records',
-    'Ayushman Bharat e-Shram Card',
-    'SAINIWALAA Deals Sarkari Kaam'
-  ]
-};
+  const keywords = dedupeKeywords(
+    [
+      ...getActiveClusterKeywords(sarkariArticles),
+      ...popularTerms,
+      'Bhulekh Apna Khata Land Records',
+      'Ayushman Bharat e-Shram Card',
+      'SAINIWALAA Deals Sarkari Kaam'
+    ],
+    40
+  );
+
+  return {
+    title:
+      'Sarkari Kaam – सरकारी काम, Sarkari Yojana & Online Citizen Services (Aadhaar, PAN, PM-KISAN, NSP) | SAINIWALAA',
+    description:
+      `SAINIWALAA Sarkari Kaam Hub (${sarkariArticles.length} सत्यापित गाइड): आधार, पैन, राशन कार्ड, वोटर आईडी, जन्म प्रमाण-पत्र, ड्राइविंग लाइसेंस, NSP Scholarship 2026, PM-KISAN व Farmer Registry, पेंशन, भूलेख (10 राज्य) व सरकारी योजना .gov.in पोर्टल्स।`,
+    keywords
+  };
+}
+
+export function getKeywordGroupCoverageSummary(articles: BlogArticle[] = BLOG_ARTICLES) {
+  return BLOG_KEYWORD_GROUPS.map(group => {
+    const matchedArticles = articles.filter(group.matchesArticle);
+    return {
+      id: group.id,
+      label: group.label,
+      keywords: group.keywords,
+      matchedArticleCount: matchedArticles.length,
+      sampleSlugs: matchedArticles.slice(0, 4).map(a => a.slug)
+    };
+  });
+}
+
+export const BLOG_INDEX_SEO = getDynamicBlogIndexSeo(BLOG_ARTICLES);
+
+export const SARKARI_KAAM_HUB_SEO = getDynamicSarkariHubSeo(SARKARI_ARTICLES);

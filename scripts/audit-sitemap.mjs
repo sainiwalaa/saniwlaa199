@@ -261,6 +261,7 @@ async function runAudit() {
   const prodUtils = bundleCjs('src/utils/productUtils.ts', '/tmp/audit_prodUtils.cjs');
   const ranking = bundleCjs('src/services/rankingService.ts', '/tmp/audit_ranking.cjs');
   const blogData = bundleCjs('src/data/blogData.ts', '/tmp/audit_blogData.cjs');
+  const keywordMap = bundleCjs('src/data/seoKeywordMap.ts', '/tmp/audit_seoKeywordMap.cjs');
   const seo = bundleCjs('src/services/seoService.ts', '/tmp/audit_seoService.cjs');
 
   let apiData;
@@ -473,16 +474,45 @@ async function runAudit() {
     return isBlockedByRobots(parsed.pathname + parsed.search, robotsParsed.disallows);
   });
 
-  // Firebase.json checks
+  // Firebase.json checks (Hosting security, caching, headers & SPA rewrites)
   const firebaseCfg = JSON.parse(fs.readFileSync(FIREBASE_PATH, 'utf8'));
-  const sitemapHeadersCfg = (firebaseCfg?.hosting?.headers || []).find(h => h.source === '/sitemap.xml');
-  const hasXmlContentTypeHeader = Boolean(
-    sitemapHeadersCfg?.headers?.some(
-      h =>
-        String(h.key).toLowerCase() === 'content-type' &&
-        String(h.value).toLowerCase().includes('application/xml')
-    )
+  const headerRules = firebaseCfg?.hosting?.headers || [];
+  const getHeaderMap = (sourcePattern) => {
+    const rule = headerRules.find(h => h.source === sourcePattern);
+    const map = new Map();
+    for (const h of rule?.headers || []) {
+      map.set(String(h.key).toLowerCase(), String(h.value));
+    }
+    return map;
+  };
+  const globalHeaders = getHeaderMap('**');
+  const assetsHeaders = getHeaderMap('/assets/**');
+  const sitemapHeaders = getHeaderMap('/sitemap.xml');
+  const robotsHeaders = getHeaderMap('/robots.txt');
+
+  const hasXmlContentTypeHeader = (sitemapHeaders.get('content-type') || '').toLowerCase().includes('application/xml');
+  const hasRobotsTextHeader = (robotsHeaders.get('content-type') || '').toLowerCase().includes('text/plain');
+  const hasImmutableAssetsCache = (assetsHeaders.get('cache-control') || '').includes('immutable');
+  const hasHtmlRevalidateCache = (globalHeaders.get('cache-control') || '').includes('max-age=0');
+  const hasHostingSecurityHeaders =
+    globalHeaders.get('x-content-type-options') === 'nosniff' &&
+    Boolean(globalHeaders.get('x-frame-options')) &&
+    Boolean(globalHeaders.get('referrer-policy')) &&
+    Boolean(globalHeaders.get('permissions-policy')) &&
+    Boolean(globalHeaders.get('content-security-policy-report-only'));
+  const hasSpaRewrite = Boolean(
+    (firebaseCfg?.hosting?.rewrites || []).find(r => r.source === '**' && r.destination === '/index.html')
   );
+  const hasTrailingSlashNormalized = firebaseCfg?.hosting?.trailingSlash === false;
+  const globalRuleIndex = headerRules.findIndex(h => h.source === '**');
+  const assetsRuleIndex = headerRules.findIndex(h => h.source === '/assets/**');
+  const sitemapRuleIndex = headerRules.findIndex(h => h.source === '/sitemap.xml');
+  const robotsRuleIndex = headerRules.findIndex(h => h.source === '/robots.txt');
+  const hasValidHeaderPrecedence =
+    globalRuleIndex === 0 &&
+    assetsRuleIndex > globalRuleIndex &&
+    sitemapRuleIndex > globalRuleIndex &&
+    robotsRuleIndex > globalRuleIndex;
 
   // Verify every single discovered URL for routing resolution, canonical, robots, duplicate meta & JSON-LD
   const wrongProductMatches = [];
@@ -616,7 +646,19 @@ async function runAudit() {
     const actualRobots = dom.getMeta('name', 'robots');
     const actualTitle = (globalThis.document.title || '').trim();
     const actualDesc = (dom.getMeta('name', 'description') || '').trim();
+    const actualKeywords = (dom.getMeta('name', 'keywords') || '').trim();
     const jsonLd = dom.getJsonLd();
+
+    if (meta.group === 'blog_index' || meta.group === 'sarkari_hub' || meta.group === 'blog_article') {
+      if (!actualKeywords) {
+        structuredDataErrors.push({ fullUrl, error: 'Missing meta keywords on blog route' });
+      } else {
+        const kwTokens = actualKeywords.split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
+        if (new Set(kwTokens).size !== kwTokens.length) {
+          structuredDataErrors.push({ fullUrl, error: 'Duplicate meta keywords detected' });
+        }
+      }
+    }
 
     if (actualCanonical !== fullUrl) {
       canonicalMismatches.push({ fullUrl, actualCanonical });
@@ -746,6 +788,9 @@ async function runAudit() {
     products: Array.from(discoveredUrls.values()).filter(v => v.group === 'product').length
   };
 
+  const keywordGroupCoverage = keywordMap.getKeywordGroupCoverageSummary(blogData.BLOG_ARTICLES);
+  const uncoveredKeywordGroups = keywordGroupCoverage.filter(g => g.matchedArticleCount === 0);
+
   const xmlValid = xmlAudit.errors.length === 0 && distXmlAudit.errors.length === 0;
   const failed =
     missingFromSitemap.length > 0 ||
@@ -761,12 +806,20 @@ async function runAudit() {
     structuredDataErrors.length > 0 ||
     duplicateTitles.length > 0 ||
     duplicateDescriptions.length > 0 ||
+    uncoveredKeywordGroups.length > 0 ||
     deepLinkLoadingCheck.some(item => item.robots !== 'index, follow' || item.canonical !== item.fullUrl) ||
     robotsBlockedUrls.length > 0 ||
     !xmlValid ||
     !distXmlMatches ||
     !hasExactSitemapRef ||
     !hasXmlContentTypeHeader ||
+    !hasRobotsTextHeader ||
+    !hasImmutableAssetsCache ||
+    !hasHtmlRevalidateCache ||
+    !hasHostingSecurityHeaders ||
+    !hasSpaRewrite ||
+    !hasTrailingSlashNormalized ||
+    !hasValidHeaderPrecedence ||
     sitemapUrls.length === 0 ||
     noindexVerification.some(item => item.robots !== 'noindex, follow');
 
@@ -822,7 +875,15 @@ async function runAudit() {
     distXmlMatchesPublic: distXmlMatches,
     hasExactSitemapRefInRobots: hasExactSitemapRef,
     hasXmlContentTypeHeader,
+    hasRobotsTextHeader,
+    hasImmutableAssetsCache,
+    hasHtmlRevalidateCache,
+    hasHostingSecurityHeaders,
+    hasSpaRewrite,
+    hasTrailingSlashNormalized,
+    hasValidHeaderPrecedence,
     noindexVerification,
+    keywordGroupCoverage,
     excludedCount: excludedReasons.length,
     excludedReasons
   };

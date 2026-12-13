@@ -14,7 +14,6 @@ import { Footer } from './components/Footer';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { LoadingSkeleton } from './components/LoadingSkeleton';
 import { EmptyState } from './components/EmptyState';
-import { getBlogArticleBySlug } from './data/blogData';
 import { Product, SortOption } from './types/deals';
 import { getStableId } from './utils/productUtils';
 import {
@@ -27,12 +26,7 @@ import {
   parseRouteFromPathname
 } from './utils/urlUtils';
 import { filterAndRankProducts } from './services/rankingService';
-import {
-  updateBlogArticleSeo,
-  updateBlogIndexSeo,
-  updateDocumentSeo,
-  updateSarkariKaamHubSeo
-} from './services/seoService';
+import { updateDocumentSeo } from './services/dealsSeoService';
 
 const BlogLayoutShell = React.lazy(() =>
   import('./components/blog/BlogLayoutShell').then(m => ({ default: m.BlogLayoutShell }))
@@ -654,13 +648,28 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (route.type === 'resources') {
-      updateBlogIndexSeo();
-    } else if (route.type === 'sarkari-kaam') {
-      updateSarkariKaamHubSeo();
-    } else if (route.type === 'blog') {
-      updateBlogArticleSeo(getBlogArticleBySlug(route.slug));
+    let cancelled = false;
+    if (route.type !== 'resources' && route.type !== 'sarkari-kaam' && route.type !== 'blog') {
+      return;
     }
+
+    (async () => {
+      const seoMod = await import('./services/seoService');
+      if (cancelled) return;
+      if (route.type === 'resources') {
+        seoMod.updateBlogIndexSeo();
+      } else if (route.type === 'sarkari-kaam') {
+        seoMod.updateSarkariKaamHubSeo();
+      } else if (route.type === 'blog') {
+        const blogMod = await import('./data/blogData');
+        if (cancelled) return;
+        seoMod.updateBlogArticleSeo(blogMod.getBlogArticleBySlug(route.slug));
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [route]);
 
   const navigateToResources = () => {

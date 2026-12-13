@@ -345,6 +345,8 @@ function renderBannerContent(
           alt={headline || 'SAINIWALAA Deals Banner'}
           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
           loading="eager"
+          decoding="async"
+          fetchPriority="high"
         />
       ) : (
         <div style={{

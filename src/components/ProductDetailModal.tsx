@@ -222,6 +222,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 src={product.IMAGE}
                 alt={product.NAME || 'Product'}
                 style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '16px' }}
+                decoding="async"
                 onError={() => setImgError(true)}
               />
             ) : (
