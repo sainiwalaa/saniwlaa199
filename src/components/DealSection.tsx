@@ -2,12 +2,14 @@ import React from 'react';
 import { Product } from '../types/deals';
 import { ProductCard } from './ProductCard';
 import { getStableId } from '../utils/productUtils';
+import { getProductPath } from '../utils/urlUtils';
 import { ArrowRight } from 'lucide-react';
 
 interface DealSectionProps {
   title: string;
   subtitle: string;
   products: Product[];
+  allProducts?: Product[];
   onProductClick: (p: Product) => void;
   wishlist: Set<string>;
   onToggleWishlist: (id: string) => void;
@@ -19,6 +21,7 @@ export const DealSection: React.FC<DealSectionProps> = ({
   title,
   subtitle,
   products,
+  allProducts,
   onProductClick,
   wishlist,
   onToggleWishlist,
@@ -70,12 +73,14 @@ export const DealSection: React.FC<DealSectionProps> = ({
         className="no-scrollbar"
       >
         {products.map((product, idx) => {
-          const id = getStableId(product, idx);
+          const globalIdx = allProducts ? Math.max(0, allProducts.indexOf(product)) : idx;
+          const id = getStableId(product, globalIdx);
           return (
             <div key={id} style={{ minWidth: '190px', maxWidth: '215px', flexShrink: 0 }}>
               <ProductCard
                 product={product}
-                index={idx}
+                index={globalIdx}
+                productPath={getProductPath(product, globalIdx)}
                 onCardClick={() => onProductClick(product)}
                 isWishlisted={wishlist.has(id)}
                 onToggleWishlist={() => onToggleWishlist(id)}

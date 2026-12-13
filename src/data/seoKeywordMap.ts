@@ -220,7 +220,11 @@ function trimMetaText(text: string, maxLen = 160): string {
   return `${(lastSpace > 90 ? sliced.slice(0, lastSpace) : sliced).replace(/[.,;:\-–]+$/, '')}.`;
 }
 
-export function buildProductSeoMetadata(product: Product, index: number): ProductSeoMetadata {
+export function buildProductSeoMetadata(
+  product: Product,
+  index: number,
+  allProducts?: Product[]
+): ProductSeoMetadata {
   const prodName = (product.NAME || 'Untitled Product').trim();
   const market = normalizeMarket(product.MARKET);
   const priceAmount = getParsedPrice(product);
@@ -235,13 +239,42 @@ export function buildProductSeoMetadata(product: Product, index: number): Produc
   const canonicalPath = getProductPath(product, index);
 
   const marketLabel = market && market !== 'Online' ? market : 'India Online Store';
+
+  let duplicateSuffix = '';
+  if (allProducts && allProducts.length > 1) {
+    const buildCollisionKey = (item: Product) => {
+      const n = (item.NAME || 'Untitled Product').trim().toLowerCase();
+      const m = normalizeMarket(item.MARKET);
+      const mLabel = m && m !== 'Online' ? m : 'India Online Store';
+      const pAmt = getParsedPrice(item);
+      const pStr = pAmt !== null ? formatPrice(item) : '';
+      return `${n}||${pStr}||${mLabel}`;
+    };
+    const myKey = buildCollisionKey(product);
+    const matchingPaths = allProducts
+      .map((item, idx) => ({ item, idx, key: buildCollisionKey(item) }))
+      .filter(entry => entry.key === myKey)
+      .map(entry => getProductPath(entry.item, entry.idx));
+
+    if (matchingPaths.length > 1) {
+      const pos = matchingPaths.indexOf(canonicalPath);
+      const seq = pos >= 0 ? pos + 1 : index + 1;
+      duplicateSuffix = `Option #${seq}`;
+    }
+  }
+
   const title = priceStr
-    ? `${prodName} (${priceStr}) – ${marketLabel} Deal | SAINIWALAA Deals`
-    : `${prodName} – ${marketLabel} Deal | SAINIWALAA Deals`;
+    ? duplicateSuffix
+      ? `${prodName} (${duplicateSuffix}, ${priceStr}) – ${marketLabel} Deal | SAINIWALAA Deals`
+      : `${prodName} (${priceStr}) – ${marketLabel} Deal | SAINIWALAA Deals`
+    : duplicateSuffix
+      ? `${prodName} (${duplicateSuffix}) – ${marketLabel} Deal | SAINIWALAA Deals`
+      : `${prodName} – ${marketLabel} Deal | SAINIWALAA Deals`;
 
   let description: string;
   if (cleanDescription) {
-    const prefix = priceStr ? `${prodName} at ${priceStr} on ${marketLabel}. ` : `${prodName} on ${marketLabel}. `;
+    const basePrefix = priceStr ? `${prodName} at ${priceStr} on ${marketLabel}` : `${prodName} on ${marketLabel}`;
+    const prefix = duplicateSuffix ? `${basePrefix} (${duplicateSuffix}). ` : `${basePrefix}. `;
     description = trimMetaText(`${prefix}${cleanDescription}`, 160);
   } else {
     const parts: string[] = [`Buy ${prodName} on ${marketLabel}`];
@@ -249,6 +282,7 @@ export function buildProductSeoMetadata(product: Product, index: number): Produc
     if (mrpStr) parts.push(`(MRP ${mrpStr})`);
     if (discountPercent > 0) parts.push(`with ${discountPercent}% off`);
     if (primaryCategory) parts.push(`in ${primaryCategory}`);
+    if (duplicateSuffix) parts.push(`(${duplicateSuffix})`);
     const baseSentence = `${parts.join(' ')}.`;
     const withBrand = `${baseSentence} Verified deal on SAINIWALAA Deals.`;
     description = withBrand.length <= 160 ? withBrand : trimMetaText(`${parts.join(' ')} – SAINIWALAA Deals.`, 160);

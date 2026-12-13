@@ -79,7 +79,16 @@ function createMockDom() {
     getMeta: (attr, val) =>
       headChildren.find(e => e.tagName === 'META' && e.attrs[attr] === val)?.attrs.content ?? null,
     getCanonical: () =>
-      headChildren.find(e => e.tagName === 'LINK' && e.attrs.rel === 'canonical')?.attrs.href ?? null
+      headChildren.find(e => e.tagName === 'LINK' && e.attrs.rel === 'canonical')?.attrs.href ?? null,
+    getJsonLd: () => {
+      const text = headChildren.find(e => e.id === 'sainiwalaa-ld-json')?.textContent;
+      if (!text) return null;
+      try {
+        return JSON.parse(text);
+      } catch {
+        return null;
+      }
+    }
   };
 }
 
@@ -472,12 +481,15 @@ async function runAudit() {
     )
   );
 
-  // Verify every single discovered URL for routing resolution, canonical & robots
+  // Verify every single discovered URL for routing resolution, canonical, robots, duplicate meta & JSON-LD
   const wrongProductMatches = [];
   const wrongCategoryMatches = [];
   const brokenBlogSlugs = [];
   const canonicalMismatches = [];
   const accidentalNoindex = [];
+  const structuredDataErrors = [];
+  const titleUrlMap = new Map();
+  const descUrlMap = new Map();
 
   for (const [fullUrl, meta] of discoveredUrls.entries()) {
     globalThis.window.location.pathname = meta.path;
@@ -489,6 +501,7 @@ async function runAudit() {
       seo.updateDocumentSeo({
         selectedProduct: null,
         selectedProductIndex: 0,
+        allProducts: visibleProducts,
         activeInfoPage: null,
         selectedCategory: 'All',
         selectedMarket: 'All',
@@ -507,6 +520,7 @@ async function runAudit() {
       seo.updateDocumentSeo({
         selectedProduct: null,
         selectedProductIndex: 0,
+        allProducts: visibleProducts,
         activeInfoPage: meta.infoSlug,
         selectedCategory: 'All',
         selectedMarket: 'All',
@@ -541,6 +555,7 @@ async function runAudit() {
       seo.updateDocumentSeo({
         selectedProduct: null,
         selectedProductIndex: 0,
+        allProducts: visibleProducts,
         activeInfoPage: null,
         selectedCategory: resolvedCategory || meta.category,
         selectedMarket: 'All',
@@ -565,6 +580,7 @@ async function runAudit() {
       seo.updateDocumentSeo({
         selectedProduct: meta.product,
         selectedProductIndex: meta.index,
+        allProducts: visibleProducts,
         activeInfoPage: null,
         selectedCategory: 'All',
         selectedMarket: 'All',
@@ -579,12 +595,94 @@ async function runAudit() {
 
     const actualCanonical = dom.getCanonical();
     const actualRobots = dom.getMeta('name', 'robots');
+    const actualTitle = (globalThis.document.title || '').trim();
+    const actualDesc = (dom.getMeta('name', 'description') || '').trim();
+    const jsonLd = dom.getJsonLd();
+
     if (actualCanonical !== fullUrl) {
       canonicalMismatches.push({ fullUrl, actualCanonical });
     }
     if (actualRobots !== 'index, follow') {
       accidentalNoindex.push({ fullUrl, actualRobots });
     }
+    if (!actualTitle) {
+      structuredDataErrors.push({ fullUrl, error: 'Missing document title' });
+    } else {
+      const list = titleUrlMap.get(actualTitle) || [];
+      list.push(fullUrl);
+      titleUrlMap.set(actualTitle, list);
+    }
+    if (!actualDesc) {
+      structuredDataErrors.push({ fullUrl, error: 'Missing meta description' });
+    } else {
+      const list = descUrlMap.get(actualDesc) || [];
+      list.push(fullUrl);
+      descUrlMap.set(actualDesc, list);
+    }
+
+    const graph = Array.isArray(jsonLd?.['@graph']) ? jsonLd['@graph'] : null;
+    if (!graph || graph.length === 0) {
+      structuredDataErrors.push({ fullUrl, error: 'Missing or invalid JSON-LD @graph' });
+    } else {
+      for (const node of graph) {
+        if (node['@type'] === 'Product') {
+          if (!node.offers && !node.review && !node.aggregateRating) {
+            structuredDataErrors.push({
+              fullUrl,
+              error: 'Product schema missing offers/review/aggregateRating'
+            });
+          }
+          if (node.offers && (typeof node.offers.price !== 'number' || !node.offers.priceCurrency)) {
+            structuredDataErrors.push({ fullUrl, error: 'Product Offer missing numeric price or currency' });
+          }
+        } else if (node['@type'] === 'Article') {
+          if (!node.headline || !node.datePublished || !node.author || !node.publisher) {
+            structuredDataErrors.push({ fullUrl, error: 'Article schema missing required fields' });
+          }
+        } else if (node['@type'] === 'BreadcrumbList') {
+          const items = node.itemListElement || [];
+          if (!Array.isArray(items) || items.length === 0 || items.some(it => !it.name || !it.item)) {
+            structuredDataErrors.push({ fullUrl, error: 'BreadcrumbList has invalid ListItem' });
+          }
+        }
+      }
+    }
+  }
+
+  const duplicateTitles = Array.from(titleUrlMap.entries())
+    .filter(([, urls]) => urls.length > 1)
+    .map(([title, urls]) => ({ title, urls }));
+  const duplicateDescriptions = Array.from(descUrlMap.entries())
+    .filter(([, urls]) => urls.length > 1)
+    .map(([description, urls]) => ({ description, urls }));
+
+  // Verify deep-linked routes remain indexable with self-referencing canonical during initial loading
+  const deepLinkLoadingCheck = [];
+  const sampleProductMeta = Array.from(discoveredUrls.entries()).find(([, m]) => m.group === 'product');
+  const sampleCategoryMeta = Array.from(discoveredUrls.entries()).find(([, m]) => m.group === 'category');
+  for (const sample of [sampleProductMeta, sampleCategoryMeta].filter(Boolean)) {
+    const [fullUrl, meta] = sample;
+    globalThis.window.location.pathname = meta.path;
+    globalThis.window.location.search = '';
+    seo.updateDocumentSeo({
+      selectedProduct: null,
+      selectedProductIndex: 0,
+      allProducts: visibleProducts,
+      activeInfoPage: null,
+      selectedCategory: 'All',
+      selectedMarket: 'All',
+      searchQuery: '',
+      onlyTopPicks: false,
+      onlyWishlist: false,
+      filteredCount: 0,
+      isLoading: true,
+      isKnownCategory: true
+    });
+    deepLinkLoadingCheck.push({
+      fullUrl,
+      robots: dom.getMeta('name', 'robots'),
+      canonical: dom.getCanonical()
+    });
   }
 
   // Verify non-indexable states MUST return noindex, follow
@@ -641,6 +739,10 @@ async function runAudit() {
     brokenBlogSlugs.length > 0 ||
     canonicalMismatches.length > 0 ||
     accidentalNoindex.length > 0 ||
+    structuredDataErrors.length > 0 ||
+    duplicateTitles.length > 0 ||
+    duplicateDescriptions.length > 0 ||
+    deepLinkLoadingCheck.some(item => item.robots !== 'index, follow' || item.canonical !== item.fullUrl) ||
     robotsBlockedUrls.length > 0 ||
     !xmlValid ||
     !distXmlMatches ||
@@ -689,6 +791,12 @@ async function runAudit() {
     brokenBlogSlugs,
     canonicalMismatches,
     accidentalNoindex,
+    structuredDataErrors,
+    duplicateTitleCount: duplicateTitles.length,
+    duplicateDescriptionCount: duplicateDescriptions.length,
+    duplicateTitles,
+    duplicateDescriptions,
+    deepLinkLoadingCheck,
     robotsBlockedUrls,
     xmlErrors: xmlAudit.errors,
     distXmlErrors: distXmlAudit.errors,

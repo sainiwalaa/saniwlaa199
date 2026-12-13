@@ -340,7 +340,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           {/* Description */}
           {product.DESCRIPTION && product.DESCRIPTION !== '...' && (
             <div style={{ marginBottom: '20px' }}>
-              <h4 style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: '6px' }}>About this item</h4>
+              <h2 style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: '6px' }}>About this item</h2>
               <p style={{ fontSize: '0.85rem', color: '#475569', lineHeight: 1.6 }}>
                 {product.DESCRIPTION}
               </p>

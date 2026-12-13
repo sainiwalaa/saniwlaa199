@@ -17,12 +17,14 @@ import {
   getResourcesPath,
   InfoPageSlug,
   isValidHomePathname,
+  parseRouteFromPathname,
   SITE_ORIGIN
 } from '../utils/urlUtils';
 
 interface SeoUpdateInput {
   selectedProduct: Product | null;
   selectedProductIndex: number;
+  allProducts?: Product[];
   activeInfoPage: InfoPageSlug | null;
   selectedCategory: string;
   selectedMarket: string;
@@ -75,6 +77,7 @@ function upsertJsonLd(data: Record<string, unknown>) {
 export function updateDocumentSeo({
   selectedProduct,
   selectedProductIndex,
+  allProducts,
   activeInfoPage,
   selectedCategory,
   selectedMarket,
@@ -118,8 +121,13 @@ export function updateDocumentSeo({
     }
   ];
 
+  const currentPathname =
+    typeof window !== 'undefined' ? window.location.pathname.replace(/\/+$/, '') || '/' : '/';
+  const parsedWindowRoute =
+    typeof window !== 'undefined' ? parseRouteFromPathname(currentPathname) : null;
+
   if (selectedProduct && (selectedProduct.NAME || '').trim()) {
-    const prodSeo = buildProductSeoMetadata(selectedProduct, selectedProductIndex);
+    const prodSeo = buildProductSeoMetadata(selectedProduct, selectedProductIndex, allProducts);
     const prodName = (selectedProduct.NAME || '').trim();
 
     title = prodSeo.title;
@@ -131,31 +139,43 @@ export function updateDocumentSeo({
     robots = hasUrlQueryParams ? 'noindex, follow' : 'index, follow';
     productPriceAmount = prodSeo.priceAmount;
 
-    const productSchema: Record<string, unknown> = {
-      '@type': 'Product',
-      name: prodName,
-      url: canonicalUrl
-    };
-
-    if (hasValidLink(selectedProduct.IMAGE)) {
-      productSchema.image = [selectedProduct.IMAGE!.trim()];
-    }
-    if (prodSeo.cleanDescription) {
-      productSchema.description = prodSeo.cleanDescription;
-    }
-    if (prodSeo.categories.length > 0) {
-      productSchema.category = prodSeo.categories.join(' > ');
-    }
     if (prodSeo.priceAmount !== null) {
-      productSchema.offers = {
-        '@type': 'Offer',
-        priceCurrency: 'INR',
-        price: prodSeo.priceAmount,
-        url: hasValidLink(selectedProduct.LINK) ? selectedProduct.LINK!.trim() : canonicalUrl
+      const productSchema: Record<string, unknown> = {
+        '@type': 'Product',
+        name: prodName,
+        url: canonicalUrl,
+        description: prodSeo.cleanDescription || prodSeo.description,
+        offers: {
+          '@type': 'Offer',
+          priceCurrency: 'INR',
+          price: prodSeo.priceAmount,
+          url: hasValidLink(selectedProduct.LINK) ? selectedProduct.LINK!.trim() : canonicalUrl
+        }
       };
-    }
 
-    graph.push(productSchema);
+      if (hasValidLink(selectedProduct.IMAGE)) {
+        productSchema.image = [selectedProduct.IMAGE!.trim()];
+      }
+      if (prodSeo.categories.length > 0) {
+        productSchema.category = prodSeo.categories.join(' > ');
+      }
+
+      graph.push(productSchema);
+    } else {
+      const itemPageSchema: Record<string, unknown> = {
+        '@type': 'ItemPage',
+        name: prodName,
+        url: canonicalUrl,
+        description: prodSeo.cleanDescription || prodSeo.description
+      };
+      if (hasValidLink(selectedProduct.IMAGE)) {
+        itemPageSchema.primaryImageOfPage = {
+          '@type': 'ImageObject',
+          url: selectedProduct.IMAGE!.trim()
+        };
+      }
+      graph.push(itemPageSchema);
+    }
 
     const breadcrumbItems: Record<string, unknown>[] = [
       {
@@ -287,6 +307,26 @@ export function updateDocumentSeo({
       title = 'Top Picks – SAINIWALAA Deals';
     } else if (selectedMarket !== 'All') {
       title = `${selectedMarket} Deals – SAINIWALAA Deals`;
+    }
+  } else if (
+    isLoading &&
+    (parsedWindowRoute?.type === 'product' || parsedWindowRoute?.type === 'category')
+  ) {
+    // Deep-linked product/category route while live catalog data is still loading:
+    // keep self-referencing canonical and indexable robots so crawlers don't snapshot a false noindex/home canonical.
+    canonicalUrl = `${SITE_ORIGIN}${currentPathname}`;
+    robots = hasLowValueFilter ? 'noindex, follow' : 'index, follow';
+    if (parsedWindowRoute.type === 'category') {
+      const catLabel = parsedWindowRoute.param.replace(/-/g, ' ').trim();
+      if (catLabel) {
+        title = `${catLabel} Deals & Offers – SAINIWALAA Deals`;
+        description = `Browse ${catLabel} deals and offers from Amazon, Flipkart, Meesho & AJIO on SAINIWALAA Deals.`;
+      }
+    } else {
+      const rawNamePart = parsedWindowRoute.param.split('--')[0]?.replace(/-/g, ' ').trim();
+      if (rawNamePart) {
+        title = `${rawNamePart} – Deal | SAINIWALAA Deals`;
+      }
     }
   } else if (typeof window !== 'undefined' && !isValidHomePathname(window.location.pathname)) {
     // Unrecognized path falling back to Home shell should not be indexed as a separate URL
@@ -442,6 +482,22 @@ export function updateBlogArticleSeo(article: BlogArticle | undefined | null): v
     upsertMeta('name', 'twitter:title', title);
     upsertMeta('name', 'twitter:description', description);
     upsertMeta('name', 'twitter:image', null);
+    upsertJsonLd({
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Organization',
+          name: 'SAINIWALAA Deals',
+          url: `${SITE_ORIGIN}/`,
+          logo: `${SITE_ORIGIN}/favicon.svg`
+        },
+        {
+          '@type': 'WebSite',
+          name: 'SAINIWALAA Deals',
+          url: `${SITE_ORIGIN}/`
+        }
+      ]
+    });
     return;
   }
 

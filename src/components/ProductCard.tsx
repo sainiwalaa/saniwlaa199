@@ -9,11 +9,13 @@ import {
   isTopPick,
   normalizeMarket
 } from '../utils/productUtils';
+import { getProductPath } from '../utils/urlUtils';
 import { Star, Heart, ExternalLink, Sparkles, ImageOff } from 'lucide-react';
 
 interface ProductCardProps {
   product: Product;
   index: number;
+  productPath?: string;
   onCardClick: () => void;
   isWishlisted: boolean;
   onToggleWishlist: () => void;
@@ -23,6 +25,7 @@ interface ProductCardProps {
 export const ProductCard: React.FC<ProductCardProps> = ({
   product,
   index,
+  productPath,
   onCardClick,
   isWishlisted,
   onToggleWishlist,
@@ -41,6 +44,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const rating = getParsedRating(product);
   const top = isTopPick(product);
   const validLink = hasValidLink(product.LINK);
+  const resolvedProductPath = productPath || getProductPath(product, index);
 
   const getMarketColor = (m: string) => {
     const lower = m.toLowerCase();
@@ -222,7 +226,21 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           WebkitBoxOrient: 'vertical',
           marginBottom: '6px'
         }}>
-          {product.NAME || 'Untitled Product'}
+          <a
+            href={resolvedProductPath}
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                e.stopPropagation();
+                onCardClick();
+              } else {
+                e.stopPropagation();
+              }
+            }}
+            style={{ color: 'inherit', textDecoration: 'none' }}
+          >
+            {product.NAME || 'Untitled Product'}
+          </a>
         </h3>
 
         {/* Price and MRP Row */}

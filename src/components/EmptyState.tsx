@@ -54,11 +54,11 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         <SearchX size={30} />
       </div>
 
-      <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--color-text-main)', marginBottom: '8px' }}>
+      <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--color-text-main)', marginBottom: '8px' }}>
         {hasCategoryAndMarket
           ? `No ${selectedMarket} deals in ${selectedCategory}`
           : 'No deals found'}
-      </h3>
+      </h2>
 
       <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: '20px', lineHeight: 1.6 }}>
         {searchQuery ? (

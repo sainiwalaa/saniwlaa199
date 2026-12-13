@@ -23,6 +23,7 @@ import { getStableId } from './utils/productUtils';
 import {
   AppRoute,
   getBlogArticlePath,
+  getProductPath,
   getResourcesPath,
   navigateToPath,
   parseRouteFromPathname
@@ -136,6 +137,7 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({ onNavigateResources }) 
     updateDocumentSeo({
       selectedProduct,
       selectedProductIndex,
+      allProducts,
       activeInfoPage,
       selectedCategory,
       selectedMarket,
@@ -150,6 +152,7 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({ onNavigateResources }) 
   }, [
     selectedProduct,
     selectedProductIndex,
+    allProducts,
     activeInfoPage,
     selectedCategory,
     selectedMarket,
@@ -415,12 +418,14 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({ onNavigateResources }) 
             ) : (
               <div className="products-grid">
                 {filteredProducts.map((product, idx) => {
-                  const id = getStableId(product, idx);
+                  const globalIdx = Math.max(0, allProducts.indexOf(product));
+                  const id = getStableId(product, globalIdx);
                   return (
                     <ProductCard
                       key={id}
                       product={product}
-                      index={idx}
+                      index={globalIdx}
+                      productPath={getProductPath(product, globalIdx)}
                       onCardClick={() => handleOpenProduct(product)}
                       isWishlisted={wishlist.has(id)}
                       onToggleWishlist={() => toggleWishlist(id)}
@@ -449,6 +454,7 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({ onNavigateResources }) 
                 title="⚡ Trending Deals"
                 subtitle="Most popular offers on Amazon, Flipkart & Meesho right now"
                 products={trendingDeals}
+                allProducts={allProducts}
                 onProductClick={handleOpenProduct}
                 wishlist={wishlist}
                 onToggleWishlist={toggleWishlist}
@@ -462,6 +468,7 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({ onNavigateResources }) 
                 title="👑 Top Picks For You"
                 subtitle="Handpicked verified high-value deals"
                 products={topPicks}
+                allProducts={allProducts}
                 onProductClick={handleOpenProduct}
                 wishlist={wishlist}
                 onToggleWishlist={toggleWishlist}
@@ -476,6 +483,7 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({ onNavigateResources }) 
                 title="🔥 Mega Discounts (40%+ Off)"
                 subtitle="Unbeatable price drops verified across partners"
                 products={bestDiscounts}
+                allProducts={allProducts}
                 onProductClick={handleOpenProduct}
                 wishlist={wishlist}
                 onToggleWishlist={toggleWishlist}
@@ -547,12 +555,14 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({ onNavigateResources }) 
 
               <div className="products-grid">
                 {filteredProducts.map((product, idx) => {
-                  const id = getStableId(product, idx);
+                  const globalIdx = Math.max(0, allProducts.indexOf(product));
+                  const id = getStableId(product, globalIdx);
                   return (
                     <ProductCard
                       key={id}
                       product={product}
-                      index={idx}
+                      index={globalIdx}
+                      productPath={getProductPath(product, globalIdx)}
                       onCardClick={() => handleOpenProduct(product)}
                       isWishlisted={wishlist.has(id)}
                       onToggleWishlist={() => toggleWishlist(id)}
