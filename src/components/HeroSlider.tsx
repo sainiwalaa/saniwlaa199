@@ -346,7 +346,7 @@ function renderBannerContent(
           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
           loading="eager"
           decoding="async"
-          fetchPriority="high"
+          {...({ fetchpriority: 'high' } as Record<string, string>)}
         />
       ) : (
         <div style={{

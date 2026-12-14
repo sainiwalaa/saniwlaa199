@@ -2,8 +2,8 @@ import { Product, SortOption } from '../types/deals';
 import {
   getCategories,
   getDiscountPercentage,
+  getOptionalRating,
   getParsedPrice,
-  getParsedRating,
   getStableId,
   isTopPick,
   isVisible,
@@ -91,7 +91,7 @@ export function filterAndRankProducts(
       });
 
     case 'rating-high':
-      return [...filtered].sort((a, b) => getParsedRating(b) - getParsedRating(a));
+      return [...filtered].sort((a, b) => (getOptionalRating(b) ?? 0) - (getOptionalRating(a) ?? 0));
 
     case 'smart':
     default:
@@ -101,7 +101,7 @@ export function filterAndRankProducts(
         if (scoreB !== scoreA) {
           return scoreB - scoreA;
         }
-        return (a._ROW || 0) - (b._ROW || 0);
+        return (a._ROW ?? a.sortOrder ?? 0) - (b._ROW ?? b.sortOrder ?? 0);
       });
   }
 }
@@ -112,7 +112,7 @@ function computeSmartScore(
   searchIdx?: ProductSearchIndex
 ): number {
   let score = 0;
-  const idx = searchIdx || buildProductSearchIndex(product, product._ROW ?? 0);
+  const idx = searchIdx || buildProductSearchIndex(product, product._ROW ?? product.sortOrder ?? 0);
   const query = parsed.raw;
   const tokens = parsed.textTokens;
 
@@ -143,8 +143,8 @@ function computeSmartScore(
   const discount = getDiscountPercentage(product);
   score += discount * 1.5;
 
-  // Rating boost
-  const rating = getParsedRating(product);
+  // Rating boost (only real Sheet ratings)
+  const rating = getOptionalRating(product) ?? 0;
   score += rating * 15;
 
   // Badge presence boost

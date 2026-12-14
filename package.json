@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/generate-sitemap.mjs && tsc && vite build && node scripts/audit-sitemap.mjs",
+    "build": "node scripts/lib/catalogSnapshot.mjs && node scripts/generate-sitemap.mjs && tsc && vite build && vite build --ssr src/ssr/renderPage.tsx --outDir dist-ssr && node scripts/prerender-seo.mjs && node scripts/audit-sitemap.mjs",
     "preview": "vite preview",
     "audit:sitemap": "node scripts/audit-sitemap.mjs"
   },

@@ -1,17 +1,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import {
+  createAtomicSnapshot,
+  readSnapshot,
+  SNAPSHOT_PATH
+} from './lib/catalogSnapshot.mjs';
 
 const require = createRequire(import.meta.url);
 const esbuild = require('esbuild');
 
-const API_URL =
-  'https://script.google.com/macros/s/AKfycbzA_hAO03gKPWIJ0UwhREB62hEbUusiyqZPO1_yrlmkGfOYsvnh46KZi3CC4rqANrzE/exec';
 const SITE_ORIGIN = 'https://sainiwalaa-deals-27762.web.app';
 const PUBLIC_SITEMAP_PATH = path.resolve(process.cwd(), 'public', 'sitemap.xml');
 const DIST_SITEMAP_PATH = path.resolve(process.cwd(), 'dist', 'sitemap.xml');
+const DIST_DIR = path.resolve(process.cwd(), 'dist');
 const ROBOTS_PATH = path.resolve(process.cwd(), 'public', 'robots.txt');
 const FIREBASE_PATH = path.resolve(process.cwd(), 'firebase.json');
+const PUBLIC_BING_AUTH_PATH = path.resolve(process.cwd(), 'public', 'BingSiteAuth.xml');
+const DIST_BING_AUTH_PATH = path.resolve(process.cwd(), 'dist', 'BingSiteAuth.xml');
 
 function bundleCjs(entry, outfile) {
   esbuild.buildSync({
@@ -264,34 +270,10 @@ async function runAudit() {
   const keywordMap = bundleCjs('src/data/seoKeywordMap.ts', '/tmp/audit_seoKeywordMap.cjs');
   const seo = bundleCjs('src/services/seoService.ts', '/tmp/audit_seoService.cjs');
 
-  let apiData;
-  let lastFetchError;
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 30000);
-    try {
-      const res = await fetch(API_URL, {
-        signal: controller.signal,
-        headers: { Accept: 'application/json' }
-      });
-      if (!res.ok) {
-        throw new Error(`Google Sheets API HTTP ${res.status}`);
-      }
-      apiData = await res.json();
-      lastFetchError = null;
-      break;
-    } catch (err) {
-      lastFetchError = err;
-      if (attempt < 2) {
-        await new Promise(r => setTimeout(r, 1500));
-      }
-    } finally {
-      clearTimeout(timeout);
-    }
-  }
-  if (lastFetchError) {
-    throw lastFetchError;
-  }
+  const snapshot = fs.existsSync(SNAPSHOT_PATH)
+    ? readSnapshot()
+    : await createAtomicSnapshot();
+  const apiData = snapshot.apiData;
 
   const rawProducts = apiData.products || [];
   const visibleProducts = rawProducts.filter(prodUtils.isVisible);
@@ -468,11 +450,25 @@ async function runAudit() {
   // Robots.txt checks
   const robotsTxt = fs.readFileSync(ROBOTS_PATH, 'utf8');
   const robotsParsed = parseRobotsTxt(robotsTxt);
-  const hasExactSitemapRef = robotsParsed.sitemaps.includes(`${SITE_ORIGIN}/sitemap.xml`);
+  const sitemapRefCount = robotsParsed.sitemaps.filter(s => s === `${SITE_ORIGIN}/sitemap.xml`).length;
+  const hasExactSitemapRef = sitemapRefCount === 1 && robotsParsed.sitemaps.length === 1;
   const robotsBlockedUrls = Array.from(discoveredUrls.keys()).filter(u => {
     const parsed = new URL(u);
     return isBlockedByRobots(parsed.pathname + parsed.search, robotsParsed.disallows);
   });
+
+  // BingSiteAuth.xml verification checks
+  const expectedBingXmlRegex =
+    /^<\?xml\s+version="1\.0"\?>\s*<users>\s*<user>0B77DD350BBFD7A00846D04A244AFFA6<\/user>\s*<\/users>\s*$/;
+  const publicBingExists = fs.existsSync(PUBLIC_BING_AUTH_PATH);
+  const distBingExists = fs.existsSync(DIST_BING_AUTH_PATH);
+  const publicBingXml = publicBingExists ? fs.readFileSync(PUBLIC_BING_AUTH_PATH, 'utf8') : '';
+  const distBingXml = distBingExists ? fs.readFileSync(DIST_BING_AUTH_PATH, 'utf8') : '';
+  const bingAuthXmlValid =
+    publicBingExists &&
+    distBingExists &&
+    publicBingXml === distBingXml &&
+    expectedBingXmlRegex.test(publicBingXml);
 
   // Firebase.json checks (Hosting security, caching, headers & SPA rewrites)
   const firebaseCfg = JSON.parse(fs.readFileSync(FIREBASE_PATH, 'utf8'));
@@ -489,8 +485,10 @@ async function runAudit() {
   const assetsHeaders = getHeaderMap('/assets/**');
   const sitemapHeaders = getHeaderMap('/sitemap.xml');
   const robotsHeaders = getHeaderMap('/robots.txt');
+  const bingAuthHeaders = getHeaderMap('/BingSiteAuth.xml');
 
   const hasXmlContentTypeHeader = (sitemapHeaders.get('content-type') || '').toLowerCase().includes('application/xml');
+  const hasBingXmlContentTypeHeader = (bingAuthHeaders.get('content-type') || '').toLowerCase().includes('application/xml');
   const hasRobotsTextHeader = (robotsHeaders.get('content-type') || '').toLowerCase().includes('text/plain');
   const hasImmutableAssetsCache = (assetsHeaders.get('cache-control') || '').includes('immutable');
   const hasHtmlRevalidateCache = (globalHeaders.get('cache-control') || '').includes('max-age=0');
@@ -504,15 +502,18 @@ async function runAudit() {
     (firebaseCfg?.hosting?.rewrites || []).find(r => r.source === '**' && r.destination === '/index.html')
   );
   const hasTrailingSlashNormalized = firebaseCfg?.hosting?.trailingSlash === false;
+  const hasCleanUrlsEnabled = firebaseCfg?.hosting?.cleanUrls === true;
   const globalRuleIndex = headerRules.findIndex(h => h.source === '**');
   const assetsRuleIndex = headerRules.findIndex(h => h.source === '/assets/**');
   const sitemapRuleIndex = headerRules.findIndex(h => h.source === '/sitemap.xml');
   const robotsRuleIndex = headerRules.findIndex(h => h.source === '/robots.txt');
+  const bingAuthRuleIndex = headerRules.findIndex(h => h.source === '/BingSiteAuth.xml');
   const hasValidHeaderPrecedence =
     globalRuleIndex === 0 &&
     assetsRuleIndex > globalRuleIndex &&
     sitemapRuleIndex > globalRuleIndex &&
-    robotsRuleIndex > globalRuleIndex;
+    robotsRuleIndex > globalRuleIndex &&
+    bingAuthRuleIndex > globalRuleIndex;
 
   // Verify every single discovered URL for routing resolution, canonical, robots, duplicate meta & JSON-LD
   const wrongProductMatches = [];
@@ -791,6 +792,140 @@ async function runAudit() {
   const keywordGroupCoverage = keywordMap.getKeywordGroupCoverageSummary(blogData.BLOG_ARTICLES);
   const uncoveredKeywordGroups = keywordGroupCoverage.filter(g => g.matchedArticleCount === 0);
 
+  // Verify pre-rendered dist/*.html files (1:1 parity, SEO tags, JSON-LD, no _ROW leak, no fake rating)
+  const prerenderErrors = [];
+  const prerenderTitles = new Map();
+  const prerenderDescriptions = new Map();
+  const expectedHtmlPaths = new Set();
+
+  function decodeEntitiesSimple(val) {
+    return String(val || '')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&amp;/g, '&');
+  }
+
+  for (const [fullUrl, meta] of discoveredUrls.entries()) {
+    const htmlFile =
+      meta.path === '/'
+        ? path.join(DIST_DIR, 'index.html')
+        : path.join(DIST_DIR, `${meta.path.replace(/^\/+/, '')}.html`);
+    expectedHtmlPaths.add(path.resolve(htmlFile));
+
+    if (!fs.existsSync(htmlFile)) {
+      prerenderErrors.push({ fullUrl, error: `Missing pre-rendered HTML file: ${htmlFile}` });
+      continue;
+    }
+
+    const html = fs.readFileSync(htmlFile, 'utf8');
+    if (/\b_ROW\b/.test(html)) {
+      prerenderErrors.push({ fullUrl, error: 'Raw _ROW identifier leaked into pre-rendered HTML' });
+    }
+    if (html.includes('लोड हो रहा है...')) {
+      prerenderErrors.push({ fullUrl, error: 'Blog suspense loading fallback rendered in static HTML' });
+    }
+
+    const rootMatch = /<div\s+id="root"\s+data-ssr-path="([^"]*)"[^>]*>([\s\S]*?)<\/div>\s*(?:<script|<\/body>)/i.exec(
+      html
+    );
+    if (!rootMatch || rootMatch[1] !== meta.path || !rootMatch[2].trim()) {
+      prerenderErrors.push({ fullUrl, error: 'Empty #root or mismatched data-ssr-path' });
+    }
+    if (!/<h1\b[^>]*>[\s\S]*?<\/h1>/i.test(html)) {
+      prerenderErrors.push({ fullUrl, error: 'Missing <h1> heading in pre-rendered HTML' });
+    }
+    if (!/<a\b[^>]*href="\//i.test(html)) {
+      prerenderErrors.push({ fullUrl, error: 'Missing internal <a href="/..."> links in HTML' });
+    }
+
+    const titleMatch = /<title>([\s\S]*?)<\/title>/i.exec(html);
+    const descMatch = /<meta\s+name="description"\s+content="([^"]*)"/i.exec(html);
+    const robotsMatch = /<meta\s+name="robots"\s+content="([^"]*)"/i.exec(html);
+    const canonicalMatch = /<link\s+rel="canonical"\s+href="([^"]*)"/i.exec(html);
+    const jsonLdMatch = /<script\s+id="sainiwalaa-ld-json"\s+type="application\/ld\+json">([\s\S]*?)<\/script>/i.exec(
+      html
+    );
+
+    const htmlTitle = titleMatch ? decodeEntitiesSimple(titleMatch[1]).trim() : '';
+    const htmlDesc = descMatch ? decodeEntitiesSimple(descMatch[1]).trim() : '';
+    const htmlRobots = robotsMatch ? robotsMatch[1].trim() : '';
+    const htmlCanonical = canonicalMatch ? canonicalMatch[1].trim() : '';
+
+    if (!htmlTitle) prerenderErrors.push({ fullUrl, error: 'Missing <title> in HTML' });
+    else {
+      const list = prerenderTitles.get(htmlTitle) || [];
+      list.push(fullUrl);
+      prerenderTitles.set(htmlTitle, list);
+    }
+    if (!htmlDesc) prerenderErrors.push({ fullUrl, error: 'Missing meta description in HTML' });
+    else {
+      const list = prerenderDescriptions.get(htmlDesc) || [];
+      list.push(fullUrl);
+      prerenderDescriptions.set(htmlDesc, list);
+    }
+    if (htmlRobots !== 'index, follow') {
+      prerenderErrors.push({ fullUrl, error: `Unexpected robots meta in HTML: ${htmlRobots}` });
+    }
+    if (htmlCanonical !== fullUrl) {
+      prerenderErrors.push({ fullUrl, error: `Canonical mismatch in HTML: ${htmlCanonical}` });
+    }
+
+    if (!jsonLdMatch) {
+      prerenderErrors.push({ fullUrl, error: 'Missing JSON-LD script in HTML' });
+    } else {
+      try {
+        const parsedLd = JSON.parse(jsonLdMatch[1]);
+        const graph = Array.isArray(parsedLd?.['@graph']) ? parsedLd['@graph'] : [];
+        if (graph.length === 0) {
+          prerenderErrors.push({ fullUrl, error: 'Empty JSON-LD @graph in HTML' });
+        }
+        if (graph.some(n => n.aggregateRating || n.review)) {
+          prerenderErrors.push({ fullUrl, error: 'Forbidden aggregateRating or review found in JSON-LD' });
+        }
+        if (graph.some(n => n['@type'] === 'FAQPage')) {
+          const hasRealFaqs = meta.group === 'blog_article' && Array.isArray(meta.article?.faqs) && meta.article.faqs.length > 0;
+          if (!hasRealFaqs) {
+            prerenderErrors.push({ fullUrl, error: 'FAQPage emitted on route without real FAQs' });
+          }
+        }
+      } catch {
+        prerenderErrors.push({ fullUrl, error: 'Malformed JSON-LD in HTML' });
+      }
+    }
+
+    if (meta.group === 'product') {
+      const rawRating = prodUtils.parseNumber(meta.product?.RATING);
+      const hasRealRating = rawRating !== null && rawRating >= 1;
+      if (!hasRealRating && html.includes('4.3 / 5.0')) {
+        prerenderErrors.push({ fullUrl, error: 'Fake 4.3 / 5.0 rating rendered on unrated product page' });
+      }
+    }
+  }
+
+  const duplicateHtmlTitles = Array.from(prerenderTitles.entries())
+    .filter(([, urls]) => urls.length > 1)
+    .map(([t, urls]) => ({ title: t, urls }));
+  const duplicateHtmlDescriptions = Array.from(prerenderDescriptions.entries())
+    .filter(([, urls]) => urls.length > 1)
+    .map(([d, urls]) => ({ description: d, urls }));
+
+  const orphanHtmlFiles = [];
+  const walkHtml = (dir) => {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walkHtml(full);
+      else if (entry.isFile() && entry.name.endsWith('.html')) {
+        if (!expectedHtmlPaths.has(path.resolve(full))) {
+          orphanHtmlFiles.push(full);
+        }
+      }
+    }
+  };
+  walkHtml(DIST_DIR);
+
   const xmlValid = xmlAudit.errors.length === 0 && distXmlAudit.errors.length === 0;
   const failed =
     missingFromSitemap.length > 0 ||
@@ -812,15 +947,22 @@ async function runAudit() {
     !xmlValid ||
     !distXmlMatches ||
     !hasExactSitemapRef ||
+    !bingAuthXmlValid ||
     !hasXmlContentTypeHeader ||
+    !hasBingXmlContentTypeHeader ||
     !hasRobotsTextHeader ||
     !hasImmutableAssetsCache ||
     !hasHtmlRevalidateCache ||
     !hasHostingSecurityHeaders ||
     !hasSpaRewrite ||
     !hasTrailingSlashNormalized ||
+    !hasCleanUrlsEnabled ||
     !hasValidHeaderPrecedence ||
     sitemapUrls.length === 0 ||
+    prerenderErrors.length > 0 ||
+    duplicateHtmlTitles.length > 0 ||
+    duplicateHtmlDescriptions.length > 0 ||
+    orphanHtmlFiles.length > 0 ||
     noindexVerification.some(item => item.robots !== 'noindex, follow');
 
   const statusLabel = failed ? 'FAIL' : 'PASS';
@@ -874,14 +1016,23 @@ async function runAudit() {
     distXmlErrors: distXmlAudit.errors,
     distXmlMatchesPublic: distXmlMatches,
     hasExactSitemapRefInRobots: hasExactSitemapRef,
+    bingAuthXmlValid,
     hasXmlContentTypeHeader,
+    hasBingXmlContentTypeHeader,
     hasRobotsTextHeader,
     hasImmutableAssetsCache,
     hasHtmlRevalidateCache,
     hasHostingSecurityHeaders,
     hasSpaRewrite,
     hasTrailingSlashNormalized,
+    hasCleanUrlsEnabled,
     hasValidHeaderPrecedence,
+    prerenderHtmlChecked: expectedHtmlPaths.size,
+    prerenderErrorCount: prerenderErrors.length,
+    prerenderErrors,
+    duplicateHtmlTitleCount: duplicateHtmlTitles.length,
+    duplicateHtmlDescriptionCount: duplicateHtmlDescriptions.length,
+    orphanHtmlFiles,
     noindexVerification,
     keywordGroupCoverage,
     excludedCount: excludedReasons.length,

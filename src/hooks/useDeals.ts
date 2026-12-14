@@ -38,59 +38,99 @@ function decodeRouteLabel(param: string): string {
   return decoded.replace(/-/g, ' ').trim();
 }
 
-export function useDeals() {
-  // Read cache once on mount for instant first paint without triggering re-fetch loops
-  const initialCacheRef = useRef<ApiResponse | null | undefined>(undefined);
-  if (initialCacheRef.current === undefined) {
-    initialCacheRef.current = getCachedApiResponse();
-  }
-  const initialCache = initialCacheRef.current;
+function buildCategoriesList(data: ApiResponse | null): string[] {
+  const visibleProds = (data?.products || []).filter(isVisible);
+  const visibleHdrs = (data?.header || []).filter(c => String(c.SHOW).toUpperCase() !== 'NO');
+  const ordered: string[] = [];
+  const seenLower = new Set<string>();
 
-  const initialRoute =
-    typeof window !== 'undefined' ? parseRouteFromPathname(window.location.pathname) : null;
-  const initialQueryFilters =
-    typeof window !== 'undefined' && initialRoute?.type === 'home'
-      ? parseQueryFilterParams(window.location.search)
-      : { category: null, store: null };
+  visibleHdrs.forEach(h => {
+    const clean = (h.CATEGORY || '').trim();
+    const lower = clean.toLowerCase();
+    if (clean && !seenLower.has(lower)) {
+      seenLower.add(lower);
+      ordered.push(clean);
+    }
+  });
 
+  const extra: string[] = [];
+  visibleProds.forEach(p => {
+    getCategories(p).forEach(c => {
+      const clean = c.trim();
+      const lower = clean.toLowerCase();
+      if (clean && !seenLower.has(lower)) {
+        seenLower.add(lower);
+        extra.push(clean);
+      }
+    });
+  });
+
+  extra.sort((a, b) => a.localeCompare(b));
+  return ['All', ...ordered, ...extra];
+}
+
+export interface UseDealsOptions {
+  initialApiData?: ApiResponse | null;
+  initialPathname?: string;
+}
+
+export function useDeals(options: UseDealsOptions = {}) {
+  const initialApiData = options.initialApiData ?? null;
+  const hasInitialSnapshot = Boolean(initialApiData && Array.isArray(initialApiData.products));
+  const resolvedPathname =
+    options.initialPathname ?? (typeof window !== 'undefined' ? window.location.pathname : '/');
+  const initialRoute = parseRouteFromPathname(resolvedPathname);
+
+  const initialVisibleProducts = hasInitialSnapshot
+    ? (initialApiData!.products || []).filter(isVisible)
+    : [];
+  const initialCategories = hasInitialSnapshot ? buildCategoriesList(initialApiData) : ['All'];
+
+  const initialSelectedCategory = (() => {
+    if (hasInitialSnapshot && initialRoute.type === 'category') {
+      return (
+        findCategoryByUrlParam(initialCategories, initialRoute.param) ||
+        decodeRouteLabel(initialRoute.param) ||
+        'All'
+      );
+    }
+    return 'All';
+  })();
+
+  const initialSelectedProduct =
+    hasInitialSnapshot && initialRoute.type === 'product'
+      ? findProductByUrlParam(initialVisibleProducts, initialRoute.param)
+      : null;
+
+  const hasDataRef = useRef<boolean>(hasInitialSnapshot);
   const pendingRouteRef = useRef<AppRoute | null>(
-    initialRoute && initialRoute.type !== 'page'
-      ? initialRoute.type === 'home' && initialQueryFilters.category
-        ? { type: 'category', param: initialQueryFilters.category }
-        : initialRoute.type !== 'home'
-          ? initialRoute
-          : null
+    !hasInitialSnapshot && initialRoute.type !== 'page' && initialRoute.type !== 'home'
+      ? initialRoute
       : null
   );
 
-  const [apiData, setApiData] = useState<ApiResponse | null>(initialCache);
-  const [isLoading, setIsLoading] = useState<boolean>(!initialCache);
+  const [apiData, setApiData] = useState<ApiResponse | null>(initialApiData);
+  const [isLoading, setIsLoading] = useState<boolean>(!hasInitialSnapshot);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   // Filters & State
   const [searchQuery, setSearchQueryState] = useState('');
-  const [selectedCategory, setSelectedCategoryState] = useState('All');
-  const [selectedMarket, setSelectedMarketState] = useState(() => {
-    if (initialQueryFilters.store) {
-      const normalized = normalizeMarket(initialQueryFilters.store);
-      if (normalized && normalized !== 'Online') return normalized;
-    }
-    return 'All';
-  });
+  const [selectedCategory, setSelectedCategoryState] = useState(initialSelectedCategory);
+  const [selectedMarket, setSelectedMarketState] = useState('All');
   const [sortOption, setSortOption] = useState<SortOption>('smart');
   const [onlyTopPicks, setOnlyTopPicksState] = useState(false);
   const [onlyWishlist, setOnlyWishlistState] = useState(false);
 
   // Info Pages & Modals
   const [activeInfoPage, setActiveInfoPage] = useState<InfoPageSlug | null>(
-    initialRoute?.type === 'page' ? initialRoute.slug : null
+    initialRoute.type === 'page' ? initialRoute.slug : null
   );
-  const [selectedProduct, setSelectedProductState] = useState<Product | null>(null);
+  const [selectedProduct, setSelectedProductState] = useState<Product | null>(initialSelectedProduct);
   const [selectedFooterPage, setSelectedFooterPage] = useState<FooterItem | null>(null);
 
-  // Wishlist
-  const [wishlist, setWishlist] = useState<Set<string>>(() => getWishlistIds());
+  // Wishlist (hydrated after mount to avoid localStorage SSR mismatch)
+  const [wishlist, setWishlist] = useState<Set<string>>(() => new Set());
 
   const toggleWishlist = useCallback((id: string) => {
     setWishlist(prev => {
@@ -115,17 +155,20 @@ export function useDeals() {
   const loadData = useCallback(async (isManualRefresh = false) => {
     activeLoadsRef.current += 1;
     if (isManualRefresh) setIsRefreshing(true);
-    else if (!initialCacheRef.current) setIsLoading(true);
+    else if (!hasDataRef.current) setIsLoading(true);
 
     try {
       const data = await fetchDealsApi(2);
       if (!isMountedRef.current) return;
+      hasDataRef.current = true;
       setApiData(data);
       setError(null);
     } catch (err: any) {
       console.error('Failed to load deals data:', err);
       if (!isMountedRef.current) return;
-      setError(err?.message || 'Unable to connect to SAINIWALAA Deals server.');
+      if (!hasDataRef.current) {
+        setError(err?.message || 'Unable to connect to SAINIWALAA Deals server.');
+      }
     } finally {
       activeLoadsRef.current = Math.max(0, activeLoadsRef.current - 1);
       if (isMountedRef.current && activeLoadsRef.current === 0) {
@@ -136,8 +179,30 @@ export function useDeals() {
   }, []);
 
   useEffect(() => {
-    // Only fetch automatically if cache is missing or expired (15-min TTL)
-    if (!initialCacheRef.current) {
+    setWishlist(getWishlistIds());
+
+    if (typeof window !== 'undefined') {
+      const currentRoute = parseRouteFromPathname(window.location.pathname);
+      if (currentRoute.type === 'home') {
+        const queryFilters = parseQueryFilterParams(window.location.search);
+        if (queryFilters.store) {
+          const normalized = normalizeMarket(queryFilters.store);
+          if (normalized && normalized !== 'Online') {
+            setSelectedMarketState(normalized);
+          }
+        }
+        if (queryFilters.category) {
+          pendingRouteRef.current = { type: 'category', param: queryFilters.category };
+        }
+      }
+    }
+
+    const cached = getCachedApiResponse();
+    if (cached) {
+      hasDataRef.current = true;
+      setApiData(cached);
+      setIsLoading(false);
+    } else {
       loadData(false);
     }
   }, [loadData]);

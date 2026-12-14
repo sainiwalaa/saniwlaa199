@@ -4,7 +4,7 @@ import {
   formatMrp,
   formatPrice,
   getDiscountPercentage,
-  getParsedRating,
+  getOptionalRating,
   hasValidLink,
   isTopPick,
   normalizeMarket
@@ -41,7 +41,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const priceStr = formatPrice(product);
   const mrpStr = formatMrp(product);
   const discount = getDiscountPercentage(product);
-  const rating = getParsedRating(product);
+  const rating = getOptionalRating(product);
   const top = isTopPick(product);
   const validLink = hasValidLink(product.LINK);
   const resolvedProductPath = productPath || getProductPath(product, index);
@@ -180,39 +180,43 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       {/* Card Content */}
       <div style={{ padding: '10px 11px 11px', display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
         {/* Rating and Custom Sheet Badge */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', marginBottom: '5px' }}>
-          <div style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '3px',
-            backgroundColor: '#FEF3C7',
-            padding: '2px 6px',
-            borderRadius: '4px',
-            fontSize: '0.68rem',
-            fontWeight: 700,
-            color: 'var(--color-text-main)'
-          }}>
-            <Star size={10} fill="#F59E0B" color="#F59E0B" />
-            <span>{rating.toFixed(1)}</span>
-          </div>
+        {(rating !== null || Boolean(product.BADGE)) && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', marginBottom: '5px' }}>
+            {rating !== null ? (
+              <div style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '3px',
+                backgroundColor: '#FEF3C7',
+                padding: '2px 6px',
+                borderRadius: '4px',
+                fontSize: '0.68rem',
+                fontWeight: 700,
+                color: 'var(--color-text-main)'
+              }}>
+                <Star size={10} fill="#F59E0B" color="#F59E0B" />
+                <span>{rating.toFixed(1)}</span>
+              </div>
+            ) : <span />}
 
-          {product.BADGE && (
-            <span style={{
-              fontSize: '0.62rem',
-              fontWeight: 700,
-              color: 'var(--color-jaipur-rose)',
-              backgroundColor: 'var(--color-jaipur-rose-light)',
-              padding: '2px 5px',
-              borderRadius: '4px',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              maxWidth: '90px'
-            }}>
-              {product.BADGE.toUpperCase()}
-            </span>
-          )}
-        </div>
+            {product.BADGE && (
+              <span style={{
+                fontSize: '0.62rem',
+                fontWeight: 700,
+                color: 'var(--color-jaipur-rose)',
+                backgroundColor: 'var(--color-jaipur-rose-light)',
+                padding: '2px 5px',
+                borderRadius: '4px',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                maxWidth: '90px'
+              }}>
+                {product.BADGE.toUpperCase()}
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Product Name */}
         <h3 style={{

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { FooterItem } from '../types/deals';
 import { INFO_PAGES_META } from '../data/sitePages';
 import { getInfoPagePath, getResourcesPath, INFO_PAGE_SLUGS, InfoPageSlug } from '../utils/urlUtils';
@@ -80,6 +80,12 @@ export const Footer: React.FC<FooterProps> = ({
   onSelectMarket,
   activityStats
 }) => {
+  const [currentYear, setCurrentYear] = useState<number>(2026);
+
+  useEffect(() => {
+    setCurrentYear(new Date().getFullYear());
+  }, []);
+
   const extraSheetPages = footerPages.filter(page => {
     const name = (page['PAGE NAME'] || '').trim().toLowerCase();
     return Boolean(name) && !COVERED_SHEET_NAMES.has(name);
@@ -462,7 +468,7 @@ export const Footer: React.FC<FooterProps> = ({
           }}
         >
           <div>
-            &copy; {new Date().getFullYear()} SAINIWALAA (sainiwalaa.in) &bull; SAINIWALAA Deals. All rights reserved.
+            &copy; {currentYear} SAINIWALAA (sainiwalaa.in) &bull; SAINIWALAA Deals. All rights reserved.
           </div>
           <div>
             India&apos;s Smart Shopping Companion &bull; Official retailer redirection

@@ -14,7 +14,7 @@ import { Footer } from './components/Footer';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { LoadingSkeleton } from './components/LoadingSkeleton';
 import { EmptyState } from './components/EmptyState';
-import { Product, SortOption } from './types/deals';
+import { ApiResponse, Product, SortOption } from './types/deals';
 import { getStableId } from './utils/productUtils';
 import {
   AppRoute,
@@ -28,20 +28,55 @@ import {
 import { filterAndRankProducts } from './services/rankingService';
 import { updateDocumentSeo } from './services/dealsSeoService';
 
-const BlogLayoutShell = React.lazy(() =>
+function createPreloadableLazy<T extends React.ComponentType<any>>(
+  loader: () => Promise<{ default: T }>
+) {
+  let Resolved: T | null = null;
+  const LazyComp = React.lazy(async () => {
+    const mod = await loader();
+    Resolved = mod.default;
+    return mod;
+  });
+  const preload = async () => {
+    if (!Resolved) {
+      const mod = await loader();
+      Resolved = mod.default;
+    }
+  };
+  const Component: React.FC<React.ComponentProps<T>> = (props) =>
+    Resolved ? <Resolved {...props} /> : <LazyComp {...props} />;
+  return { Component, preload };
+}
+
+const blogLayoutShellMod = createPreloadableLazy(() =>
   import('./components/blog/BlogLayoutShell').then(m => ({ default: m.BlogLayoutShell }))
 );
-const BlogHomeView = React.lazy(() =>
+const blogHomeViewMod = createPreloadableLazy(() =>
   import('./components/blog/BlogHomeView').then(m => ({ default: m.BlogHomeView }))
 );
-const SarkariKaamView = React.lazy(() =>
+const sarkariKaamViewMod = createPreloadableLazy(() =>
   import('./components/blog/SarkariKaamView').then(m => ({ default: m.SarkariKaamView }))
 );
-const BlogArticleView = React.lazy(() =>
+const blogArticleViewMod = createPreloadableLazy(() =>
   import('./components/blog/BlogArticleView').then(m => ({ default: m.BlogArticleView }))
 );
+
+const BlogLayoutShell = blogLayoutShellMod.Component;
+const BlogHomeView = blogHomeViewMod.Component;
+const SarkariKaamView = sarkariKaamViewMod.Component;
+const BlogArticleView = blogArticleViewMod.Component;
+
+export async function preloadBlogRoute(pathname: string): Promise<void> {
+  const parsed = parseRouteFromPathname(pathname);
+  if (parsed.type === 'resources') {
+    await Promise.all([blogLayoutShellMod.preload(), blogHomeViewMod.preload()]);
+  } else if (parsed.type === 'sarkari-kaam') {
+    await Promise.all([blogLayoutShellMod.preload(), sarkariKaamViewMod.preload()]);
+  } else if (parsed.type === 'blog') {
+    await Promise.all([blogLayoutShellMod.preload(), blogArticleViewMod.preload()]);
+  }
+}
 import {
-  getSiteActivity,
   recordMarketplaceClick,
   recordProductView,
   recordSessionVisit,
@@ -51,9 +86,21 @@ import { AlertCircle } from 'lucide-react';
 
 interface DealsWorkspaceProps {
   onNavigateResources: () => void;
+  initialApiData?: ApiResponse | null;
+  initialPathname?: string;
 }
 
-const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({ onNavigateResources }) => {
+const DEFAULT_ACTIVITY_STATS: SiteActivityStats = {
+  visitors: 1,
+  productViews: 0,
+  marketplaceClicks: 0
+};
+
+const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
+  onNavigateResources,
+  initialApiData = null,
+  initialPathname
+}) => {
   const {
     isLoading,
     isRefreshing,
@@ -93,10 +140,10 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({ onNavigateResources }) 
     setSelectedProduct,
     selectedFooterPage,
     setSelectedFooterPage
-  } = useDeals();
+  } = useDeals({ initialApiData, initialPathname });
 
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const [activityStats, setActivityStats] = useState<SiteActivityStats>(() => getSiteActivity());
+  const [activityStats, setActivityStats] = useState<SiteActivityStats>(DEFAULT_ACTIVITY_STATS);
 
   useEffect(() => {
     setActivityStats(recordSessionVisit());
@@ -628,10 +675,18 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({ onNavigateResources }) 
   );
 };
 
-export const App: React.FC = () => {
-  const [route, setRoute] = useState<AppRoute>(() =>
-    typeof window !== 'undefined' ? parseRouteFromPathname(window.location.pathname) : { type: 'home' }
-  );
+export interface AppProps {
+  initialPathname?: string;
+  initialApiData?: ApiResponse | null;
+}
+
+export const App: React.FC<AppProps> = ({
+  initialPathname,
+  initialApiData = null
+}) => {
+  const resolvedInitialPath =
+    initialPathname ?? (typeof window !== 'undefined' ? window.location.pathname : '/');
+  const [route, setRoute] = useState<AppRoute>(() => parseRouteFromPathname(resolvedInitialPath));
 
   // Track internal SPA navigation depth so Blog Back button uses browser history when prior page exists
   const inAppHistoryRef = useRef<number>(0);
@@ -777,5 +832,11 @@ export const App: React.FC = () => {
     );
   }
 
-  return <DealsWorkspace onNavigateResources={navigateToResources} />;
+  return (
+    <DealsWorkspace
+      onNavigateResources={navigateToResources}
+      initialApiData={initialApiData}
+      initialPathname={resolvedInitialPath}
+    />
+  );
 };

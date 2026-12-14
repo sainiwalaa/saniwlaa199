@@ -14,6 +14,8 @@ export interface Product {
   TOP?: string;
   SHOW?: string;
   _ROW?: number;
+  stableId?: string;
+  sortOrder?: number;
 }
 
 export interface HeroItem {

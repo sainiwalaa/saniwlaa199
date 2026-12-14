@@ -19,10 +19,14 @@ export function getParsedMrp(product: Product): number | null {
   return parseNumber(product.MRP);
 }
 
-export function getParsedRating(product: Product): number {
+export function getOptionalRating(product: Product): number | null {
   const r = parseNumber(product.RATING);
-  if (r === null || r < 1) return 4.3;
+  if (r === null || r < 1) return null;
   return Math.min(5, Math.max(1, r));
+}
+
+export function getParsedRating(product: Product): number {
+  return getOptionalRating(product) ?? 0;
 }
 
 export function getDiscountPercentage(product: Product): number {
@@ -79,6 +83,9 @@ export function isVisible(product: Product): boolean {
 }
 
 export function getStableId(product: Product, index = 0): string {
+  if (typeof product.stableId === 'string' && product.stableId.trim()) {
+    return product.stableId;
+  }
   const namePart = (product.NAME || '').slice(0, 15).replace(/[^a-zA-Z0-9]/g, '');
   const linkPart = (product.LINK || '').slice(-10).replace(/[^a-zA-Z0-9]/g, '');
   return `${product._ROW ?? index}_${namePart}_${linkPart}`;

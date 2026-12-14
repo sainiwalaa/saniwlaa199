@@ -238,7 +238,10 @@ export function buildProductSearchIndex(product: Product, index: number): Produc
   const market = `${rawMarket} ${normMarket}`.trim();
   const badge = normalizeSearchText(product.BADGE || '');
   const stableId = getStableId(product, index).toLowerCase();
-  const rowId = product._ROW !== undefined && product._ROW !== null ? String(product._ROW) : '';
+  const rowId =
+    product._ROW !== undefined && product._ROW !== null
+      ? String(product._ROW)
+      : stableId.split('_')[0] || '';
   const idText = `${stableId} ${rowId}`.trim();
   const compactAll = stripSeparators(`${name} ${keywords} ${cat} ${market} ${badge}`);
 

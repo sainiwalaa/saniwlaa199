@@ -1,9 +1,15 @@
 import { InfoPageSlug } from '../utils/urlUtils';
 
+export interface InfoPageLink {
+  label: string;
+  href: string;
+}
+
 export interface InfoPageSection {
   heading: string;
   paragraphs: string[];
   bullets?: string[];
+  links?: InfoPageLink[];
   notice?: string;
 }
 
@@ -118,9 +124,20 @@ export function getInfoPageSections(
     case 'contact-us':
       return [
         {
-          heading: 'Website Inquiries & Feedback',
+          heading: 'Website Inquiries, Feedback & Broken Deal Reports',
           paragraphs: [
-            'For general questions, suggestions, or brand collaboration inquiries, please contact us through our official social media channels. Official contact details will be updated here soon.'
+            'For general questions, suggestions, website feedback, or reporting an expired offer or broken deal link, please reach out to us on our official social media channels:',
+            'When reporting an incorrect price or broken link, please share the product name or page URL so we can review and update the listing.'
+          ],
+          links: [
+            {
+              label: 'Instagram (@sainiwalaa.in)',
+              href: 'https://www.instagram.com/sainiwalaa.in/'
+            },
+            {
+              label: 'YouTube (@SAINIWALAA)',
+              href: 'https://www.youtube.com/@SAINIWALAA'
+            }
           ]
         },
         {

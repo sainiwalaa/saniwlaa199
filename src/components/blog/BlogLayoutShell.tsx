@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { BookOpen, ShieldCheck, Building2 } from 'lucide-react';
 import { getResourcesPath, getSarkariKaamPath } from '../../utils/urlUtils';
 import '../../styles/blog.css';
@@ -16,6 +16,12 @@ export const BlogLayoutShell: React.FC<BlogLayoutShellProps> = ({
   onOpenSarkariKaam,
   children
 }) => {
+  const [currentYear, setCurrentYear] = useState<number>(2026);
+
+  useEffect(() => {
+    setCurrentYear(new Date().getFullYear());
+  }, []);
+
   return (
     <div className="blog-shell">
       {/* Full-Width Sticky Blog-Only Top Bar (Zero Shopping/Product Controls) */}
@@ -149,7 +155,7 @@ export const BlogLayoutShell: React.FC<BlogLayoutShellProps> = ({
             </p>
           </div>
           <div style={{ fontSize: '0.78rem', color: '#94a3b8', fontWeight: 600 }}>
-            &copy; {new Date().getFullYear()} SAINIWALAA Deals
+            &copy; {currentYear} SAINIWALAA Deals
           </div>
         </div>
       </footer>

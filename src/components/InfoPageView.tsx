@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, FileText, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, FileText, AlertTriangle, ExternalLink } from 'lucide-react';
 import { getInfoPageSections, INFO_PAGES_META } from '../data/sitePages';
 import { getInfoPagePath, INFO_PAGE_SLUGS, InfoPageSlug } from '../utils/urlUtils';
 
@@ -148,6 +148,41 @@ export const InfoPageView: React.FC<InfoPageViewProps> = ({
                     <li key={bIdx}>{item}</li>
                   ))}
                 </ul>
+              )}
+
+              {section.links && section.links.length > 0 && (
+                <div
+                  style={{
+                    marginTop: '12px',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '10px'
+                  }}
+                >
+                  {section.links.map((linkItem) => (
+                    <a
+                      key={linkItem.href}
+                      href={linkItem.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '8px 14px',
+                        borderRadius: '10px',
+                        backgroundColor: '#0f172a',
+                        color: '#ffffff',
+                        fontSize: '0.85rem',
+                        fontWeight: 700,
+                        textDecoration: 'none'
+                      }}
+                    >
+                      <span>{linkItem.label}</span>
+                      <ExternalLink size={14} />
+                    </a>
+                  ))}
+                </div>
               )}
 
               {section.notice && (

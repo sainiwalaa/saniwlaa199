@@ -7,7 +7,7 @@ import {
   getDiscountPercentage,
   getParsedMrp,
   getParsedPrice,
-  getParsedRating,
+  getOptionalRating,
   hasValidLink,
   isTopPick,
   normalizeMarket
@@ -60,7 +60,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const priceStr = formatPrice(product);
   const mrpStr = formatMrp(product);
   const discount = getDiscountPercentage(product);
-  const rating = getParsedRating(product);
+  const rating = getOptionalRating(product);
   const top = isTopPick(product);
   const cats = getCategories(product);
   const validLink = hasValidLink(product.LINK);
@@ -252,19 +252,21 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             }}>
               {market}
             </span>
-            <div style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              backgroundColor: '#FEF3C7',
-              padding: '2px 8px',
-              borderRadius: '6px',
-              fontSize: '0.75rem',
-              fontWeight: 700
-            }}>
-              <Star size={12} fill="#F59E0B" color="#F59E0B" />
-              <span>{rating.toFixed(1)} / 5.0</span>
-            </div>
+            {rating !== null && (
+              <div style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                backgroundColor: '#FEF3C7',
+                padding: '2px 8px',
+                borderRadius: '6px',
+                fontSize: '0.75rem',
+                fontWeight: 700
+              }}>
+                <Star size={12} fill="#F59E0B" color="#F59E0B" />
+                <span>{rating.toFixed(1)} / 5.0</span>
+              </div>
+            )}
           </div>
 
           <h1 style={{ fontSize: '1.25rem', fontWeight: 700, lineHeight: 1.4, marginBottom: '14px' }}>
