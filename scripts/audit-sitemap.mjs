@@ -826,6 +826,21 @@ async function runAudit() {
     if (html.includes('लोड हो रहा है...')) {
       prerenderErrors.push({ fullUrl, error: 'Blog suspense loading fallback rendered in static HTML' });
     }
+    if (!/<link\b[^>]*rel=["']stylesheet["'][^>]*href=["']\/assets\/index-[^"']+\.css["'][^>]*>/i.test(html)) {
+      prerenderErrors.push({ fullUrl, error: 'Missing main /assets/index-*.css stylesheet <link> in HTML' });
+    }
+    if (!/<link\b[^>]*href=["']https:\/\/fonts\.googleapis\.com\/css2[^"']+["'][^>]*>/i.test(html)) {
+      prerenderErrors.push({ fullUrl, error: 'Missing Google Fonts stylesheet <link> in HTML' });
+    }
+    if (!/<script\b[^>]*type=["']module["'][^>]*src=["']\/assets\/index-[^"']+\.js["'][^>]*>/i.test(html)) {
+      prerenderErrors.push({ fullUrl, error: 'Missing main /assets/index-*.js module <script> in HTML' });
+    }
+    if (
+      (meta.group === 'blog_index' || meta.group === 'sarkari_hub' || meta.group === 'blog_article') &&
+      !/<link\b[^>]*rel=["']stylesheet["'][^>]*href=["']\/assets\/BlogLayoutShell-[^"']+\.css["'][^>]*>/i.test(html)
+    ) {
+      prerenderErrors.push({ fullUrl, error: 'Missing /assets/BlogLayoutShell-*.css stylesheet <link> on blog route' });
+    }
 
     const rootMatch = /<div\s+id="root"\s+data-ssr-path="([^"]*)"[^>]*>([\s\S]*?)<\/div>\s*(?:<script|<\/body>)/i.exec(
       html

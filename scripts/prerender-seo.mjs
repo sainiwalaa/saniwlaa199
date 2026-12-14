@@ -46,16 +46,24 @@ function extractPreservedHeadTags(templateHtml) {
   const headInner = headMatch[1];
 
   const preserved = [];
-  const lineRegex = /<(link|script)\b[^>]*?(?:\/>|>[\s\S]*?<\/\1>)/gi;
+  const tagRegex = /<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>|<link\b[^>]*>/gi;
   let m;
-  while ((m = lineRegex.exec(headInner)) !== null) {
+  while ((m = tagRegex.exec(headInner)) !== null) {
     const tag = m[0];
     if (/id=["']sainiwalaa-ld-json["']/i.test(tag)) continue;
     if (/rel=["']canonical["']/i.test(tag)) continue;
     preserved.push(`    ${tag.trim()}`);
   }
 
-  return preserved.join('\n');
+  const joined = preserved.join('\n');
+  if (!/href=["']\/assets\/index-[^"']+\.css["']/i.test(joined)) {
+    throw new Error('Built dist/index.html stylesheet /assets/index-*.css was not preserved in <head>');
+  }
+  if (!/fonts\.googleapis\.com/i.test(joined)) {
+    throw new Error('Google Fonts stylesheet link was not preserved in <head>');
+  }
+
+  return joined;
 }
 
 function extractBodyScripts(templateHtml) {
