@@ -14,7 +14,7 @@ export const SARKARI_ARTICLES_CD: BlogArticle[] = [
     schemeScope: 'mixed',
     popularSarkari: true,
     title: 'Farmer Registry (AgriStack) क्या है? 11-अंकीय किसान आईडी (Farmer ID) कैसे बनाएँ?',
-    seoTitle: 'Farmer Registry (AgriStack) Farmer ID Registration, Status & Benefits | SAINIWALAA',
+    seoTitle: 'Farmer Registry (AgriStack) Farmer ID Guide | SAINIWALAA',
     seoDescription:
       'agristack.gov.in Farmer Registry से 11-अंकीय यूनिक Farmer ID कैसे बनाएं? जरूरी दस्तावेज़, राज्यवार पोर्टल, PM-KISAN से संबंध व स्टेटस चेक की पूरी हिंदी गाइड।',
     keywords: [
@@ -116,7 +116,7 @@ export const SARKARI_ARTICLES_CD: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: true,
     title: 'PM Kisan Samman Nidhi: किस्त स्टेटस, e-KYC, नया रजिस्ट्रेशन और PFMS गाइड',
-    seoTitle: 'PM Kisan Status Check, e-KYC, New Registration & Beneficiary List | SAINIWALAA',
+    seoTitle: 'PM Kisan Status Check, e-KYC & Beneficiary List | SAINIWALAA',
     seoDescription:
       'pmkisan.gov.in से पीएम किसान सम्मान निधि (₹6,000 सालाना) किस्त स्टेटस, Aadhaar e-KYC, नया किसान पंजीकरण और Land Seeding जांच कैसे करें? पूरी हिंदी गाइड।',
     keywords: [
@@ -219,9 +219,9 @@ export const SARKARI_ARTICLES_CD: BlogArticle[] = [
     schemeScope: 'mixed',
     popularSarkari: false,
     title: 'PM फसल बीमा योजना (PMFBY) व कृषि यंत्र अनुदान (SMAM) पोर्टल गाइड',
-    seoTitle: 'PM Fasal Bima Yojana (PMFBY) & Krishi Yantra Subsidy Portal Guide | SAINIWALAA',
+    seoTitle: 'PM Fasal Bima Yojana (PMFBY) & Krishi Subsidy | SAINIWALAA',
     seoDescription:
-      'pmfby.gov.in पर फसल बीमा प्रीमियम, आवेदन व क्लेम स्टेटस कैसे देखें? साथ ही agrimachinery.nic.in (SMAM) कृषि यंत्र सब्सिडी पोर्टल और तारबंदी योजना की वास्तविक जानकारी।',
+      'pmfby.gov.in पर PM फसल बीमा प्रीमियम, आवेदन व क्लेम स्टेटस कैसे देखें? agrimachinery.nic.in (SMAM) कृषि यंत्र सब्सिडी पोर्टल की पूरी हिंदी जानकारी।',
     keywords: [
       'PM Fasal Bima Yojana PMFBY',
       'Krishi Yantra Subsidy Portal',
@@ -325,7 +325,7 @@ export const SARKARI_ARTICLES_CD: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: true,
     title: 'NSP Scholarship: OTR रजिस्ट्रेशन, छात्रवृत्ति आवेदन व PFMS पेमेंट स्टेटस गाइड',
-    seoTitle: 'NSP Scholarship OTR Registration, Apply Online & PFMS Status Check | SAINIWALAA',
+    seoTitle: 'NSP Scholarship OTR Registration & PFMS Status | SAINIWALAA',
     seoDescription:
       'scholarships.gov.in पर National Scholarship Portal (NSP) OTR Registration कैसे करें? स्कूल-कॉलेज छात्रवृत्ति फॉर्म, बायोमेट्रिक नियम और PFMS भुगतान जांच गाइड।',
     keywords: [
@@ -427,9 +427,9 @@ export const SARKARI_ARTICLES_CD: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: false,
     title: 'AICTE सरस्वती, PM विद्या लक्ष्मी एजुकेशन लोन व DST INSPIRE छात्रवृत्ति गाइड',
-    seoTitle: 'AICTE Saraswati Scholarship, PM Vidya Lakshmi & DST INSPIRE Guide | SAINIWALAA',
+    seoTitle: 'AICTE Saraswati, PM Vidya Lakshmi & INSPIRE Guide | SAINIWALAA',
     seoDescription:
-      'उच्च शिक्षा और विज्ञान छात्राओं के लिए AICTE सरस्वती, PM Vidya Lakshmi पोर्टल (pmvidyalaxmi.co.in) व DST INSPIRE Scholarship (online-inspire.gov.in) की आधिकारिक जानकारी।',
+      'छात्राओं के लिए AICTE सरस्वती, शिक्षा लोन के लिए PM Vidya Lakshmi पोर्टल और विज्ञान छात्रों के लिए DST INSPIRE Scholarship की आधिकारिक हिंदी गाइड।',
     keywords: [
       'AICTE Saraswati Scholarship',
       'PM Vidya Lakshmi Education Loan',

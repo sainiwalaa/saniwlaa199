@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Crown, Menu } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { Crown, Menu, Shirt, Tag } from 'lucide-react';
 import { HeaderCategory } from '../types/deals';
 import { hasValidLink } from '../utils/productUtils';
 import { getCategoryPath } from '../utils/urlUtils';
@@ -7,6 +7,7 @@ import { getCategoryPath } from '../utils/urlUtils';
 interface CategoryNavProps {
   categories: string[];
   headerCategories?: HeaderCategory[];
+  categoryCounts?: Record<string, number>;
   selectedCategory: string;
   onSelectCategory: (cat: string) => void;
   onlyTopPicks: boolean;
@@ -16,13 +17,12 @@ interface CategoryNavProps {
 export const CategoryNav: React.FC<CategoryNavProps> = ({
   categories,
   headerCategories = [],
+  categoryCounts,
   selectedCategory,
   onSelectCategory,
   onlyTopPicks,
   onToggleTopPicks
 }) => {
-  const [failedIcons, setFailedIcons] = useState<Set<string>>(() => new Set());
-
   const headerMetaMap = useMemo(() => {
     const map = new Map<string, HeaderCategory>();
     headerCategories.forEach(item => {
@@ -34,6 +34,7 @@ export const CategoryNav: React.FC<CategoryNavProps> = ({
     return map;
   }, [headerCategories]);
 
+  const hasCounts = Boolean(categoryCounts && Object.keys(categoryCounts).length > 0);
   const isAllActive = !onlyTopPicks && selectedCategory === 'All';
 
   return (
@@ -109,15 +110,20 @@ export const CategoryNav: React.FC<CategoryNavProps> = ({
 
         {/* Dynamic Categories from Google Sheets */}
         {categories
-          .filter(category => category !== 'All')
+          .filter(category => {
+            if (category === 'All') return false;
+            if (!hasCounts) return true;
+            return (categoryCounts![category.trim().toLowerCase()] || 0) > 0;
+          })
           .map(category => {
             const isSelected = !onlyTopPicks && selectedCategory.toLowerCase() === category.toLowerCase();
             const meta = headerMetaMap.get(category.trim().toLowerCase());
             const textInfo = (meta?.TEXTINFO || '').trim();
             const iconUrl = (meta?.ICON || '').trim();
-            const validIcon = hasValidLink(iconUrl) && !failedIcons.has(iconUrl);
+            const validIcon = hasValidLink(iconUrl);
             const validPageLink = hasValidLink(meta?.PAGELINK);
             const categoryHref = getCategoryPath(category);
+            const CategoryDecorIcon = category.toLowerCase().includes('fashion') ? Shirt : Tag;
 
             return (
               <a
@@ -148,23 +154,16 @@ export const CategoryNav: React.FC<CategoryNavProps> = ({
                 }}
               >
                 {validIcon && (
-                  <img
-                    src={iconUrl}
-                    alt=""
+                  <CategoryDecorIcon
+                    size={14}
                     aria-hidden="true"
+                    color={isSelected ? '#fbbf24' : '#cbd5e1'}
                     style={{
                       width: '16px',
                       height: '16px',
-                      objectFit: 'contain',
+                      padding: '1px',
                       borderRadius: '3px',
                       flexShrink: 0
-                    }}
-                    onError={() => {
-                      setFailedIcons(prev => {
-                        const next = new Set(prev);
-                        next.add(iconUrl);
-                        return next;
-                      });
                     }}
                   />
                 )}

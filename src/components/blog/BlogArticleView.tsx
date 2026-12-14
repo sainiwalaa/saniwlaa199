@@ -34,6 +34,7 @@ interface BlogArticleViewProps {
   onOpenArticle: (slug: string) => void;
   onOpenResourcesIndex: () => void;
   onOpenSarkariKaam?: () => void;
+  onGoHomeDeals?: () => void;
 }
 
 export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
@@ -41,7 +42,8 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
   onBack,
   onOpenArticle,
   onOpenResourcesIndex,
-  onOpenSarkariKaam
+  onOpenSarkariKaam,
+  onGoHomeDeals
 }) => {
   const article = getBlogArticleBySlug(slug);
 
@@ -387,7 +389,7 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
             />
           </div>
 
-          <div style={{ padding: 'clamp(18px, 3vw, 38px)' }}>
+          <div className="blog-article-body">
             <div className="blog-article-prose">
               {/* Short Introduction */}
               <div
@@ -424,7 +426,7 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
                   }}
                 >
                   <AlertTriangle size={19} style={{ flexShrink: 0, marginTop: '2px', color: '#b45309' }} />
-                  <div>
+                  <div style={{ minWidth: 0, flex: 1 }}>
                     <strong>Affiliate Disclosure (पारदर्शिता सूचना):</strong> इस गाइड में Affiliate प्रोग्राम से जुड़े लिंक और जानकारी शामिल है। यदि कोई व्यक्ति Affiliate लिंक के माध्यम से खरीदारी करता है, तो पब्लिशर को कंपनी के तय नियमों के अनुसार कमीशन मिल सकता है—इससे खरीदार पर कोई अतिरिक्त शुल्क नहीं लगता।
                   </div>
                 </div>
@@ -602,7 +604,7 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
                                 marginTop: '9px'
                               }}
                             />
-                            <span>{bullet}</span>
+                            <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{bullet}</span>
                           </li>
                         ))}
                       </ul>
@@ -685,7 +687,7 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
                             >
                               {stIdx + 1}
                             </span>
-                            <span style={{ fontSize: '0.96rem', color: '#1e293b', lineHeight: 1.75 }}>
+                            <span style={{ fontSize: '0.96rem', color: '#1e293b', lineHeight: 1.75, minWidth: 0, overflowWrap: 'anywhere' }}>
                               {step}
                             </span>
                           </li>
@@ -729,7 +731,7 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
                         }}
                       >
                         <CheckCircle2 size={17} style={{ flexShrink: 0, marginTop: '4px' }} />
-                        <span>{tip}</span>
+                        <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{tip}</span>
                       </li>
                     ))}
                   </ul>
@@ -812,9 +814,9 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
                           padding: '15px 18px'
                         }}
                       >
-                        <div style={{ minWidth: 0, flex: '1 1 240px' }}>
+                        <div style={{ minWidth: 0, flex: '1 1 200px', maxWidth: '100%' }}>
                           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '4px' }}>
-                            <span style={{ fontSize: '0.98rem', fontWeight: 800, color: '#0f172a' }}>
+                            <span style={{ fontSize: '0.98rem', fontWeight: 800, color: '#0f172a', overflowWrap: 'anywhere' }}>
                               {link.label}
                             </span>
                             <span
@@ -1000,6 +1002,31 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
                     <BookOpen size={16} color="#d97706" />
                     <span>सभी ब्लॉग लेख देखें</span>
                   </a>
+                  <a
+                    href="/"
+                    onClick={(e) => {
+                      if (onGoHomeDeals) {
+                        e.preventDefault();
+                        onGoHomeDeals();
+                      }
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '7px',
+                      backgroundColor: '#f8fafc',
+                      border: '1px solid #cbd5e1',
+                      color: '#0f172a',
+                      padding: '11px 18px',
+                      borderRadius: '11px',
+                      fontSize: '0.88rem',
+                      fontWeight: 800,
+                      minHeight: '44px'
+                    }}
+                  >
+                    <span>SAINIWALAA Deals देखें</span>
+                    <ArrowRight size={15} />
+                  </a>
                 </div>
               </div>
             </div>
@@ -1046,7 +1073,7 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
                     }}
                   >
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#f8fafc', lineHeight: 1.35 }}>
+                      <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#f8fafc', lineHeight: 1.35, overflowWrap: 'anywhere' }}>
                         {link.label}
                       </div>
                       <span
@@ -1186,7 +1213,7 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
                     gap: '8px'
                   }}
                 >
-                  <span>{guide.title}</span>
+                  <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{guide.title}</span>
                   <ArrowRight size={14} color="#d97706" style={{ flexShrink: 0 }} />
                 </a>
               ))}
@@ -1228,11 +1255,39 @@ export const BlogArticleView: React.FC<BlogArticleViewProps> = ({
                 padding: '10px 14px',
                 borderRadius: '10px',
                 fontSize: '0.84rem',
-                fontWeight: 800
+                fontWeight: 800,
+                marginBottom: '8px'
               }}
             >
               <BookOpen size={15} />
               <span>पूरा ज्ञान ब्लॉग देखें</span>
+            </a>
+
+            <a
+              href="/"
+              onClick={(e) => {
+                if (onGoHomeDeals) {
+                  e.preventDefault();
+                  onGoHomeDeals();
+                }
+              }}
+              style={{
+                width: '100%',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '7px',
+                backgroundColor: '#ffffff',
+                border: '1px solid #f59e0b',
+                color: '#0f172a',
+                padding: '9px 14px',
+                borderRadius: '10px',
+                fontSize: '0.82rem',
+                fontWeight: 800
+              }}
+            >
+              <span>SAINIWALAA Deals होमपेज</span>
+              <ArrowRight size={14} />
             </a>
           </div>
         </aside>

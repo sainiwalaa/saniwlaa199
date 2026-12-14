@@ -86,25 +86,44 @@ export function useDeals(options: UseDealsOptions = {}) {
     : [];
   const initialCategories = hasInitialSnapshot ? buildCategoriesList(initialApiData) : ['All'];
 
-  const initialSelectedCategory = (() => {
-    if (hasInitialSnapshot && initialRoute.type === 'category') {
-      return (
-        findCategoryByUrlParam(initialCategories, initialRoute.param) ||
-        decodeRouteLabel(initialRoute.param) ||
-        'All'
-      );
-    }
-    return 'All';
-  })();
+  const initialMatchedCategory =
+    hasInitialSnapshot && initialRoute.type === 'category'
+      ? findCategoryByUrlParam(initialCategories, initialRoute.param)
+      : null;
+
+  const initialCategoryCount = initialMatchedCategory
+    ? initialVisibleProducts.filter(p =>
+        getCategories(p).some(c => c.trim().toLowerCase() === initialMatchedCategory.toLowerCase())
+      ).length
+    : 0;
+
+  const initialSelectedCategory =
+    initialMatchedCategory && initialCategoryCount > 0 ? initialMatchedCategory : 'All';
 
   const initialSelectedProduct =
     hasInitialSnapshot && initialRoute.type === 'product'
       ? findProductByUrlParam(initialVisibleProducts, initialRoute.param)
       : null;
 
+  const initialIsNotFound = (() => {
+    if (initialRoute.type === 'not-found') return true;
+    if (hasInitialSnapshot && initialRoute.type === 'product' && !initialSelectedProduct) return true;
+    if (
+      hasInitialSnapshot &&
+      initialRoute.type === 'category' &&
+      (!initialMatchedCategory || initialCategoryCount === 0)
+    ) {
+      return true;
+    }
+    return false;
+  })();
+
   const hasDataRef = useRef<boolean>(hasInitialSnapshot);
   const pendingRouteRef = useRef<AppRoute | null>(
-    !hasInitialSnapshot && initialRoute.type !== 'page' && initialRoute.type !== 'home'
+    !hasInitialSnapshot &&
+      initialRoute.type !== 'page' &&
+      initialRoute.type !== 'home' &&
+      initialRoute.type !== 'not-found'
       ? initialRoute
       : null
   );
@@ -113,6 +132,7 @@ export function useDeals(options: UseDealsOptions = {}) {
   const [isLoading, setIsLoading] = useState<boolean>(!hasInitialSnapshot);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [isNotFoundRoute, setIsNotFoundRoute] = useState<boolean>(initialIsNotFound);
 
   // Filters & State
   const [searchQuery, setSearchQueryState] = useState('');
@@ -185,6 +205,9 @@ export function useDeals(options: UseDealsOptions = {}) {
       const currentRoute = parseRouteFromPathname(window.location.pathname);
       if (currentRoute.type === 'home') {
         const queryFilters = parseQueryFilterParams(window.location.search);
+        if (queryFilters.query) {
+          setSearchQueryState(queryFilters.query);
+        }
         if (queryFilters.store) {
           const normalized = normalizeMarket(queryFilters.store);
           if (normalized && normalized !== 'Online') {
@@ -254,6 +277,17 @@ export function useDeals(options: UseDealsOptions = {}) {
     return ['All', ...ordered, ...extra];
   }, [headerCategories, allProducts]);
 
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    allProducts.forEach(p => {
+      getCategories(p).forEach(cat => {
+        const key = cat.trim().toLowerCase();
+        if (key) counts[key] = (counts[key] || 0) + 1;
+      });
+    });
+    return counts;
+  }, [allProducts]);
+
   const marketCounts = useMemo(() => {
     const counts: Record<string, number> = {
       All: allProducts.length
@@ -293,24 +327,27 @@ export function useDeals(options: UseDealsOptions = {}) {
       if (matched) {
         const idx = Math.max(0, allProducts.indexOf(matched));
         setSelectedProductState(matched);
+        setIsNotFoundRoute(false);
         navigateToPath(getProductPath(matched, idx), true);
       } else if (allProducts.length > 0) {
-        navigateToPath('/', true);
+        setSelectedProductState(null);
+        setIsNotFoundRoute(true);
       }
     } else if (route.type === 'category') {
       const matched = findCategoryByUrlParam(categories, route.param);
-      if (matched) {
+      const matchedCount = matched ? categoryCounts[matched.trim().toLowerCase()] || 0 : 0;
+      if (matched && matchedCount > 0) {
         setSelectedCategoryState(matched);
+        setIsNotFoundRoute(false);
+      } else if (allProducts.length > 0) {
+        setSelectedCategoryState('All');
+        setIsNotFoundRoute(true);
       } else {
         const readable = decodeRouteLabel(route.param);
-        if (readable) {
-          setSelectedCategoryState(readable);
-        } else {
-          navigateToPath('/', true);
-        }
+        setSelectedCategoryState(readable || 'All');
       }
     }
-  }, [isLoading, allProducts, categories]);
+  }, [isLoading, allProducts, categories, categoryCounts]);
 
   // Keep selectedProduct synced if apiData refreshes while modal is open
   useEffect(() => {
@@ -329,33 +366,48 @@ export function useDeals(options: UseDealsOptions = {}) {
       const route = parseRouteFromPathname(window.location.pathname);
       setSelectedFooterPage(null);
 
-      if (route.type === 'page') {
+      if (route.type === 'not-found') {
+        setActiveInfoPage(null);
+        setSelectedProductState(null);
+        setSelectedCategoryState('All');
+        setIsNotFoundRoute(true);
+      } else if (route.type === 'page') {
         setActiveInfoPage(route.slug);
         setSelectedProductState(null);
         setOnlyTopPicksState(false);
         setOnlyWishlistState(false);
         setSelectedCategoryState('All');
+        setIsNotFoundRoute(false);
       } else if (route.type === 'product') {
         setActiveInfoPage(null);
         const matched = findProductByUrlParam(allProducts, route.param);
         setSelectedProductState(matched);
+        setIsNotFoundRoute(allProducts.length > 0 && !matched);
       } else if (route.type === 'category') {
         setActiveInfoPage(null);
         setSelectedProductState(null);
         setOnlyTopPicksState(false);
         setOnlyWishlistState(false);
         const matched = findCategoryByUrlParam(categories, route.param);
-        setSelectedCategoryState(matched || decodeRouteLabel(route.param) || 'All');
+        const matchedCount = matched ? categoryCounts[matched.trim().toLowerCase()] || 0 : 0;
+        if (matched && matchedCount > 0) {
+          setSelectedCategoryState(matched);
+          setIsNotFoundRoute(false);
+        } else {
+          setSelectedCategoryState('All');
+          setIsNotFoundRoute(allProducts.length > 0);
+        }
       } else {
         setActiveInfoPage(null);
         setSelectedProductState(null);
         setSelectedCategoryState('All');
+        setIsNotFoundRoute(false);
       }
     };
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [allProducts, categories]);
+  }, [allProducts, categories, categoryCounts]);
 
   // Filtered & Ranked Products
   const filteredProducts = useMemo(() => {
@@ -401,6 +453,7 @@ export function useDeals(options: UseDealsOptions = {}) {
 
   const setSearchQuery = useCallback(
     (q: string) => {
+      setIsNotFoundRoute(false);
       if (q.trim().length > 0 && activeInfoPage) {
         setActiveInfoPage(null);
         navigateToPath('/');
@@ -412,6 +465,7 @@ export function useDeals(options: UseDealsOptions = {}) {
 
   const setSelectedMarket = useCallback(
     (market: string) => {
+      setIsNotFoundRoute(false);
       if (activeInfoPage) {
         setActiveInfoPage(null);
         navigateToPath('/');
@@ -423,6 +477,7 @@ export function useDeals(options: UseDealsOptions = {}) {
 
   const setOnlyTopPicks = useCallback(
     (val: boolean) => {
+      setIsNotFoundRoute(false);
       if (activeInfoPage) {
         setActiveInfoPage(null);
         navigateToPath('/');
@@ -434,6 +489,7 @@ export function useDeals(options: UseDealsOptions = {}) {
 
   const setOnlyWishlist = useCallback(
     (val: boolean) => {
+      setIsNotFoundRoute(false);
       if (activeInfoPage) {
         setActiveInfoPage(null);
         navigateToPath('/');
@@ -444,6 +500,7 @@ export function useDeals(options: UseDealsOptions = {}) {
   );
 
   const setSelectedCategory = useCallback((cat: string) => {
+    setIsNotFoundRoute(false);
     setActiveInfoPage(null);
     setSelectedProductState(null);
     setSelectedCategoryState(cat);
@@ -452,6 +509,7 @@ export function useDeals(options: UseDealsOptions = {}) {
 
   const setSelectedProduct = useCallback(
     (product: Product | null) => {
+      setIsNotFoundRoute(false);
       if (product) {
         const directIdx = allProducts.indexOf(product);
         const idx = directIdx >= 0 ? directIdx : 0;
@@ -467,6 +525,7 @@ export function useDeals(options: UseDealsOptions = {}) {
   );
 
   const navigateToInfoPage = useCallback((slug: InfoPageSlug) => {
+    setIsNotFoundRoute(false);
     setSearchQueryState('');
     setSelectedCategoryState('All');
     setSelectedMarketState('All');
@@ -481,6 +540,7 @@ export function useDeals(options: UseDealsOptions = {}) {
   }, []);
 
   const resetFilters = useCallback(() => {
+    setIsNotFoundRoute(false);
     setSearchQueryState('');
     setSelectedCategoryState('All');
     setSelectedMarketState('All');
@@ -519,9 +579,11 @@ export function useDeals(options: UseDealsOptions = {}) {
     headerCategories,
     footerPages,
     categories,
+    categoryCounts,
     liveMarkets,
     marketCounts,
     isKnownCategory,
+    isNotFoundRoute,
     // Filters
     searchQuery,
     setSearchQuery,

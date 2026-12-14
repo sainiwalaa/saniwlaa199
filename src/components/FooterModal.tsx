@@ -41,6 +41,7 @@ export const FooterModal: React.FC<FooterModalProps> = ({ page, onClose }) => {
     >
       <div
         onClick={(e) => e.stopPropagation()}
+        className="product-modal-body"
         style={{
           backgroundColor: '#ffffff',
           borderRadius: '20px',
@@ -48,12 +49,11 @@ export const FooterModal: React.FC<FooterModalProps> = ({ page, onClose }) => {
           maxWidth: '520px',
           maxHeight: '85vh',
           overflowY: 'auto',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-          padding: '24px'
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
             <div style={{
               width: '32px',
               height: '32px',
@@ -62,14 +62,16 @@ export const FooterModal: React.FC<FooterModalProps> = ({ page, onClose }) => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#B45309'
+              color: '#B45309',
+              flexShrink: 0
             }}>
               <Info size={18} />
             </div>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800 }}>{page['PAGE NAME']}</h3>
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, overflowWrap: 'anywhere' }}>{page['PAGE NAME']}</h3>
           </div>
           <button
             onClick={onClose}
+            aria-label="Close modal"
             style={{
               width: '32px',
               height: '32px',
@@ -78,14 +80,15 @@ export const FooterModal: React.FC<FooterModalProps> = ({ page, onClose }) => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#64748b'
+              color: '#64748b',
+              flexShrink: 0
             }}
           >
             <X size={18} />
           </button>
         </div>
 
-        <div style={{ fontSize: '0.9rem', color: '#475569', lineHeight: 1.7, whiteSpace: 'pre-line' }}>
+        <div style={{ fontSize: '0.9rem', color: '#475569', lineHeight: 1.7, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
           {page.CONTENT}
         </div>
       </div>

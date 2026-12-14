@@ -87,7 +87,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <img
             src={product.IMAGE}
             alt={product.NAME || 'Product'}
-            style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '14px' }}
+            className="product-card-img"
+            style={{ width: '100%', height: '100%', objectFit: 'contain' }}
             loading="lazy"
             decoding="async"
             onError={() => setImgError(true)}
@@ -107,40 +108,38 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         )}
 
         {/* Marketplace Tag (Top Left) */}
-        <div style={{
-          position: 'absolute',
-          top: '10px',
-          left: '10px',
-          backgroundColor: getMarketColor(market),
-          color: '#ffffff',
-          fontSize: '0.64rem',
-          fontWeight: 800,
-          letterSpacing: '0.4px',
-          textTransform: 'uppercase',
-          padding: '3px 8px',
-          borderRadius: '6px',
-          boxShadow: '0 2px 5px rgba(0,0,0,0.12)'
-        }}>
+        <div
+          className="product-card-market-badge"
+          style={{
+            position: 'absolute',
+            backgroundColor: getMarketColor(market),
+            color: '#ffffff',
+            fontWeight: 800,
+            letterSpacing: '0.4px',
+            textTransform: 'uppercase',
+            borderRadius: '6px',
+            boxShadow: '0 2px 5px rgba(0,0,0,0.12)'
+          }}
+        >
           {market}
         </div>
 
         {/* TOP PICK Badge (Bottom Left) */}
         {top && (
-          <div style={{
-            position: 'absolute',
-            bottom: '10px',
-            left: '10px',
-            background: 'linear-gradient(90deg, #F59E0B, #E11D48)',
-            color: '#ffffff',
-            fontSize: '0.64rem',
-            fontWeight: 800,
-            padding: '3px 8px',
-            borderRadius: '6px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '3px',
-            boxShadow: '0 2px 6px rgba(0,0,0,0.15)'
-          }}>
+          <div
+            className="product-card-top-badge"
+            style={{
+              position: 'absolute',
+              background: 'linear-gradient(90deg, #F59E0B, #E11D48)',
+              color: '#ffffff',
+              fontWeight: 800,
+              borderRadius: '6px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '3px',
+              boxShadow: '0 2px 6px rgba(0,0,0,0.15)'
+            }}
+          >
             <Sparkles size={10} /> TOP PICK
           </div>
         )}
@@ -148,6 +147,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         {/* Wishlist Button (Top Right) */}
         <button
           type="button"
+          className="product-card-wishlist-btn"
           onClick={(e) => {
             e.stopPropagation();
             onToggleWishlist();
@@ -156,10 +156,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           title="Save to Wishlist"
           style={{
             position: 'absolute',
-            top: '10px',
-            right: '10px',
-            width: '32px',
-            height: '32px',
             borderRadius: '50%',
             backgroundColor: 'rgba(255, 255, 255, 0.96)',
             border: '1px solid #e2e8f0',
@@ -178,10 +174,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       </div>
 
       {/* Card Content */}
-      <div style={{ padding: '10px 11px 11px', display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
+      <div className="product-card-body" style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
         {/* Rating and Custom Sheet Badge */}
         {(rating !== null || Boolean(product.BADGE)) && (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', marginBottom: '5px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px', marginBottom: '5px', minWidth: 0 }}>
             {rating !== null ? (
               <div style={{
                 display: 'inline-flex',
@@ -219,7 +215,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         )}
 
         {/* Product Name */}
-        <h3 style={{
+        <h3 className="product-card-title" style={{
           fontSize: '0.8rem',
           fontWeight: 600,
           color: 'var(--color-text-main)',

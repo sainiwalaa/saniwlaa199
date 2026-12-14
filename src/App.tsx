@@ -86,6 +86,7 @@ import { AlertCircle } from 'lucide-react';
 
 interface DealsWorkspaceProps {
   onNavigateResources: () => void;
+  onNavigateSarkariKaam: () => void;
   initialApiData?: ApiResponse | null;
   initialPathname?: string;
 }
@@ -98,6 +99,7 @@ const DEFAULT_ACTIVITY_STATS: SiteActivityStats = {
 
 const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
   onNavigateResources,
+  onNavigateSarkariKaam,
   initialApiData = null,
   initialPathname
 }) => {
@@ -115,9 +117,11 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
     headerCategories,
     footerPages,
     categories,
+    categoryCounts,
     liveMarkets,
     marketCounts,
     isKnownCategory,
+    isNotFoundRoute,
     searchQuery,
     setSearchQuery,
     selectedCategory,
@@ -144,6 +148,9 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [activityStats, setActivityStats] = useState<SiteActivityStats>(DEFAULT_ACTIVITY_STATS);
+  const [isDirectProductLanding, setIsDirectProductLanding] = useState<boolean>(() =>
+    parseRouteFromPathname(initialPathname ?? (typeof window !== 'undefined' ? window.location.pathname : '/')).type === 'product'
+  );
 
   useEffect(() => {
     setActivityStats(recordSessionVisit());
@@ -200,6 +207,7 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
       filteredCount: filteredProducts.length,
       isLoading,
       isKnownCategory,
+      isNotFound: isNotFoundRoute,
       fallbackImage: heroItems.find(h => h.IMAGE && h.IMAGE.trim())?.IMAGE
     });
   }, [
@@ -215,10 +223,12 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
     filteredProducts.length,
     isLoading,
     isKnownCategory,
+    isNotFoundRoute,
     heroItems
   ]);
 
   const handleLogoClick = () => {
+    setIsDirectProductLanding(false);
     resetFilters();
     setSelectedFooterPage(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -262,9 +272,9 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', width: '100%', maxWidth: '100%' }}>
       {/* Unified Sticky Header + Dark Category Navigation */}
-      <div style={{ position: 'sticky', top: 0, zIndex: 40, boxShadow: '0 4px 20px rgba(15, 23, 42, 0.16)' }}>
+      <div style={{ position: 'sticky', top: 0, zIndex: 40, width: '100%', maxWidth: '100%', minWidth: 0, boxShadow: '0 4px 20px rgba(15, 23, 42, 0.16)' }}>
         <Header
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -280,10 +290,17 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
         <CategoryNav
           categories={categories}
           headerCategories={headerCategories}
+          categoryCounts={categoryCounts}
           selectedCategory={selectedCategory}
-          onSelectCategory={setSelectedCategory}
+          onSelectCategory={(cat) => {
+            setIsDirectProductLanding(false);
+            setSelectedCategory(cat);
+          }}
           onlyTopPicks={onlyTopPicks}
-          onToggleTopPicks={() => setOnlyTopPicks(!onlyTopPicks)}
+          onToggleTopPicks={() => {
+            setIsDirectProductLanding(false);
+            setOnlyTopPicks(!onlyTopPicks);
+          }}
         />
       </div>
 
@@ -297,6 +314,8 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            flexWrap: 'wrap',
+            textAlign: 'center',
             gap: '8px',
             fontSize: '0.85rem',
             borderBottom: '1px solid #FDE68A'
@@ -315,8 +334,8 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
       )}
 
       {/* Main Content Area */}
-      <main style={{ flexGrow: 1 }}>
-        {!(activeInfoPage && !isFiltering) && !isLoading && (
+      <main style={{ flexGrow: 1, minWidth: 0, width: '100%' }}>
+        {!(activeInfoPage && !isFiltering) && !isNotFoundRoute && !isLoading && (
           <StoreFilterBar
             selectedMarket={selectedMarket}
             onSelectMarket={setSelectedMarket}
@@ -335,9 +354,146 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
           />
         ) : isLoading ? (
           <LoadingSkeleton />
+        ) : isNotFoundRoute && !isFiltering && !selectedProduct ? (
+          <section
+            aria-label="Page not found"
+            className="deals-section-outer"
+            style={{ margin: '32px auto', maxWidth: '720px' }}
+          >
+            <div
+              style={{
+                backgroundColor: '#ffffff',
+                border: '1px solid var(--color-border)',
+                borderRadius: '18px',
+                padding: '36px 24px',
+                textAlign: 'center',
+                boxShadow: '0 8px 24px rgba(15, 23, 42, 0.05)'
+              }}
+            >
+              <div
+                style={{
+                  display: 'inline-block',
+                  backgroundColor: '#FEF3C7',
+                  color: '#B45309',
+                  fontSize: '0.78rem',
+                  fontWeight: 800,
+                  padding: '4px 12px',
+                  borderRadius: '999px',
+                  marginBottom: '12px'
+                }}
+              >
+                404 ERROR
+              </div>
+              <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#0f172a', marginBottom: '10px' }}>
+                Page Not Found
+              </h1>
+              <p style={{ fontSize: '0.92rem', color: '#475569', lineHeight: 1.65, marginBottom: '22px' }}>
+                The deal, category, or page URL you requested could not be found or is no longer active.
+              </p>
+              <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                <a
+                  href="/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleLogoClick();
+                  }}
+                  style={{
+                    backgroundColor: '#0f172a',
+                    color: '#fbbf24',
+                    padding: '10px 18px',
+                    borderRadius: '10px',
+                    fontWeight: 800,
+                    fontSize: '0.86rem',
+                    textDecoration: 'none'
+                  }}
+                >
+                  Explore All Deals
+                </a>
+                <a
+                  href={getResourcesPath()}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigateResources();
+                  }}
+                  style={{
+                    backgroundColor: '#fffbeb',
+                    border: '1px solid #fcd34d',
+                    color: '#92400e',
+                    padding: '10px 18px',
+                    borderRadius: '10px',
+                    fontWeight: 800,
+                    fontSize: '0.86rem',
+                    textDecoration: 'none'
+                  }}
+                >
+                  Blog &amp; Useful Websites
+                </a>
+                <a
+                  href={getSarkariKaamPath()}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigateSarkariKaam();
+                  }}
+                  style={{
+                    backgroundColor: '#f0fdfa',
+                    border: '1px solid #5eead4',
+                    color: '#0f766e',
+                    padding: '10px 18px',
+                    borderRadius: '10px',
+                    fontWeight: 800,
+                    fontSize: '0.86rem',
+                    textDecoration: 'none'
+                  }}
+                >
+                  Sarkari Kaam Portal
+                </a>
+              </div>
+            </div>
+          </section>
+        ) : isDirectProductLanding && selectedProduct && !isFiltering ? (
+          <section
+            aria-label="Product deal context"
+            className="deals-section-outer"
+            style={{ margin: '20px auto 32px', maxWidth: '820px' }}
+          >
+            <div
+              style={{
+                backgroundColor: '#ffffff',
+                border: '1px solid var(--color-border)',
+                borderRadius: '16px',
+                padding: '24px',
+                textAlign: 'center',
+                boxShadow: '0 4px 14px rgba(15, 23, 42, 0.04)'
+              }}
+            >
+              <p style={{ fontSize: '0.9rem', color: '#475569', marginBottom: '12px', fontWeight: 600 }}>
+                Viewing verified product deal on SAINIWALAA Deals
+              </p>
+              <a
+                href="/"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setIsDirectProductLanding(false);
+                  setSelectedProduct(null);
+                }}
+                style={{
+                  display: 'inline-block',
+                  backgroundColor: '#0f172a',
+                  color: '#fbbf24',
+                  padding: '9px 18px',
+                  borderRadius: '10px',
+                  fontWeight: 800,
+                  fontSize: '0.84rem',
+                  textDecoration: 'none'
+                }}
+              >
+                Explore All {allProducts.length} Live Deals
+              </a>
+            </div>
+          </section>
         ) : isFiltering ? (
           /* Active Search / Category / Store Filter Results View */
-          <div style={{ maxWidth: '1440px', margin: '12px auto 28px', padding: '0 16px' }}>
+          <div className="deals-section-outer" style={{ margin: '12px auto 28px', minWidth: 0, width: '100%' }}>
             {showCategoryIntro && (
               <CategoryIntroBanner
                 category={selectedCategory}
@@ -350,11 +506,11 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
 
             {/* Original White Results Header Card */}
             <div
+              className="deals-results-header"
               style={{
                 backgroundColor: '#ffffff',
                 border: '1px solid var(--color-border)',
                 borderRadius: '14px',
-                padding: '16px 20px',
                 marginBottom: '18px',
                 boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
                 display: 'flex',
@@ -364,9 +520,9 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
                 gap: '14px'
               }}
             >
-              <div>
+              <div style={{ minWidth: 0, maxWidth: '100%' }}>
                 {/* Breadcrumb */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', color: '#64748b', marginBottom: '4px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px', fontSize: '0.76rem', color: '#64748b', marginBottom: '4px' }}>
                   <button
                     type="button"
                     onClick={handleLogoClick}
@@ -390,16 +546,16 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
                 </div>
 
                 {!showCategoryIntro && !selectedProduct ? (
-                  <h1 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.25 }}>
+                  <h1 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.25, overflowWrap: 'anywhere' }}>
                     {getFilteredHeading()}
                   </h1>
                 ) : (
-                  <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.25 }}>
+                  <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.25, overflowWrap: 'anywhere' }}>
                     {getFilteredHeading()}
                   </h2>
                 )}
 
-                <p style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                <p style={{ fontSize: '0.82rem', color: 'var(--color-text-muted)', marginTop: '2px', overflowWrap: 'anywhere' }}>
                   Showing <strong>{filteredProducts.length}</strong> verified{' '}
                   {filteredProducts.length === 1 ? 'deal' : 'deals'}
                   {selectedMarket !== 'All' ? ` from ${selectedMarket}` : ''}
@@ -408,7 +564,7 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
               </div>
 
               {/* Sort Dropdown & Clear Filters */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', maxWidth: '100%' }}>
                 <label
                   htmlFor="filtered-sort-select"
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', color: '#64748b', fontWeight: 600 }}
@@ -427,7 +583,9 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
                       fontSize: '0.82rem',
                       fontWeight: 700,
                       outline: 'none',
-                      cursor: 'pointer'
+                      cursor: 'pointer',
+                      minWidth: 0,
+                      maxWidth: '100%'
                     }}
                   >
                     {sortOptions.map(opt => (
@@ -545,13 +703,13 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
             )}
 
             {/* 5. Main Product Discovery Grid (6 Columns Desktop) */}
-            <div id="explore-deals" style={{ maxWidth: '1440px', margin: '26px auto 20px', padding: '0 16px' }}>
+            <div id="explore-deals" className="deals-section-outer" style={{ margin: '26px auto 20px', minWidth: 0, width: '100%' }}>
               <div
+                className="deals-results-header"
                 style={{
                   backgroundColor: '#ffffff',
                   border: '1px solid var(--color-border)',
                   borderRadius: '14px',
-                  padding: '16px 20px',
                   marginBottom: '18px',
                   boxShadow: '0 2px 8px rgba(15, 23, 42, 0.03)',
                   display: 'flex',
@@ -561,7 +719,7 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
                   gap: '12px'
                 }}
               >
-                <div>
+                <div style={{ minWidth: 0, maxWidth: '100%' }}>
                   {!selectedProduct ? (
                     <h1 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#0f172a' }}>
                       Explore All Deals
@@ -578,7 +736,7 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
 
                 <label
                   htmlFor="home-sort-select"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', color: '#64748b', fontWeight: 600 }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '0.82rem', color: '#64748b', fontWeight: 600, maxWidth: '100%' }}
                 >
                   <span>Sort:</span>
                   <select
@@ -594,7 +752,9 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
                       fontSize: '0.82rem',
                       fontWeight: 700,
                       outline: 'none',
-                      cursor: 'pointer'
+                      cursor: 'pointer',
+                      minWidth: 0,
+                      maxWidth: '100%'
                     }}
                   >
                     {sortOptions.map(opt => (
@@ -633,13 +793,21 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
       <ProductDetailModal
         product={selectedProduct}
         productIndex={selectedProductIndex}
-        onClose={() => setSelectedProduct(null)}
+        allProducts={allProducts}
+        onClose={() => {
+          setIsDirectProductLanding(false);
+          setSelectedProduct(null);
+        }}
         isWishlisted={selectedProductId ? wishlist.has(selectedProductId) : false}
         onToggleWishlist={() => {
           if (selectedProductId) toggleWishlist(selectedProductId);
         }}
         onAffiliateClick={handleAffiliateClick}
-        onSelectCategory={setSelectedCategory}
+        onSelectCategory={(cat) => {
+          setIsDirectProductLanding(false);
+          setSelectedCategory(cat);
+        }}
+        onSelectProduct={handleOpenProduct}
       />
 
       {/* Legal & About Footer Page Modal */}
@@ -654,13 +822,14 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
         onSelectPage={setSelectedFooterPage}
         onNavigateInfoPage={navigateToInfoPage}
         onNavigateResources={onNavigateResources}
+        onNavigateSarkariKaam={onNavigateSarkariKaam}
         onSelectMarket={setSelectedMarket}
         activityStats={activityStats}
       />
 
       {/* Mobile Bottom Navigation */}
       <MobileBottomNav
-        isHomeActive={!isFiltering && !activeInfoPage}
+        isHomeActive={!isFiltering && !activeInfoPage && !isNotFoundRoute}
         onlyTopPicks={onlyTopPicks}
         onlyWishlist={onlyWishlist}
         wishlistCount={wishlist.size}
@@ -782,12 +951,14 @@ export const App: React.FC<AppProps> = ({
       <Suspense fallback={blogFallback}>
         <BlogLayoutShell
           onBack={handleBlogBack}
+          onGoHomeDeals={navigateToDealsHome}
           onOpenResources={navigateToResources}
           onOpenSarkariKaam={navigateToSarkariKaam}
         >
           <BlogHomeView
             onOpenArticle={navigateToBlogArticle}
             onOpenSarkariKaam={navigateToSarkariKaam}
+            onGoHomeDeals={navigateToDealsHome}
           />
         </BlogLayoutShell>
       </Suspense>
@@ -799,6 +970,7 @@ export const App: React.FC<AppProps> = ({
       <Suspense fallback={blogFallback}>
         <BlogLayoutShell
           onBack={handleBlogBack}
+          onGoHomeDeals={navigateToDealsHome}
           onOpenResources={navigateToResources}
           onOpenSarkariKaam={navigateToSarkariKaam}
         >
@@ -817,6 +989,7 @@ export const App: React.FC<AppProps> = ({
       <Suspense fallback={blogFallback}>
         <BlogLayoutShell
           onBack={handleBlogBack}
+          onGoHomeDeals={navigateToDealsHome}
           onOpenResources={navigateToResources}
           onOpenSarkariKaam={navigateToSarkariKaam}
         >
@@ -826,6 +999,7 @@ export const App: React.FC<AppProps> = ({
             onOpenArticle={navigateToBlogArticle}
             onOpenResourcesIndex={navigateToResources}
             onOpenSarkariKaam={navigateToSarkariKaam}
+            onGoHomeDeals={navigateToDealsHome}
           />
         </BlogLayoutShell>
       </Suspense>
@@ -835,6 +1009,7 @@ export const App: React.FC<AppProps> = ({
   return (
     <DealsWorkspace
       onNavigateResources={navigateToResources}
+      onNavigateSarkariKaam={navigateToSarkariKaam}
       initialApiData={initialApiData}
       initialPathname={resolvedInitialPath}
     />

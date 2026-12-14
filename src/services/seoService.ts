@@ -11,7 +11,13 @@ import {
   getSarkariKaamPath,
   SITE_ORIGIN
 } from '../utils/urlUtils';
-import { upsertCanonical, upsertJsonLd, upsertMeta } from './dealsSeoService';
+import {
+  buildOrganizationJsonLd,
+  buildWebSiteJsonLd,
+  upsertCanonical,
+  upsertJsonLd,
+  upsertMeta
+} from './dealsSeoService';
 
 export { updateDocumentSeo } from './dealsSeoService';
 
@@ -22,7 +28,7 @@ export function updateBlogIndexSeo(): void {
   const canonicalUrl = `${SITE_ORIGIN}${getResourcesPath()}`;
   const title = blogIndexSeo.title;
   const description = blogIndexSeo.description;
-  const ogImage = `${SITE_ORIGIN}/blog/rajasthan-sso-id.svg`;
+  const ogImage = `${SITE_ORIGIN}/og-deals-banner.png`;
   const hasUrlQueryParams =
     typeof window !== 'undefined' && window.location.search.trim().length > 1;
 
@@ -52,17 +58,8 @@ export function updateBlogIndexSeo(): void {
   upsertJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
-      {
-        '@type': 'Organization',
-        name: 'SAINIWALAA Deals',
-        url: `${SITE_ORIGIN}/`,
-        logo: `${SITE_ORIGIN}/favicon.svg`
-      },
-      {
-        '@type': 'WebSite',
-        name: 'SAINIWALAA Deals',
-        url: `${SITE_ORIGIN}/`
-      },
+      buildOrganizationJsonLd(),
+      buildWebSiteJsonLd(),
       {
         '@type': 'Blog',
         name: 'SAINIWALAA हिंदी ज्ञान ब्लॉग और उपयोगी वेबसाइट्स',
@@ -109,7 +106,7 @@ export function updateSarkariKaamHubSeo(): void {
   const canonicalUrl = `${SITE_ORIGIN}${getSarkariKaamPath()}`;
   const title = sarkariHubSeo.title;
   const description = sarkariHubSeo.description;
-  const ogImage = `${SITE_ORIGIN}/blog/sarkari-kaam-hub.svg`;
+  const ogImage = `${SITE_ORIGIN}/og-deals-banner.png`;
   const hasUrlQueryParams =
     typeof window !== 'undefined' && window.location.search.trim().length > 1;
 
@@ -139,17 +136,8 @@ export function updateSarkariKaamHubSeo(): void {
   upsertJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
-      {
-        '@type': 'Organization',
-        name: 'SAINIWALAA Deals',
-        url: `${SITE_ORIGIN}/`,
-        logo: `${SITE_ORIGIN}/favicon.svg`
-      },
-      {
-        '@type': 'WebSite',
-        name: 'SAINIWALAA Deals',
-        url: `${SITE_ORIGIN}/`
-      },
+      buildOrganizationJsonLd(),
+      buildWebSiteJsonLd(),
       {
         '@type': 'CollectionPage',
         name: 'Sarkari Kaam – सरकारी काम और Online Citizen Services',
@@ -199,19 +187,18 @@ export function updateBlogArticleSeo(article: BlogArticle | undefined | null): v
   document.documentElement.lang = 'hi';
 
   if (!article) {
-    const fallbackUrl = `${SITE_ORIGIN}${getResourcesPath()}`;
     const title = 'लेख नहीं मिला – SAINIWALAA ज्ञान ब्लॉग';
     const description = 'यह ब्लॉग लेख उपलब्ध नहीं है। SAINIWALAA ज्ञान ब्लॉग पर अन्य उपयोगी हिंदी गाइड पढ़ें।';
 
     document.title = title;
-    upsertCanonical(fallbackUrl);
+    upsertCanonical(null);
     upsertMeta('name', 'description', description);
     upsertMeta('name', 'keywords', null);
-    upsertMeta('name', 'robots', 'noindex, follow');
+    upsertMeta('name', 'robots', 'noindex, nofollow');
     upsertMeta('property', 'og:type', 'website');
     upsertMeta('property', 'og:title', title);
     upsertMeta('property', 'og:description', description);
-    upsertMeta('property', 'og:url', fallbackUrl);
+    upsertMeta('property', 'og:url', null);
     upsertMeta('property', 'og:image', null);
     upsertMeta('property', 'product:price:amount', null);
     upsertMeta('property', 'product:price:currency', null);
@@ -221,19 +208,7 @@ export function updateBlogArticleSeo(article: BlogArticle | undefined | null): v
     upsertMeta('name', 'twitter:image', null);
     upsertJsonLd({
       '@context': 'https://schema.org',
-      '@graph': [
-        {
-          '@type': 'Organization',
-          name: 'SAINIWALAA Deals',
-          url: `${SITE_ORIGIN}/`,
-          logo: `${SITE_ORIGIN}/favicon.svg`
-        },
-        {
-          '@type': 'WebSite',
-          name: 'SAINIWALAA Deals',
-          url: `${SITE_ORIGIN}/`
-        }
-      ]
+      '@graph': [buildOrganizationJsonLd(), buildWebSiteJsonLd()]
     });
     return;
   }
@@ -305,12 +280,8 @@ export function updateBlogArticleSeo(article: BlogArticle | undefined | null): v
   }
 
   const graphNodes: Record<string, unknown>[] = [
-    {
-      '@type': 'Organization',
-      name: 'SAINIWALAA Deals',
-      url: `${SITE_ORIGIN}/`,
-      logo: `${SITE_ORIGIN}/favicon.svg`
-    },
+    buildOrganizationJsonLd(),
+    buildWebSiteJsonLd(),
     {
       '@type': 'Article',
       headline: article.title,
@@ -334,7 +305,7 @@ export function updateBlogArticleSeo(article: BlogArticle | undefined | null): v
         name: 'SAINIWALAA Deals',
         logo: {
           '@type': 'ImageObject',
-          url: `${SITE_ORIGIN}/favicon.svg`
+          url: `${SITE_ORIGIN}/logo-512.png`
         }
       }
     },

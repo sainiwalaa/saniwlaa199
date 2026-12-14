@@ -224,12 +224,13 @@ export async function renderSsrRoute(
           c => c !== 'All' && c.toLowerCase() === resolvedCat.toLowerCase()
         );
         const matching = filterAndRankProducts(visibleProducts, '', resolvedCat, 'All', 'smart', false);
+        const isEmptyOrUnknownCat = !isKnownCategory || matching.length === 0;
         updateDocumentSeo({
           selectedProduct: null,
           selectedProductIndex: 0,
           allProducts: visibleProducts,
           activeInfoPage: null,
-          selectedCategory: resolvedCat,
+          selectedCategory: isEmptyOrUnknownCat ? 'All' : resolvedCat,
           selectedMarket: 'All',
           searchQuery: '',
           onlyTopPicks: false,
@@ -237,6 +238,7 @@ export async function renderSsrRoute(
           filteredCount: matching.length,
           isLoading: false,
           isKnownCategory,
+          isNotFound: isEmptyOrUnknownCat,
           fallbackImage
         });
       } else if (route.type === 'product') {
@@ -255,6 +257,24 @@ export async function renderSsrRoute(
           filteredCount: visibleProducts.length,
           isLoading: false,
           isKnownCategory: true,
+          isNotFound: !matched,
+          fallbackImage
+        });
+      } else if (route.type === 'not-found') {
+        updateDocumentSeo({
+          selectedProduct: null,
+          selectedProductIndex: 0,
+          allProducts: visibleProducts,
+          activeInfoPage: null,
+          selectedCategory: 'All',
+          selectedMarket: 'All',
+          searchQuery: '',
+          onlyTopPicks: false,
+          onlyWishlist: false,
+          filteredCount: visibleProducts.length,
+          isLoading: false,
+          isKnownCategory: true,
+          isNotFound: true,
           fallbackImage
         });
       } else {

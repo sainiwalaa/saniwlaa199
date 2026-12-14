@@ -26,6 +26,7 @@ import {
 interface BlogHomeViewProps {
   onOpenArticle: (slug: string) => void;
   onOpenSarkariKaam: () => void;
+  onGoHomeDeals?: () => void;
 }
 
 const CATEGORY_ICONS = {
@@ -93,7 +94,8 @@ const CATEGORY_CARD_PALETTES: Record<
 
 export const BlogHomeView: React.FC<BlogHomeViewProps> = ({
   onOpenArticle,
-  onOpenSarkariKaam
+  onOpenSarkariKaam,
+  onGoHomeDeals
 }) => {
   const [selectedCategoryId, setSelectedCategoryId] = useState<'all' | BlogCategoryId>('all');
   const [query, setQuery] = useState('');
@@ -381,6 +383,7 @@ export const BlogHomeView: React.FC<BlogHomeViewProps> = ({
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
+                  flexWrap: 'wrap',
                   gap: '7px',
                   fontSize: '0.84rem',
                   fontWeight: 800,
@@ -388,11 +391,38 @@ export const BlogHomeView: React.FC<BlogHomeViewProps> = ({
                   backgroundColor: '#0f766e',
                   border: '1px solid #0d9488',
                   padding: '9px 15px',
-                  borderRadius: '10px'
+                  borderRadius: '10px',
+                  maxWidth: '100%'
                 }}
               >
                 <Building2 size={16} />
                 <span>Sarkari Kaam हब खोलें (/sarkari-kaam)</span>
+                <ArrowRight size={14} />
+              </a>
+
+              <a
+                href="/"
+                onClick={(e) => {
+                  if (onGoHomeDeals) {
+                    e.preventDefault();
+                    onGoHomeDeals();
+                  }
+                }}
+                className="blog-pill-btn"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontSize: '0.84rem',
+                  fontWeight: 800,
+                  color: '#0f172a',
+                  backgroundColor: '#fef3c7',
+                  border: '1px solid #f59e0b',
+                  padding: '9px 14px',
+                  borderRadius: '10px'
+                }}
+              >
+                <span>SAINIWALAA Deals होमपेज</span>
                 <ArrowRight size={14} />
               </a>
 
@@ -713,15 +743,16 @@ export const BlogHomeView: React.FC<BlogHomeViewProps> = ({
           {/* Band 5: Transparency & Source Distinction Banner */}
           <section
             aria-label="वेबसाइट और स्रोतों की स्पष्टता"
+            className="blog-transparency-banner"
             style={{
               marginTop: '34px',
               background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
               color: '#e2e8f0',
               border: '1px solid #334155',
               borderRadius: '18px',
-              padding: '20px 24px',
               display: 'flex',
               alignItems: 'flex-start',
+              flexWrap: 'wrap',
               gap: '14px',
               boxShadow: '0 10px 26px rgba(15, 23, 42, 0.1)'
             }}
@@ -742,7 +773,7 @@ export const BlogHomeView: React.FC<BlogHomeViewProps> = ({
             >
               <ShieldCheck size={22} />
             </div>
-            <div style={{ fontSize: '0.86rem', lineHeight: 1.7 }}>
+            <div style={{ fontSize: '0.86rem', lineHeight: 1.7, minWidth: 0, flex: '1 1 220px', overflowWrap: 'anywhere' }}>
               <strong style={{ color: '#fbbf24', display: 'block', marginBottom: '4px', fontSize: '0.95rem' }}>
                 विश्वसनीयता और स्रोतों की स्पष्ट पहचान
               </strong>
@@ -816,6 +847,7 @@ const BlogArticleCard: React.FC<BlogArticleCardProps> = ({
           />
           {category && (
             <span
+              className="blog-card-badge"
               style={{
                 position: 'absolute',
                 top: '12px',
@@ -834,6 +866,7 @@ const BlogArticleCard: React.FC<BlogArticleCardProps> = ({
           )}
           {featuredHighlight && (
             <span
+              className="blog-card-badge"
               style={{
                 position: 'absolute',
                 top: '12px',
@@ -857,14 +890,16 @@ const BlogArticleCard: React.FC<BlogArticleCardProps> = ({
             padding: '18px',
             display: 'flex',
             flexDirection: 'column',
-            flexGrow: 1
+            flexGrow: 1,
+            minWidth: 0
           }}
         >
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '12px',
+              flexWrap: 'wrap',
+              gap: '8px 12px',
               fontSize: '0.74rem',
               color: '#475569',
               marginBottom: '10px',
@@ -887,7 +922,8 @@ const BlogArticleCard: React.FC<BlogArticleCardProps> = ({
               fontWeight: 800,
               color: '#0f172a',
               lineHeight: 1.42,
-              marginBottom: '9px'
+              marginBottom: '9px',
+              overflowWrap: 'anywhere'
             }}
           >
             {article.title}
@@ -899,7 +935,8 @@ const BlogArticleCard: React.FC<BlogArticleCardProps> = ({
               color: '#334155',
               lineHeight: 1.64,
               marginBottom: '16px',
-              flexGrow: 1
+              flexGrow: 1,
+              overflowWrap: 'anywhere'
             }}
           >
             {article.introduction.slice(0, 125)}...
@@ -910,6 +947,8 @@ const BlogArticleCard: React.FC<BlogArticleCardProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '8px',
               paddingTop: '12px',
               borderTop: featuredHighlight ? '1px solid #fde68a' : '1px solid rgba(15, 23, 42, 0.08)',
               marginTop: 'auto'

@@ -1,7 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { FooterItem } from '../types/deals';
 import { INFO_PAGES_META } from '../data/sitePages';
-import { getInfoPagePath, getResourcesPath, INFO_PAGE_SLUGS, InfoPageSlug } from '../utils/urlUtils';
+import {
+  getInfoPagePath,
+  getResourcesPath,
+  getSarkariKaamPath,
+  INFO_PAGE_SLUGS,
+  InfoPageSlug
+} from '../utils/urlUtils';
 import { SiteActivityStats } from '../services/activityService';
 import {
   ShoppingBag,
@@ -19,6 +25,7 @@ interface FooterProps {
   onSelectPage: (p: FooterItem) => void;
   onNavigateInfoPage: (slug: InfoPageSlug) => void;
   onNavigateResources: () => void;
+  onNavigateSarkariKaam?: () => void;
   onSelectMarket: (market: string) => void;
   activityStats: SiteActivityStats;
 }
@@ -77,6 +84,7 @@ export const Footer: React.FC<FooterProps> = ({
   onSelectPage,
   onNavigateInfoPage,
   onNavigateResources,
+  onNavigateSarkariKaam,
   onSelectMarket,
   activityStats
 }) => {
@@ -153,8 +161,8 @@ export const Footer: React.FC<FooterProps> = ({
         {/* Row 2: 4-Column Navigation & Brand Grid */}
         <div className="footer-main-grid">
           {/* Column 1: Brand + Social Channels */}
-          <div>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
               <div
                 style={{
                   width: '34px',
@@ -163,7 +171,8 @@ export const Footer: React.FC<FooterProps> = ({
                   background: 'linear-gradient(135deg, #fbbf24, #f59e0b)',
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'center'
+                  justifyContent: 'center',
+                  flexShrink: 0
                 }}
               >
                 <ShoppingBag size={18} color="#0f172a" strokeWidth={2.2} />
@@ -266,7 +275,7 @@ export const Footer: React.FC<FooterProps> = ({
           </div>
 
           {/* Column 2: Marketplaces We Cover */}
-          <div>
+          <div style={{ minWidth: 0 }}>
             <h3
               style={{
                 fontSize: '0.76rem',
@@ -284,6 +293,7 @@ export const Footer: React.FC<FooterProps> = ({
                 <li key={mp.id}>
                   <button
                     type="button"
+                    className="footer-nav-link"
                     onClick={() => {
                       onSelectMarket(mp.id);
                       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -316,7 +326,7 @@ export const Footer: React.FC<FooterProps> = ({
           </div>
 
           {/* Column 3: Company & Policies */}
-          <div>
+          <div style={{ minWidth: 0 }}>
             <h3
               style={{
                 fontSize: '0.76rem',
@@ -336,6 +346,7 @@ export const Footer: React.FC<FooterProps> = ({
                   <a
                     key={slug}
                     href={getInfoPagePath(slug)}
+                    className="footer-nav-link"
                     onClick={(e) => {
                       e.preventDefault();
                       onNavigateInfoPage(slug);
@@ -356,6 +367,7 @@ export const Footer: React.FC<FooterProps> = ({
 
               <a
                 href={getResourcesPath()}
+                className="footer-nav-link"
                 onClick={(e) => {
                   e.preventDefault();
                   onNavigateResources();
@@ -372,10 +384,32 @@ export const Footer: React.FC<FooterProps> = ({
                 Blog &amp; Useful Websites
               </a>
 
+              <a
+                href={getSarkariKaamPath()}
+                className="footer-nav-link"
+                onClick={(e) => {
+                  if (onNavigateSarkariKaam) {
+                    e.preventDefault();
+                    onNavigateSarkariKaam();
+                  }
+                }}
+                style={{
+                  color: '#f59e0b',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  transition: 'color 0.15s ease'
+                }}
+                onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = '#fde68a')}
+                onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = '#f59e0b')}
+              >
+                Sarkari Kaam Portal
+              </a>
+
               {extraSheetPages.map((page, idx) => (
                 <button
                   type="button"
                   key={idx}
+                  className="footer-nav-link"
                   onClick={() => onSelectPage(page)}
                   style={{
                     color: '#f59e0b',
@@ -393,7 +427,7 @@ export const Footer: React.FC<FooterProps> = ({
           </div>
 
           {/* Column 4: How Deals Work */}
-          <div>
+          <div style={{ minWidth: 0 }}>
             <h3
               style={{
                 fontSize: '0.76rem',

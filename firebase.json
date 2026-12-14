@@ -96,10 +96,11 @@
         ]
       }
     ],
-    "rewrites": [
+    "redirects": [
       {
-        "source": "**",
-        "destination": "/index.html"
+        "source": "/Sitemap.xml",
+        "destination": "/sitemap.xml",
+        "type": 301
       }
     ]
   }

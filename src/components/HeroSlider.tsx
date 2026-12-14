@@ -72,20 +72,21 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
   if (validItems.length === 0) {
     // Royal Branded Fallback Hero
     return (
-      <div style={{ maxWidth: '1440px', margin: '14px auto', padding: '0 16px' }}>
-        <div style={{
-          borderRadius: '16px',
-          background: 'linear-gradient(135deg, #0F111A 0%, #1E1B2E 50%, #2A1725 100%)',
-          color: '#ffffff',
-          padding: '28px 24px',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          minHeight: '180px',
-          boxShadow: '0 8px 30px rgba(0,0,0,0.12)',
-          position: 'relative',
-          overflow: 'hidden'
-        }}>
+      <div className="hero-slider-outer" style={{ margin: '14px auto' }}>
+        <div
+          className="hero-fallback-box"
+          style={{
+            borderRadius: '16px',
+            background: 'linear-gradient(135deg, #0F111A 0%, #1E1B2E 50%, #2A1725 100%)',
+            color: '#ffffff',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            boxShadow: '0 8px 30px rgba(0,0,0,0.12)',
+            position: 'relative',
+            overflow: 'hidden'
+          }}
+        >
           <div style={{
             position: 'absolute',
             right: '-40px',
@@ -112,7 +113,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
             }}>
               <Sparkles size={12} /> OFFICIAL PARTNER DEALS
             </div>
-            <h2 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '6px', lineHeight: 1.3 }}>
+            <h2 className="hero-fallback-title" style={{ fontWeight: 800, marginBottom: '6px', lineHeight: 1.3 }}>
               हर दिन कुछ नया, हर खरीदारी में बचत!
             </h2>
             <p style={{ color: '#cbd5e1', fontSize: '0.85rem', maxWidth: '650px' }}>
@@ -120,7 +121,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
             </p>
           </div>
 
-          <div style={{ marginTop: '16px', display: 'flex', gap: '10px' }}>
+          <div style={{ marginTop: '16px', display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
             <button
               onClick={onExploreClick}
               style={{
@@ -201,7 +202,8 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
 
   return (
     <div
-      style={{ maxWidth: '1440px', margin: '14px auto', padding: '0 16px' }}
+      className="hero-slider-outer"
+      style={{ margin: '14px auto' }}
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
@@ -245,6 +247,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
           <>
             <button
               aria-label="Previous banner"
+              className="hero-nav-btn hero-nav-prev"
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -252,13 +255,10 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
               }}
               style={{
                 position: 'absolute',
-                left: '12px',
                 top: '50%',
                 transform: 'translateY(-50%)',
                 backgroundColor: 'rgba(15, 17, 26, 0.65)',
                 color: '#ffffff',
-                width: '32px',
-                height: '32px',
                 borderRadius: '50%',
                 display: 'flex',
                 alignItems: 'center',
@@ -270,6 +270,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
             </button>
             <button
               aria-label="Next banner"
+              className="hero-nav-btn hero-nav-next"
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -277,13 +278,10 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
               }}
               style={{
                 position: 'absolute',
-                right: '12px',
                 top: '50%',
                 transform: 'translateY(-50%)',
                 backgroundColor: 'rgba(15, 17, 26, 0.65)',
                 color: '#ffffff',
-                width: '32px',
-                height: '32px',
                 borderRadius: '50%',
                 display: 'flex',
                 alignItems: 'center',
@@ -371,21 +369,14 @@ function renderBannerContent(
 
       {/* Text Info & Grab Deal Link */}
       {(headline || validLink) && (
-        <div style={{
-          position: 'absolute',
-          bottom: '16px',
-          left: '20px',
-          right: '20px',
-          color: '#ffffff'
-        }}>
+        <div className="hero-overlay-content">
           {headline && (
-            <h2 style={{
-              fontSize: '1.2rem',
-              fontWeight: 800,
-              marginBottom: validLink ? '4px' : '0',
-              textShadow: '0 2px 4px rgba(0,0,0,0.6)',
-              lineHeight: 1.3
-            }}>
+            <h2
+              className="hero-overlay-title"
+              style={{
+                marginBottom: validLink ? '4px' : '0'
+              }}
+            >
               {headline}
             </h2>
           )}

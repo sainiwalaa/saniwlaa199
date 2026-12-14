@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Product } from '../types/deals';
 import {
   formatMrp,
@@ -8,6 +8,7 @@ import {
   getParsedMrp,
   getParsedPrice,
   getOptionalRating,
+  getStableId,
   hasValidLink,
   isTopPick,
   normalizeMarket
@@ -18,27 +19,33 @@ import { X, Star, Heart, Share2, ExternalLink, ShieldCheck, Sparkles, ImageOff }
 interface ProductDetailModalProps {
   product: Product | null;
   productIndex?: number;
+  allProducts?: Product[];
   onClose: () => void;
   isWishlisted: boolean;
   onToggleWishlist: () => void;
   onAffiliateClick?: () => void;
   onSelectCategory?: (category: string) => void;
+  onSelectProduct?: (product: Product) => void;
 }
 
 export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   product,
   productIndex = 0,
+  allProducts = [],
   onClose,
   isWishlisted,
   onToggleWishlist,
   onAffiliateClick,
-  onSelectCategory
+  onSelectCategory,
+  onSelectProduct
 }) => {
   const [imgError, setImgError] = useState(false);
+  const modalCardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setImgError(false);
-  }, [product?.IMAGE]);
+    modalCardRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [product]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -53,6 +60,48 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [product, onClose]);
+
+  const relatedProducts = useMemo(() => {
+    if (!product || allProducts.length <= 1) return [];
+    const currentId = getStableId(product, productIndex);
+    const currentCats = new Set(getCategories(product).map(c => c.trim().toLowerCase()));
+    const currentMarket = normalizeMarket(product.MARKET);
+    const currentPrice = getParsedPrice(product);
+
+    return allProducts
+      .map((candidate, idx) => {
+        if (!(candidate.NAME || '').trim()) return null;
+        const candId = getStableId(candidate, idx);
+        if (candId === currentId || candidate === product) return null;
+
+        let score = 0;
+        const candCats = getCategories(candidate);
+        for (const cat of candCats) {
+          if (currentCats.has(cat.trim().toLowerCase())) {
+            score += 10;
+          }
+        }
+        if (normalizeMarket(candidate.MARKET) === currentMarket && currentMarket !== 'Online') {
+          score += 3;
+        }
+        const candPrice = getParsedPrice(candidate);
+        if (
+          currentPrice !== null &&
+          candPrice !== null &&
+          candPrice >= currentPrice * 0.5 &&
+          candPrice <= currentPrice * 1.5
+        ) {
+          score += 1;
+        }
+        if (isTopPick(candidate)) {
+          score += 0.5;
+        }
+        return { product: candidate, index: idx, score };
+      })
+      .filter((item): item is { product: Product; index: number; score: number } => Boolean(item))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 4);
+  }, [product, productIndex, allProducts]);
 
   if (!product) return null;
 
@@ -86,6 +135,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   return (
     <div
       onClick={onClose}
+      className="product-modal-backdrop"
       style={{
         position: 'fixed',
         inset: 0,
@@ -94,36 +144,39 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         zIndex: 50,
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'center',
-        padding: '16px'
+        justifyContent: 'center'
       }}
     >
       <div
+        ref={modalCardRef}
         onClick={(e) => e.stopPropagation()}
+        className="product-modal-card"
         style={{
           backgroundColor: '#ffffff',
-          borderRadius: '20px',
           width: '100%',
           maxWidth: '560px',
-          maxHeight: '90vh',
           overflowY: 'auto',
           boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
           position: 'relative'
         }}
       >
         {/* Top Sticky Bar */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '16px 20px',
-          borderBottom: '1px solid var(--color-border)',
-          position: 'sticky',
-          top: 0,
-          backgroundColor: '#ffffff',
-          zIndex: 10
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div
+          className="product-modal-topbar"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '8px',
+            borderBottom: '1px solid var(--color-border)',
+            position: 'sticky',
+            top: 0,
+            backgroundColor: '#ffffff',
+            zIndex: 10
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', minWidth: 0 }}>
             <span style={{
               backgroundColor: '#FEF3C7',
               color: '#B45309',
@@ -151,7 +204,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
             <button
               onClick={handleShare}
               title="Share Deal"
@@ -204,7 +257,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div style={{ padding: '20px' }}>
+        <div className="product-modal-body">
           {/* Large Image Box */}
           <div style={{
             width: '100%',
@@ -241,7 +294,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           </div>
 
           {/* Marketplace & Title */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
             <span style={{
               fontSize: '0.75rem',
               fontWeight: 700,
@@ -269,21 +322,24 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             )}
           </div>
 
-          <h1 style={{ fontSize: '1.25rem', fontWeight: 700, lineHeight: 1.4, marginBottom: '14px' }}>
+          <h1 style={{ fontSize: '1.25rem', fontWeight: 700, lineHeight: 1.4, marginBottom: '14px', overflowWrap: 'anywhere' }}>
             {product.NAME || 'Untitled Product'}
           </h1>
 
           {/* Pricing Row */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'baseline',
-            gap: '10px',
-            padding: '12px 16px',
-            backgroundColor: '#f8fafc',
-            borderRadius: '12px',
-            marginBottom: '16px'
-          }}>
-            <span style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--color-text-main)' }}>
+          <div
+            className="product-modal-price-row"
+            style={{
+              display: 'flex',
+              alignItems: 'baseline',
+              flexWrap: 'wrap',
+              gap: '8px 10px',
+              backgroundColor: '#f8fafc',
+              borderRadius: '12px',
+              marginBottom: '16px'
+            }}
+          >
+            <span className="product-modal-price" style={{ fontWeight: 800, color: 'var(--color-text-main)' }}>
               {priceStr}
             </span>
             {mrpStr && (
@@ -344,7 +400,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           {product.DESCRIPTION && product.DESCRIPTION !== '...' && (
             <div style={{ marginBottom: '20px' }}>
               <h2 style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: '6px' }}>About this item</h2>
-              <p style={{ fontSize: '0.85rem', color: '#475569', lineHeight: 1.6 }}>
+              <p style={{ fontSize: '0.85rem', color: '#475569', lineHeight: 1.6, overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
                 {product.DESCRIPTION}
               </p>
             </div>
@@ -413,6 +469,113 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             >
               Store Link Unavailable
             </button>
+          )}
+
+          {/* Related Deals Section */}
+          {relatedProducts.length > 0 && (
+            <section
+              aria-label="Related Deals"
+              style={{
+                marginTop: '22px',
+                paddingTop: '18px',
+                borderTop: '1px solid var(--color-border)'
+              }}
+            >
+              <h2 style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0f172a', marginBottom: '12px' }}>
+                Related Deals You May Like
+              </h2>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                  gap: '10px'
+                }}
+              >
+                {relatedProducts.map(({ product: rel, index: relIdx }) => {
+                  const relHref = getProductPath(rel, relIdx);
+                  const relPrice = formatPrice(rel);
+                  const relMarket = normalizeMarket(rel.MARKET);
+                  const relDiscount = getDiscountPercentage(rel);
+                  return (
+                    <a
+                      key={getStableId(rel, relIdx)}
+                      href={relHref}
+                      onClick={(e) => {
+                        if (onSelectProduct) {
+                          e.preventDefault();
+                          onSelectProduct(rel);
+                        }
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '10px',
+                        padding: '10px',
+                        borderRadius: '12px',
+                        border: '1px solid var(--color-border)',
+                        backgroundColor: '#f8fafc',
+                        textDecoration: 'none',
+                        color: 'inherit',
+                        minWidth: 0
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: '54px',
+                          height: '54px',
+                          borderRadius: '8px',
+                          backgroundColor: '#ffffff',
+                          border: '1px solid #e2e8f0',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          overflow: 'hidden',
+                          flexShrink: 0
+                        }}
+                      >
+                        {rel.IMAGE ? (
+                          <img
+                            src={rel.IMAGE}
+                            alt={rel.NAME || 'Related Product'}
+                            loading="lazy"
+                            decoding="async"
+                            style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '4px' }}
+                          />
+                        ) : (
+                          <ImageOff size={18} color="#94a3b8" />
+                        )}
+                      </div>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div
+                          style={{
+                            fontSize: '0.78rem',
+                            fontWeight: 700,
+                            color: '#0f172a',
+                            lineHeight: 1.35,
+                            display: '-webkit-box',
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden',
+                            marginBottom: '3px'
+                          }}
+                        >
+                          {rel.NAME}
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px', fontSize: '0.72rem' }}>
+                          <span style={{ fontWeight: 800, color: '#0f172a' }}>{relPrice}</span>
+                          {relDiscount > 0 && (
+                            <span style={{ fontWeight: 700, color: 'var(--color-discount-green)' }}>
+                              {relDiscount}% off
+                            </span>
+                          )}
+                          <span style={{ color: '#64748b', fontWeight: 600 }}>{relMarket}</span>
+                        </div>
+                      </div>
+                    </a>
+                  );
+                })}
+              </div>
+            </section>
           )}
         </div>
       </div>

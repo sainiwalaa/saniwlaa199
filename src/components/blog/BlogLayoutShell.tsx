@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, ShieldCheck, Building2 } from 'lucide-react';
+import { BookOpen, ShieldCheck, Building2, ShoppingBag } from 'lucide-react';
 import { getResourcesPath, getSarkariKaamPath } from '../../utils/urlUtils';
 import '../../styles/blog.css';
 
 interface BlogLayoutShellProps {
   onBack: () => void;
+  onGoHomeDeals?: () => void;
   onOpenResources?: () => void;
   onOpenSarkariKaam?: () => void;
   children: React.ReactNode;
@@ -12,6 +13,7 @@ interface BlogLayoutShellProps {
 
 export const BlogLayoutShell: React.FC<BlogLayoutShellProps> = ({
   onBack,
+  onGoHomeDeals,
   onOpenResources,
   onOpenSarkariKaam,
   children
@@ -28,7 +30,7 @@ export const BlogLayoutShell: React.FC<BlogLayoutShellProps> = ({
       <header className="blog-topbar">
         <div className="blog-topbar-accent" />
         <div className="blog-container blog-topbar-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <div className="blog-topbar-actions">
             <button
               type="button"
               onClick={onBack}
@@ -36,6 +38,21 @@ export const BlogLayoutShell: React.FC<BlogLayoutShellProps> = ({
             >
               <span>← वापस जाएँ</span>
             </button>
+
+            <a
+              href="/"
+              onClick={(e) => {
+                if (onGoHomeDeals) {
+                  e.preventDefault();
+                  onGoHomeDeals();
+                }
+              }}
+              className="blog-back-btn"
+              style={{ fontSize: '0.82rem' }}
+            >
+              <ShoppingBag size={15} />
+              <span>Deals होम</span>
+            </a>
 
             {onOpenResources && (
               <a
@@ -45,7 +62,7 @@ export const BlogLayoutShell: React.FC<BlogLayoutShellProps> = ({
                   onOpenResources();
                 }}
                 className="blog-back-btn"
-                style={{ fontSize: '0.82rem', padding: '8px 13px' }}
+                style={{ fontSize: '0.82rem' }}
               >
                 <BookOpen size={15} />
                 <span>ज्ञान ब्लॉग</span>
@@ -62,7 +79,6 @@ export const BlogLayoutShell: React.FC<BlogLayoutShellProps> = ({
                 className="blog-back-btn"
                 style={{
                   fontSize: '0.82rem',
-                  padding: '8px 13px',
                   backgroundColor: '#0f766e',
                   color: '#ffffff',
                   borderColor: 'rgba(94, 234, 212, 0.45)'
@@ -74,7 +90,7 @@ export const BlogLayoutShell: React.FC<BlogLayoutShellProps> = ({
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+          <div className="blog-topbar-right">
             <span
               className="top-announcement-checks"
               style={{
@@ -108,7 +124,7 @@ export const BlogLayoutShell: React.FC<BlogLayoutShellProps> = ({
               >
                 <BookOpen size={19} color="#0f172a" />
               </div>
-              <div style={{ textAlign: 'right', minWidth: 0 }}>
+              <div className="blog-topbar-brand-text" style={{ textAlign: 'right', minWidth: 0 }}>
                 <div className="blog-brand-title">
                   SAINIWALAA <span style={{ color: '#fbbf24' }}>ज्ञान ब्लॉग</span>
                 </div>
@@ -121,7 +137,7 @@ export const BlogLayoutShell: React.FC<BlogLayoutShellProps> = ({
         </div>
       </header>
 
-      <main style={{ flexGrow: 1, width: '100%' }}>{children}</main>
+      <main style={{ flexGrow: 1, width: '100%', minWidth: 0 }}>{children}</main>
 
       {/* Full-Width Minimal Blog-Only Footer */}
       <footer
@@ -153,6 +169,44 @@ export const BlogLayoutShell: React.FC<BlogLayoutShellProps> = ({
             <p style={{ fontSize: '0.76rem', color: '#94a3b8' }}>
               SAINIWALAA Deals एक निजी सूचनात्मक वेबसाइट है (किसी सरकारी विभाग या CSC केंद्र से संबद्ध नहीं)। कृपया कभी भी आधार, OTP या बैंक विवरण यहाँ दर्ज न करें और नियमों की पुष्टि हमेशा संबंधित .gov.in पोर्टल पर करें।
             </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', marginTop: '8px', fontSize: '0.78rem' }}>
+              <a
+                href="/"
+                onClick={(e) => {
+                  if (onGoHomeDeals) {
+                    e.preventDefault();
+                    onGoHomeDeals();
+                  }
+                }}
+                style={{ color: '#fbbf24', fontWeight: 700, textDecoration: 'underline' }}
+              >
+                SAINIWALAA Deals होमपेज
+              </a>
+              <a
+                href={getResourcesPath()}
+                onClick={(e) => {
+                  if (onOpenResources) {
+                    e.preventDefault();
+                    onOpenResources();
+                  }
+                }}
+                style={{ color: '#cbd5e1', fontWeight: 600, textDecoration: 'underline' }}
+              >
+                सभी ज्ञान ब्लॉग लेख
+              </a>
+              <a
+                href={getSarkariKaamPath()}
+                onClick={(e) => {
+                  if (onOpenSarkariKaam) {
+                    e.preventDefault();
+                    onOpenSarkariKaam();
+                  }
+                }}
+                style={{ color: '#5eead4', fontWeight: 600, textDecoration: 'underline' }}
+              >
+                Sarkari Kaam पोर्टल
+              </a>
+            </div>
           </div>
           <div style={{ fontSize: '0.78rem', color: '#94a3b8', fontWeight: 600 }}>
             &copy; {currentYear} SAINIWALAA Deals

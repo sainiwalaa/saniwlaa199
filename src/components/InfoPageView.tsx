@@ -45,12 +45,14 @@ export const InfoPageView: React.FC<InfoPageViewProps> = ({
       </div>
 
       <div
+        className="info-page-card"
         style={{
           backgroundColor: '#ffffff',
           borderRadius: '20px',
           border: '1px solid var(--color-border)',
-          padding: '28px 24px',
-          boxShadow: '0 8px 24px rgba(15, 17, 26, 0.04)'
+          boxShadow: '0 8px 24px rgba(15, 17, 26, 0.04)',
+          minWidth: 0,
+          overflowWrap: 'anywhere'
         }}
       >
         <div
@@ -175,11 +177,13 @@ export const InfoPageView: React.FC<InfoPageViewProps> = ({
                         color: '#ffffff',
                         fontSize: '0.85rem',
                         fontWeight: 700,
-                        textDecoration: 'none'
+                        textDecoration: 'none',
+                        maxWidth: '100%',
+                        overflowWrap: 'anywhere'
                       }}
                     >
                       <span>{linkItem.label}</span>
-                      <ExternalLink size={14} />
+                      <ExternalLink size={14} style={{ flexShrink: 0 }} />
                     </a>
                   ))}
                 </div>

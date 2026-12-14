@@ -99,9 +99,9 @@ export const BLOG_ARTICLES: BlogArticle[] = [
     slug: 'amazon-affiliate-account-kaise-banaye',
     categoryId: 'online-earning-affiliate',
     title: 'Amazon Affiliate Account कैसे बनाएँ? पूरी जानकारी और आसान स्टेप्स',
-    seoTitle: 'Amazon Affiliate Account कैसे बनाएँ? (Associates India Registration Guide) – SAINIWALAA ब्लॉग',
+    seoTitle: 'Amazon Affiliate Account कैसे बनाएँ? India Guide | SAINIWALAA',
     seoDescription:
-      'Affiliate Marketing Kya Hai और Amazon Affiliate Account Kaise Banaye? Amazon Associates India Registration, पात्रता नियम व Amazon Affiliate Se Paise Kaise Kamaye सरल हिंदी में जानें।',
+      'Affiliate Marketing क्या है और Amazon Affiliate Account कैसे बनाएं? Amazon Associates India रजिस्ट्रेशन, पात्रता, PAN/NEFT और नियम सरल हिंदी में जानें।',
     keywords: [
       'Affiliate Marketing Kya Hai',
       'Amazon Affiliate Account Kaise Banaye',
@@ -168,6 +168,20 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       'अपनी वेबसाइट या वीडियो विवरण में स्पष्ट रूप से लिखें कि आप Affiliate लिंक से कमीशन प्राप्त कर सकते हैं।',
       'आवेदन करते समय कभी भी किसी और की वेबसाइट या स्पैम लिंक का उपयोग न करें और न ही अपने ही Affiliate लिंक से खुद खरीदारी करें।'
     ],
+    faqs: [
+      {
+        question: 'क्या Amazon Affiliate में जुड़ने के लिए खुद का सामान खरीदना या स्टॉक रखना जरूरी है?',
+        answer: 'नहीं, Amazon Associates में आपको खुद का कोई उत्पाद खरीदने, स्टॉक रखने या डिलीवरी करने की आवश्यकता नहीं होती; आप केवल ट्रैकिंग लिंक साझा करते हैं।'
+      },
+      {
+        question: 'क्या Affiliate लिंक से खरीदने पर ग्राहक को ज्यादा कीमत देनी पड़ती है?',
+        answer: 'नहीं, ग्राहक को Affiliate लिंक से खरीदारी करने पर कोई अतिरिक्त कीमत नहीं देनी होती।'
+      },
+      {
+        question: 'भारत में Amazon Associates रजिस्ट्रेशन के लिए क्या-क्या तैयार होना चाहिए?',
+        answer: 'आपके पास पब्लिक वेबसाइट/ब्लॉग/YouTube चैनल या सक्रिय सोशल पेज, नियमित Amazon.in अकाउंट और NEFT पेमेंट के लिए बैंक व PAN विवरण होना चाहिए।'
+      }
+    ],
     officialLinks: [
       {
         label: 'Amazon Associates India आधिकारिक पोर्टल',
@@ -185,7 +199,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
     slug: 'meesho-creator-aur-referral-se-kamai',
     categoryId: 'online-earning-affiliate',
     title: 'Meesho और Creator Referral Programs से ऑनलाइन कमाई कैसे करें?',
-    seoTitle: 'Meesho Creator Program & Referral से ऑनलाइन कमाई कैसे करें? (Hindi Guide) – SAINIWALAA ब्लॉग',
+    seoTitle: 'Meesho Creator Program & Referral Earning Guide | SAINIWALAA',
     seoDescription:
       'Meesho Creator Program, Reselling मॉडल और Creator Referral Program India से Online Paise Kaise Kamaye? Affiliate Marketing in Hindi और सुरक्षा नियम यहाँ पढ़ें।',
     keywords: [
@@ -246,6 +260,16 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       'Meesho Creator Club या Supplier की जानकारी केवल आधिकारिक वेबसाइट/ऐप से ही लें।',
       'कमीशन दरें, रिटर्न अवधि और पेआउट नियम समय-समय पर बदल सकते हैं, इसलिए हमेशा ताज़ा पॉलिसी पढ़ें।'
     ],
+    faqs: [
+      {
+        question: 'Meesho Creator Club और Meesho Reselling में क्या अंतर है?',
+        answer: 'Meesho Creator Club मुख्य रूप से कंटेंट क्रिएटर्स के लिए Affiliate लिंक शेयर कर कमीशन पाने का प्रोग्राम है, जबकि Reselling में उपयोगकर्ता ऑर्डर करते समय अपना मार्जिन जोड़कर बिक्री करते हैं।'
+      },
+      {
+        question: 'क्या खुद के उत्पाद बेचने वाले व्यापारी भी Meesho से जुड़ सकते हैं?',
+        answer: 'हाँ, यदि आप स्वयं उत्पाद निर्माता या व्यापारी हैं, तो Meesho Supplier पोर्टल (supplier.meesho.com) पर विक्रेता के रूप में पंजीकरण कर सकते हैं।'
+      }
+    ],
     officialLinks: [
       {
         label: 'Meesho Creator Club (आधिकारिक Affiliate पोर्टल)',
@@ -275,9 +299,9 @@ export const BLOG_ARTICLES: BlogArticle[] = [
     slug: 'rajasthan-government-jobs-websites',
     categoryId: 'jobs-and-career',
     title: 'राजस्थान में सरकारी नौकरी की जानकारी कहाँ देखें? आधिकारिक वेबसाइट्स की पूरी गाइड',
-    seoTitle: 'Rajasthan Government Jobs Portal Guide – RPSC, RSSB & Sarkari Naukri | SAINIWALAA ब्लॉग',
+    seoTitle: 'Rajasthan Government Jobs: RPSC & RSSB Portals | SAINIWALAA',
     seoDescription:
-      'Rajasthan Sarkari Naukri, Government Jobs in Rajasthan, RPSC Official Website, RSSB Recruitment और Rajasthan Recruitment Portal से Admit Card व Result देखने की पूरी गाइड।',
+      'Rajasthan Sarkari Naukri, RPSC, RSSB और Rajasthan Recruitment Portal से नई भर्ती, एडमिट कार्ड और रिजल्ट देखने की पूरी आधिकारिक हिंदी गाइड पढ़ें।',
     keywords: [
       'Rajasthan Government Jobs',
       'Rajasthan Sarkari Naukri',
@@ -335,6 +359,16 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       'भर्ती की योग्यता, शुल्क और अंतिम तिथि विभाग के आधिकारिक नोटिफिकेशन के अनुसार बदलती रहती है—हमेशा मूल PDF पढ़ें।',
       'अपनी SSO ID, पासवर्ड और आवेदन रसीद नंबर सुरक्षित स्थान पर संभालकर रखें।'
     ],
+    faqs: [
+      {
+        question: 'राजस्थान सरकारी भर्ती के आवेदन और एडमिट कार्ड के लिए मुख्य एकीकृत पोर्टल कौन सा है?',
+        answer: 'Rajasthan Recruitment Portal (recruitment.rajasthan.gov.in) ऑनलाइन आवेदन, One Time Registration (OTR) और एडमिट कार्ड डाउनलोड करने का मुख्य एकीकृत पोर्टल है।'
+      },
+      {
+        question: 'आधिकारिक रिजल्ट PDF और परीक्षा विज्ञप्तियाँ कहाँ जारी होती हैं?',
+        answer: 'संबंधित भर्ती अनुसार आधिकारिक विज्ञप्तियाँ, कट-ऑफ और रिजल्ट PDF हमेशा RPSC (rpsc.rajasthan.gov.in) या RSSB (rssb.rajasthan.gov.in) की वेबसाइट पर प्रकाशित होते हैं।'
+      }
+    ],
     officialLinks: [
       {
         label: 'Rajasthan Recruitment Portal',
@@ -370,7 +404,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
     slug: 'national-career-service-aur-private-jobs',
     categoryId: 'jobs-and-career',
     title: 'National Career Service (NCS) और Private Job Websites से नौकरी कैसे खोजें?',
-    seoTitle: 'National Career Service (NCS) Registration & Private Jobs in India – SAINIWALAA ब्लॉग',
+    seoTitle: 'National Career Service (NCS) & Private Jobs Guide | SAINIWALAA',
     seoDescription:
       'National Career Service Registration (ncs.gov.in) पर मुफ्त पंजीकरण कैसे करें और Private Jobs in India खोजने के लिए सुरक्षित जॉब वेबसाइट्स की पूरी हिंदी गाइड।',
     keywords: [
@@ -417,6 +451,16 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       'किसी भी कंपनी के लिए आवेदन करने से पहले कंपनी का आधिकारिक नाम और ईमेल डोमेन जरूर जांचें।',
       'नौकरी की शर्तें, वेतन और इंटरव्यू प्रक्रिया हमेशा संबंधित कंपनी या आधिकारिक पोर्टल से ही सत्यापित करें।'
     ],
+    faqs: [
+      {
+        question: 'क्या National Career Service (NCS) पोर्टल पर रजिस्ट्रेशन की कोई फीस लगती है?',
+        answer: 'नहीं, भारत सरकार के श्रम एवं रोजगार मंत्रालय के ncs.gov.in पोर्टल पर नौकरी खोजने वालों के लिए पंजीकरण और आवेदन सेवाएँ पूरी तरह निःशुल्क हैं।'
+      },
+      {
+        question: 'NCS पोर्टल पर सहायता के लिए आधिकारिक हेल्पलाइन नंबर क्या है?',
+        answer: 'पोर्टल की आधिकारिक टोल-फ्री हेल्पलाइन सेवा 1514 है, जहाँ से उपयोगकर्ता सहायता प्राप्त कर सकते हैं।'
+      }
+    ],
     officialLinks: [
       {
         label: 'National Career Service (NCS) आधिकारिक पोर्टल',
@@ -446,9 +490,9 @@ export const BLOG_ARTICLES: BlogArticle[] = [
     slug: 'rajasthan-sso-id-registration',
     categoryId: 'government-portals-services',
     title: 'Rajasthan SSO ID Registration कैसे करें? Jan Aadhaar और Google से पूरी प्रक्रिया',
-    seoTitle: 'Rajasthan SSO ID Kaise Banaye? (SSO Registration & Login Guide Hindi) – SAINIWALAA ब्लॉग',
+    seoTitle: 'Rajasthan SSO ID Kaise Banaye? Login & Register | SAINIWALAA',
     seoDescription:
-      'Rajasthan SSO ID Kaise Banaye और Rajasthan SSO Registration कैसे करें? Jan Aadhaar व Google से SSO ID Login Rajasthan, Recruitment व e-Mitra सेवाओं की पूरी गाइड।',
+      'Rajasthan SSO ID कैसे बनाएं और लॉगिन करें? Jan Aadhaar व Google से SSO Registration, Recruitment Portal व e-Mitra सेवाओं की पूरी हिंदी गाइड।',
     keywords: [
       'Rajasthan SSO ID Kaise Banaye',
       'Rajasthan SSO Registration',
@@ -501,6 +545,16 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       'एक से अधिक SSO ID होने पर भर्ती फॉर्म या OTR (One Time Registration) में परेशानी आ सकती है।',
       'पोर्टल की सुविधाएँ और लॉगिन नियम राज्य सरकार द्वारा समय-समय पर अपडेट किए जा सकते हैं।'
     ],
+    faqs: [
+      {
+        question: 'यदि Jan Aadhaar नहीं है या राजस्थान के बाहर के निवासी हैं, तो Citizen SSO ID कैसे बनाएँ?',
+        answer: 'आप sso.rajasthan.gov.in पर Citizen विकल्प चुनकर "Google" माध्यम से अपने Gmail खाते के जरिए पंजीकरण कर सकते हैं।'
+      },
+      {
+        question: 'क्या एक व्यक्ति को दूसरी नई SSO ID बनानी चाहिए?',
+        answer: 'नहीं, यदि पहले से कोई SSO ID बनी है तो दूसरी नई ID बनाने के बजाय पुरानी ID रिकवर करनी चाहिए ताकि भर्ती फॉर्म या OTR में समस्या न आए।'
+      }
+    ],
     officialLinks: [
       {
         label: 'Rajasthan SSO आधिकारिक पोर्टल',
@@ -531,9 +585,9 @@ export const BLOG_ARTICLES: BlogArticle[] = [
     slug: 'digilocker-se-document-download',
     categoryId: 'government-portals-services',
     title: 'DigiLocker से Documents कैसे डाउनलोड करें? Aadhaar, PAN और मार्कशीट गाइड',
-    seoTitle: 'DigiLocker Se Documents Download Kaise Kare? (Registration & PDF Guide Hindi) – SAINIWALAA',
+    seoTitle: 'DigiLocker Se Documents Download Kaise Kare? | SAINIWALAA',
     seoDescription:
-      'DigiLocker Se Documents Download Kaise Kare और DigiLocker Registration Hindi में जानें। digilocker.gov.in से Aadhaar, PAN, Driving License और मार्कशीट PDF डाउनलोड करें।',
+      'DigiLocker से Documents कैसे डाउनलोड करें? digilocker.gov.in पर Aadhaar OTP लॉगिन करके आधार, पैन, ड्राइविंग लाइसेंस व मार्कशीट PDF प्राप्त करें।',
     keywords: [
       'DigiLocker Se Documents Download Kaise Kare',
       'DigiLocker Registration Hindi',
@@ -580,6 +634,16 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       'अपने DigiLocker का 6-अंकीय Security PIN और OTP किसी के साथ साझा न करें।',
       'यदि किसी बोर्ड या यूनिवर्सिटी की मार्कशीट उपलब्ध नहीं दिख रही हो, तो संबंधित संस्थान से डिजिटाइजेशन की स्थिति जांचें।'
     ],
+    faqs: [
+      {
+        question: 'क्या DigiLocker के Issued Documents कानूनी रूप से मान्य होते हैं?',
+        answer: 'हाँ, DigiLocker के "Issued Documents" सेक्शन में सीधे संबंधित सरकारी विभाग से प्राप्त डिजिटल दस्तावेज IT Act के प्रावधानों के तहत आधिकारिक रूप से मान्य माने जाते हैं।'
+      },
+      {
+        question: 'DigiLocker से दस्तावेज डाउनलोड करने के लिए आधार से मोबाइल लिंक होना क्यों जरूरी है?',
+        answer: 'साइन-अप और दस्तावेज सत्यापन के समय आधार से जुड़े मोबाइल नंबर पर ही OTP आता है, इसलिए नंबर सक्रिय होना आवश्यक है।'
+      }
+    ],
     officialLinks: [
       {
         label: 'DigiLocker आधिकारिक पोर्टल',
@@ -597,7 +661,7 @@ export const BLOG_ARTICLES: BlogArticle[] = [
     slug: 'jan-aadhaar-emitra-umang-portal-guide',
     categoryId: 'government-portals-services',
     title: 'Jan Aadhaar, e-Mitra और UMANG Portal से सरकारी सेवाएँ कैसे इस्तेमाल करें?',
-    seoTitle: 'Jan Aadhaar Card Online, e-Mitra Rajasthan & UMANG App Services Guide – SAINIWALAA ब्लॉग',
+    seoTitle: 'Jan Aadhaar, e-Mitra Rajasthan & UMANG App Guide | SAINIWALAA',
     seoDescription:
       'Jan Aadhaar Card Online, e-Mitra Rajasthan Services और UMANG App Services का उपयोग कैसे करें? जन आधार, ई-मित्र रसीद और सरकारी पोर्टल्स की आसान हिंदी गाइड।',
     keywords: [
@@ -653,6 +717,16 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       'सरकारी सेवाओं की फीस व पात्रता विभाग द्वारा तय आधिकारिक दरों के अनुसार होती है और समय पर बदल सकती है।',
       'केवल आधिकारिक .gov.in पोर्टल्स या Google Play/App Store पर सत्यापित सरकारी ऐप ही डाउनलोड करें।'
     ],
+    faqs: [
+      {
+        question: 'e-Mitra कियोस्क से काम करवाने पर क्या लेना जरूरी है?',
+        answer: 'किसी भी सेवा या आवेदन के बाद कियोस्क से हमेशा आधिकारिक रसीद (Token/Transaction ID) जरूर लेनी चाहिए।'
+      },
+      {
+        question: 'UMANG ऐप और वेब पोर्टल (web.umang.gov.in) पर कौन सी सेवाएँ मिलती हैं?',
+        answer: 'UMANG पर मोबाइल नंबर व OTP से लॉगिन करके EPFO, DigiLocker एकीकरण, गैस बुकिंग, पासपोर्ट जानकारी व कई केंद्रीय/राज्य सेवाएँ एक जगह मिलती हैं।'
+      }
+    ],
     officialLinks: [
       {
         label: 'Jan Aadhaar आधिकारिक पोर्टल',
@@ -682,9 +756,9 @@ export const BLOG_ARTICLES: BlogArticle[] = [
     slug: 'free-online-courses-digital-skills-india',
     categoryId: 'online-education-digital-skills',
     title: 'Free Online Courses कहाँ से करें? Digital Marketing और Computer Skills सीखने के भरोसेमंद प्लेटफॉर्म',
-    seoTitle: 'Free Online Courses in India – SWAYAM, Skill India Digital Hub & Digital Marketing Hindi',
+    seoTitle: 'Free Online Courses India: SWAYAM & Skill India | SAINIWALAA',
     seoDescription:
-      'Free Online Courses in India कहाँ से करें? SWAYAM Online Courses, Skill India Digital Hub, Free Computer Courses Online और Digital Marketing Course in Hindi की पूरी गाइड।',
+      'Free Online Courses भारत में कहाँ से करें? SWAYAM, Skill India Digital Hub से मुफ्त कंप्यूटर कोर्स और Digital Marketing सीखने की पूरी हिंदी गाइड।',
     keywords: [
       'Free Online Courses in India',
       'SWAYAM Online Courses',
@@ -735,6 +809,16 @@ export const BLOG_ARTICLES: BlogArticle[] = [
       'फर्जी "100% जॉब गारंटी" वाले महंगे कोर्सेज से सावधान रहें; पहले सरकारी मुफ्त पोर्टल्स से बुनियादी कौशल सीखें।',
       'किसी भी परीक्षा या सर्टिफिकेट शुल्क की जानकारी हमेशा संबंधित कोर्स पेज पर आधिकारिक रूप से जांचें, क्योंकि नियम सत्र के अनुसार बदल सकते हैं।',
       'रोजाना कम से कम 30–45 मिनट नियमित अभ्यास करने से किसी भी डिजिटल स्किल में तेजी से सुधार होता है।'
+    ],
+    faqs: [
+      {
+        question: 'क्या SWAYAM पोर्टल पर कोर्स पढ़ने के लिए कोई फीस देनी होती है?',
+        answer: 'SWAYAM पर वीडियो लेक्चर व नोट्स के साथ पढ़ाई मुफ्त उपलब्ध रहती है; यदि आप सत्यापित सर्टिफिकेट चाहते हैं तो अंतिम परीक्षा के लिए तय नाममात्र परीक्षा शुल्क देकर परीक्षा दे सकते हैं।'
+      },
+      {
+        question: 'Skill India Digital Hub (SIDH) पोर्टल किसलिए बनाया गया है?',
+        answer: 'यह MSDE और NSDC का आधिकारिक पोर्टल है, जिसे रोजगार-उन्मुख कौशल, वोकेशनल ट्रेनिंग, भारतीय भाषाओं में कोर्स व अप्रेंटिसशिप अवसरों को जोड़ने के लिए बनाया गया है।'
+      }
     ],
     officialLinks: [
       {

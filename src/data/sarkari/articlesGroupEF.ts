@@ -14,7 +14,7 @@ export const SARKARI_ARTICLES_EF: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: false,
     title: 'PM मातृ वंदना योजना (PMMVY): गर्भवती महिलाओं को सहायता व ऑनलाइन आवेदन गाइड',
-    seoTitle: 'PM Matru Vandana Yojana (PMMVY) Apply Online, Eligibility & Benefits | SAINIWALAA',
+    seoTitle: 'PM Matru Vandana Yojana (PMMVY) Apply & Benefits | SAINIWALAA',
     seoDescription:
       'pmmvy.wcd.gov.in पोर्टल से प्रधानमंत्री मातृ वंदना योजना (PMMVY) का ऑनलाइन आवेदन, पात्रता नियम, जरूरी दस्तावेज़ और किस्त स्थिति कैसे जांचें? हिंदी में पढ़ें।',
     keywords: [
@@ -110,7 +110,7 @@ export const SARKARI_ARTICLES_EF: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: false,
     title: 'सुकन्या समृद्धि योजना (SSY): खाता खोलने के नियम, ब्याज व निकासी गाइड',
-    seoTitle: 'Sukanya Samriddhi Yojana (SSY) Account Rules, Eligibility & Interest Guide | SAINIWALAA',
+    seoTitle: 'Sukanya Samriddhi Yojana (SSY) Rules & Interest | SAINIWALAA',
     seoDescription:
       'बेटी की शिक्षा व विवाह बचत के लिए Sukanya Samriddhi Yojana खाता पोस्ट ऑफिस या बैंक में कैसे खोलें? न्यूनतम जमा, टैक्स लाभ, ब्याज व आधिकारिक नियम पढ़ें।',
     keywords: [
@@ -209,7 +209,7 @@ export const SARKARI_ARTICLES_EF: BlogArticle[] = [
     schemeScope: 'mixed',
     popularSarkari: false,
     title: 'LIC बीमा सखी योजना व मध्य प्रदेश लाड़ली लक्ष्मी योजना: पात्रता व आवेदन गाइड',
-    seoTitle: 'LIC Bima Sakhi Scheme & MP Ladli Laxmi Yojana Eligibility Guide | SAINIWALAA',
+    seoTitle: 'LIC Bima Sakhi Scheme & Ladli Laxmi Yojana Guide | SAINIWALAA',
     seoDescription:
       'महिलाओं के लिए LIC की Bima Sakhi (Mahila Career Agent) योजना (licindia.in) और MP Ladli Laxmi Yojana (ladlilaxmi.mp.gov.in) की सत्यापित जानकारी व पात्रता नियम।',
     keywords: [
@@ -309,7 +309,7 @@ export const SARKARI_ARTICLES_EF: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: false,
     title: 'PM उज्ज्वला योजना (PMUY): नया मुफ्त गैस कनेक्शन आवेदन व e-KYC गाइड',
-    seoTitle: 'PM Ujjwala Yojana (PMUY) Online Apply, Eligibility & LPG e-KYC | SAINIWALAA',
+    seoTitle: 'PM Ujjwala Yojana (PMUY) Online Apply & e-KYC | SAINIWALAA',
     seoDescription:
       'pmuy.gov.in और mylpg.in से प्रधानमंत्री उज्ज्वला योजना 2.0 के तहत नया LPG गैस कनेक्शन कैसे लें? पात्र महिला शर्तें, दस्तावेज़ और सब्सिडी जानकारी पढ़ें।',
     keywords: [
@@ -410,7 +410,7 @@ export const SARKARI_ARTICLES_EF: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: true,
     title: 'PM आवास योजना (PMAY-G ग्रामीण व PMAY-Urban 2.0): लिस्ट व आवेदन गाइड',
-    seoTitle: 'PM Awas Yojana List Check, PMAY-G Survey & PMAY Urban 2.0 Apply | SAINIWALAA',
+    seoTitle: 'PM Awas Yojana List Check, PMAY-G & Urban Apply | SAINIWALAA',
     seoDescription:
       'pmayg.nic.in पर पीएम आवास योजना ग्रामीण लिस्ट कैसे देखें और pmay-urban.gov.in से PMAY Urban 2.0 ऑनलाइन आवेदन व स्टेटस कैसे जांचें? पूरी हिंदी गाइड।',
     keywords: [
@@ -527,7 +527,7 @@ export const SARKARI_ARTICLES_EF: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: true,
     title: 'PM सूर्य घर: मुफ्त बिजली योजना (₹78,000 तक सोलर सब्सिडी व आवेदन प्रक्रिया)',
-    seoTitle: 'PM Surya Ghar Muft Bijli Yojana: ₹78,000 Subsidy, Eligibility & Apply | SAINIWALAA',
+    seoTitle: 'PM Surya Ghar Muft Bijli Yojana Subsidy & Apply | SAINIWALAA',
     seoDescription:
       'pmsuryaghar.gov.in पर PM Surya Ghar Muft Bijli Yojana के लिए ऑनलाइन आवेदन कैसे करें? 1 kW से 3 kW सोलर पैनल सब्सिडी (₹30,000 से ₹78,000) और पात्रता गाइड।',
     keywords: [
@@ -621,7 +621,7 @@ export const SARKARI_ARTICLES_EF: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: false,
     title: 'PM विश्वकर्मा योजना व PMEGP स्वरोजगार ऋण (सब्सिडी व प्रशिक्षण गाइड)',
-    seoTitle: 'PM Vishwakarma Yojana & PMEGP Business Loan Subsidy Online Guide | SAINIWALAA',
+    seoTitle: 'PM Vishwakarma Yojana & PMEGP Loan Subsidy Guide | SAINIWALAA',
     seoDescription:
       'पारंपरिक कारीगरों के लिए pmvishwakarma.gov.in (टूलकिट, ट्रेनिंग व सस्ता ऋण) और अपना व्यवसाय शुरू करने के लिए KVIC PMEGP लोन सब्सिडी पोर्टल की जानकारी हिंदी में।',
     keywords: [
@@ -720,9 +720,9 @@ export const SARKARI_ARTICLES_EF: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: false,
     title: 'PM इंटर्नशिप योजना व JanSamarth / Mudra Loan आधिकारिक पोर्टल गाइड',
-    seoTitle: 'PM Internship Scheme & JanSamarth Mudra Loan Official Portal Guide | SAINIWALAA',
+    seoTitle: 'PM Internship Scheme & JanSamarth Mudra Loan | SAINIWALAA',
     seoDescription:
-      'pminternship.mca.gov.in से युवाओं के लिए PM Internship Scheme पंजीकरण और jansamarth.in (National Portal for Credit Linked Schemes) से Mudra व सरकारी लोन आवेदन प्रक्रिया।',
+      'pminternship.mca.gov.in पर PM Internship Scheme पंजीकरण और jansamarth.in से Mudra व सरकारी क्रेडिट-लिंक्ड लोन आवेदन की आधिकारिक हिंदी गाइड।',
     keywords: [
       'PM Internship Scheme Apply',
       'pminternship.mca.gov.in',

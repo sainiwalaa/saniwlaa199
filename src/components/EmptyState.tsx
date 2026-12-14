@@ -33,9 +33,11 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         borderRadius: '14px',
         textAlign: 'center',
         padding: '44px 20px',
+        width: '100%',
         maxWidth: '560px',
         margin: '12px auto 28px',
-        boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)'
+        boxShadow: '0 2px 10px rgba(15, 23, 42, 0.03)',
+        overflowWrap: 'anywhere'
       }}
     >
       <div

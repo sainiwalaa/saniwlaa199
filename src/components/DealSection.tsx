@@ -31,11 +31,11 @@ export const DealSection: React.FC<DealSectionProps> = ({
   if (products.length === 0) return null;
 
   return (
-    <section style={{ maxWidth: '1440px', margin: '24px auto', padding: '0 16px' }}>
+    <section className="deals-section-outer" style={{ margin: '24px auto', minWidth: 0, width: '100%' }}>
       {/* Section Header */}
-      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: '12px' }}>
-        <div>
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--color-text-main)' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+        <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+          <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--color-text-main)', overflowWrap: 'anywhere' }}>
             {title}
           </h2>
           <p style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
@@ -48,12 +48,14 @@ export const DealSection: React.FC<DealSectionProps> = ({
             type="button"
             onClick={onViewAllClick}
             style={{
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
               gap: '4px',
               fontSize: '0.8rem',
               fontWeight: 700,
-              color: 'var(--color-saffron-dark)'
+              color: 'var(--color-saffron-dark)',
+              flexShrink: 0,
+              whiteSpace: 'nowrap'
             }}
           >
             <span>View All</span>
@@ -68,6 +70,7 @@ export const DealSection: React.FC<DealSectionProps> = ({
           display: 'flex',
           gap: '14px',
           overflowX: 'auto',
+          maxWidth: '100%',
           paddingBottom: '10px'
         }}
         className="no-scrollbar"
@@ -76,7 +79,7 @@ export const DealSection: React.FC<DealSectionProps> = ({
           const globalIdx = allProducts ? Math.max(0, allProducts.indexOf(product)) : idx;
           const id = getStableId(product, globalIdx);
           return (
-            <div key={id} style={{ minWidth: '190px', maxWidth: '215px', flexShrink: 0 }}>
+            <div key={id} className="deal-shelf-card">
               <ProductCard
                 product={product}
                 index={globalIdx}

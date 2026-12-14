@@ -42,13 +42,13 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
   const storeOptions = [...KNOWN_STORES, ...extraStores];
 
   return (
-    <div style={{ maxWidth: '1440px', margin: '16px auto 12px', padding: '0 16px' }}>
+    <div className="store-filter-outer" style={{ margin: '16px auto 12px' }}>
       <div
+        className="store-filter-card"
         style={{
           backgroundColor: '#ffffff',
           border: '1px solid var(--color-border)',
           borderRadius: '14px',
-          padding: '12px 18px',
           boxShadow: '0 2px 10px rgba(15, 23, 42, 0.04)',
           display: 'flex',
           alignItems: 'center',
@@ -94,7 +94,9 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
             alignItems: 'center',
             gap: '8px',
             overflowX: 'auto',
-            flexWrap: 'wrap'
+            flexWrap: 'wrap',
+            minWidth: 0,
+            maxWidth: '100%'
           }}
           className="no-scrollbar"
         >
@@ -107,13 +109,12 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
                 type="button"
                 key={store.id}
                 onClick={() => onSelectMarket(store.id)}
+                className="store-filter-pill"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '8px',
-                  padding: '7px 13px',
                   borderRadius: '11px',
-                  fontSize: '0.78rem',
                   fontWeight: isSelected ? 700 : 600,
                   whiteSpace: 'nowrap',
                   backgroundColor: isSelected ? '#0f172a' : '#ffffff',

@@ -498,8 +498,13 @@ async function runAudit() {
     Boolean(globalHeaders.get('referrer-policy')) &&
     Boolean(globalHeaders.get('permissions-policy')) &&
     Boolean(globalHeaders.get('content-security-policy-report-only'));
-  const hasSpaRewrite = Boolean(
-    (firebaseCfg?.hosting?.rewrites || []).find(r => r.source === '**' && r.destination === '/index.html')
+  const noCatchAllSpaRewrite = !(firebaseCfg?.hosting?.rewrites || []).some(
+    r => r.source === '**' && r.destination === '/index.html'
+  );
+  const hasSitemapCaseRedirect = Boolean(
+    (firebaseCfg?.hosting?.redirects || []).find(
+      r => r.source === '/Sitemap.xml' && r.destination === '/sitemap.xml' && Number(r.type) === 301
+    )
   );
   const hasTrailingSlashNormalized = firebaseCfg?.hosting?.trailingSlash === false;
   const hasCleanUrlsEnabled = firebaseCfg?.hosting?.cleanUrls === true;
@@ -514,6 +519,25 @@ async function runAudit() {
     sitemapRuleIndex > globalRuleIndex &&
     robotsRuleIndex > globalRuleIndex &&
     bingAuthRuleIndex > globalRuleIndex;
+
+  // Verify self-hosted brand PNG assets exist and match in public/ and dist/
+  const brandAssetNames = ['logo-512.png', 'og-deals-banner.png'];
+  const missingBrandAssets = [];
+  for (const name of brandAssetNames) {
+    const pubPath = path.resolve(process.cwd(), 'public', name);
+    const distPath = path.resolve(DIST_DIR, name);
+    if (!fs.existsSync(pubPath) || !fs.existsSync(distPath)) {
+      missingBrandAssets.push(name);
+    } else if (!fs.readFileSync(pubPath).equals(fs.readFileSync(distPath))) {
+      missingBrandAssets.push(`${name} (dist mismatch)`);
+    }
+  }
+
+  // Verify sitemap does not emit bulk identical fabricated <lastmod> dates across non-blog routes
+  const nonBlogEntriesWithLastmod = xmlAudit.entries.filter(e => {
+    const u = discoveredUrls.get(e.loc);
+    return u && u.group !== 'blog_index' && u.group !== 'sarkari_hub' && u.group !== 'blog_article' && e.lastmod !== null;
+  });
 
   // Verify every single discovered URL for routing resolution, canonical, robots, duplicate meta & JSON-LD
   const wrongProductMatches = [];
@@ -687,7 +711,22 @@ async function runAudit() {
       structuredDataErrors.push({ fullUrl, error: 'Missing or invalid JSON-LD @graph' });
     } else {
       for (const node of graph) {
-        if (node['@type'] === 'Product') {
+        if (node['@type'] === 'Organization') {
+          if (!Array.isArray(node.sameAs) || node.sameAs.length === 0) {
+            structuredDataErrors.push({ fullUrl, error: 'Organization schema missing sameAs' });
+          }
+          if (!String(node?.logo?.url || '').endsWith('/logo-512.png')) {
+            structuredDataErrors.push({ fullUrl, error: 'Organization logo must reference /logo-512.png' });
+          }
+        } else if (node['@type'] === 'WebSite') {
+          if (!node.potentialAction || node.potentialAction['@type'] !== 'SearchAction') {
+            structuredDataErrors.push({ fullUrl, error: 'WebSite schema missing SearchAction' });
+          }
+        } else if (node['@type'] === 'CollectionPage' && meta.group === 'category') {
+          if (!node.mainEntity || node.mainEntity['@type'] !== 'ItemList' || !(node.mainEntity.itemListElement?.length > 0)) {
+            structuredDataErrors.push({ fullUrl, error: 'Category CollectionPage missing ItemList mainEntity' });
+          }
+        } else if (node['@type'] === 'Product') {
           if (!node.offers && !node.review && !node.aggregateRating) {
             structuredDataErrors.push({
               fullUrl,
@@ -696,6 +735,9 @@ async function runAudit() {
           }
           if (node.offers && (typeof node.offers.price !== 'number' || !node.offers.priceCurrency)) {
             structuredDataErrors.push({ fullUrl, error: 'Product Offer missing numeric price or currency' });
+          }
+          if (node.offers && !['https://schema.org/InStock', 'https://schema.org/OutOfStock'].includes(node.offers.availability)) {
+            structuredDataErrors.push({ fullUrl, error: 'Product Offer missing valid availability' });
           }
         } else if (node['@type'] === 'Article') {
           if (!node.headline || !node.datePublished || !node.author || !node.publisher) {
@@ -778,9 +820,10 @@ async function runAudit() {
   seo.updateDocumentSeo({
     selectedProduct: null, selectedProductIndex: 0, activeInfoPage: null,
     selectedCategory: 'All', selectedMarket: 'All', searchQuery: '',
-    onlyTopPicks: false, onlyWishlist: false, filteredCount: visibleProducts.length, isLoading: false, isKnownCategory: true
+    onlyTopPicks: false, onlyWishlist: false, filteredCount: visibleProducts.length,
+    isLoading: false, isKnownCategory: true, isNotFound: true
   });
-  noindexVerification.push({ case: 'unknownFallbackPath', robots: dom.getMeta('name', 'robots') });
+  noindexVerification.push({ case: 'unknownFallbackPath', robots: dom.getMeta('name', 'robots'), canonical: dom.getCanonical() });
 
   const counts = {
     staticPages: 1 + urlUtils.INFO_PAGE_SLUGS.length, // Homepage + 5 info pages
@@ -792,16 +835,37 @@ async function runAudit() {
   const keywordGroupCoverage = keywordMap.getKeywordGroupCoverageSummary(blogData.BLOG_ARTICLES);
   const uncoveredKeywordGroups = keywordGroupCoverage.filter(g => g.matchedArticleCount === 0);
 
-  // Verify pre-rendered dist/*.html files (1:1 parity, SEO tags, JSON-LD, no _ROW leak, no fake rating)
+  // Verify pre-rendered dist/*.html files (1:1 parity, SEO tags, title lengths, img alt, H1 parity, JSON-LD, no _ROW leak, no fake rating)
   const prerenderErrors = [];
   const prerenderTitles = new Map();
   const prerenderDescriptions = new Map();
   const expectedHtmlPaths = new Set();
+  const titleLengthRecords = [];
+  const titlesOver70 = [];
+  const descOver160 = [];
+  const shortProductDescs = [];
+  const blogFaqIssues = [];
+  const internalLinkIssues = [];
+  const imgAltIssues = [];
+  const productH1Mismatches = [];
+  let maxProductHtmlBytes = 0;
+  let totalImgTagsChecked = 0;
+  let missingAltAttrCount = 0;
+  let emptyAltAttrCount = 0;
+
+  const BING_REPORTED_TITLE_PATHS = new Set([
+    '/category/kitchen-appliances',
+    '/product/designer-womens-rayon-solid-v-neck-straight-embroidered-kurt--31_DesignerWomen_B03Y7mvR5',
+    '/product/anushansa-printed-pure-cotton-straight-kurta-for-women-black--45_anushansaPrint_inrIp3C1G',
+    '/product/amazon-brand-myx-women-cotton-printed-a-line-short-kurti-ava--37_AmazonBrand_B01h6DgfL',
+    '/product/women-cotton-regular-fit-geometric-print-hip-length-3-4th-sl--38_WomenCottonRe_B0hXYkk9E'
+  ]);
+  const bingTargetUrlsCheck = [];
 
   function decodeEntitiesSimple(val) {
     return String(val || '')
       .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
+      .replace(/&#x27;|&#39;/g, "'")
       .replace(/&lt;/g, '<')
       .replace(/&gt;/g, '>')
       .replace(/&amp;/g, '&');
@@ -848,11 +912,41 @@ async function runAudit() {
     if (!rootMatch || rootMatch[1] !== meta.path || !rootMatch[2].trim()) {
       prerenderErrors.push({ fullUrl, error: 'Empty #root or mismatched data-ssr-path' });
     }
-    if (!/<h1\b[^>]*>[\s\S]*?<\/h1>/i.test(html)) {
+
+    const h1Match = /<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(html);
+    if (!h1Match) {
       prerenderErrors.push({ fullUrl, error: 'Missing <h1> heading in pre-rendered HTML' });
+    } else if (meta.group === 'product') {
+      const renderedH1 = decodeEntitiesSimple(
+        h1Match[1].replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, '')
+      )
+        .replace(/\s+/g, ' ')
+        .trim();
+      const expectedName = String(meta.product?.NAME || '').replace(/\s+/g, ' ').trim();
+      if (renderedH1 !== expectedName) {
+        productH1Mismatches.push({ fullUrl, expectedName, renderedH1 });
+      }
     }
+
     if (!/<a\b[^>]*href="\//i.test(html)) {
       prerenderErrors.push({ fullUrl, error: 'Missing internal <a href="/..."> links in HTML' });
+    }
+
+    // Audit every <img> tag, distinguishing missing alt attribute from empty alt=""
+    const imgTags = html.match(/<img\b[^>]*>/gi) || [];
+    for (const imgTag of imgTags) {
+      totalImgTagsChecked++;
+      const altMatch = /\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(imgTag);
+      if (!altMatch) {
+        missingAltAttrCount++;
+        imgAltIssues.push({ fullUrl, type: 'missing_alt_attr', tag: imgTag.slice(0, 140) });
+      } else {
+        const altVal = decodeEntitiesSimple(altMatch[1] ?? altMatch[2] ?? '').trim();
+        if (!altVal) {
+          emptyAltAttrCount++;
+          imgAltIssues.push({ fullUrl, type: 'empty_alt_attr', tag: imgTag.slice(0, 140) });
+        }
+      }
     }
 
     const titleMatch = /<title>([\s\S]*?)<\/title>/i.exec(html);
@@ -868,23 +962,68 @@ async function runAudit() {
     const htmlRobots = robotsMatch ? robotsMatch[1].trim() : '';
     const htmlCanonical = canonicalMatch ? canonicalMatch[1].trim() : '';
 
-    if (!htmlTitle) prerenderErrors.push({ fullUrl, error: 'Missing <title> in HTML' });
-    else {
+    if (!htmlTitle) {
+      prerenderErrors.push({ fullUrl, error: 'Missing <title> in HTML' });
+    } else {
       const list = prerenderTitles.get(htmlTitle) || [];
       list.push(fullUrl);
       prerenderTitles.set(htmlTitle, list);
+
+      const titleLen = htmlTitle.length;
+      titleLengthRecords.push({ path: meta.path, length: titleLen, title: htmlTitle });
+      if (titleLen > 70) {
+        titlesOver70.push({ path: meta.path, length: titleLen, title: htmlTitle });
+      }
+      if (BING_REPORTED_TITLE_PATHS.has(meta.path)) {
+        bingTargetUrlsCheck.push({
+          path: meta.path,
+          length: titleLen,
+          title: htmlTitle,
+          passed: titleLen > 0 && titleLen <= 70
+        });
+      }
     }
     if (!htmlDesc) prerenderErrors.push({ fullUrl, error: 'Missing meta description in HTML' });
     else {
       const list = prerenderDescriptions.get(htmlDesc) || [];
       list.push(fullUrl);
       prerenderDescriptions.set(htmlDesc, list);
+      if (htmlDesc.length > 160) {
+        descOver160.push({ path: meta.path, length: htmlDesc.length, description: htmlDesc });
+      }
+      if (meta.group === 'product' && (htmlDesc.length < 105 || /See more/i.test(htmlDesc))) {
+        shortProductDescs.push({ path: meta.path, length: htmlDesc.length, description: htmlDesc });
+      }
     }
     if (htmlRobots !== 'index, follow') {
       prerenderErrors.push({ fullUrl, error: `Unexpected robots meta in HTML: ${htmlRobots}` });
     }
     if (htmlCanonical !== fullUrl) {
       prerenderErrors.push({ fullUrl, error: `Canonical mismatch in HTML: ${htmlCanonical}` });
+    }
+
+    if (meta.path === '/') {
+      if (html.includes('/category/furniture-home-decor')) {
+        internalLinkIssues.push({ path: meta.path, error: 'Homepage links to empty /category/furniture-home-decor' });
+      }
+      if (!html.includes('href="/sarkari-kaam"')) {
+        internalLinkIssues.push({ path: meta.path, error: 'Homepage missing crawlable <a href="/sarkari-kaam"> link' });
+      }
+    }
+    if (meta.group === 'blog_index' || meta.group === 'sarkari_hub' || meta.group === 'blog_article') {
+      if (!html.includes('href="/"')) {
+        internalLinkIssues.push({ path: meta.path, error: 'Blog route missing crawlable <a href="/"> link to Deals Home' });
+      }
+    }
+    if (meta.group === 'product') {
+      const htmlBytes = Buffer.byteLength(html, 'utf8');
+      if (htmlBytes > maxProductHtmlBytes) maxProductHtmlBytes = htmlBytes;
+      if (htmlBytes > 220 * 1024) {
+        prerenderErrors.push({ fullUrl, error: `Product HTML bloated (${htmlBytes} bytes > 220 KB)` });
+      }
+      if (!html.includes('Related Deals')) {
+        internalLinkIssues.push({ path: meta.path, error: 'Product HTML missing Related Deals internal links section' });
+      }
     }
 
     if (!jsonLdMatch) {
@@ -898,6 +1037,15 @@ async function runAudit() {
         }
         if (graph.some(n => n.aggregateRating || n.review)) {
           prerenderErrors.push({ fullUrl, error: 'Forbidden aggregateRating or review found in JSON-LD' });
+        }
+        if (meta.group === 'blog_article') {
+          const faqs = meta.article?.faqs;
+          const faqNode = graph.find(n => n['@type'] === 'FAQPage');
+          if (!Array.isArray(faqs) || faqs.length === 0) {
+            blogFaqIssues.push({ path: meta.path, error: 'Blog article missing FAQs' });
+          } else if (!faqNode || !Array.isArray(faqNode.mainEntity) || faqNode.mainEntity.length !== faqs.length) {
+            blogFaqIssues.push({ path: meta.path, error: 'Blog article FAQPage JSON-LD mismatch' });
+          }
         }
         if (graph.some(n => n['@type'] === 'FAQPage')) {
           const hasRealFaqs = meta.group === 'blog_article' && Array.isArray(meta.article?.faqs) && meta.article.faqs.length > 0;
@@ -918,6 +1066,28 @@ async function runAudit() {
       }
     }
   }
+
+  // Verify static dist/404.html exists and satisfies strict noindex / no-canonical rules
+  const dist404Path = path.resolve(DIST_DIR, '404.html');
+  expectedHtmlPaths.add(dist404Path);
+  const notFoundHtmlIssues = [];
+  if (!fs.existsSync(dist404Path)) {
+    notFoundHtmlIssues.push('Missing dist/404.html');
+  } else {
+    const html404 = fs.readFileSync(dist404Path, 'utf8');
+    if (!/<meta\s+name="robots"\s+content="noindex,\s*nofollow"/i.test(html404)) {
+      notFoundHtmlIssues.push('dist/404.html missing noindex, nofollow robots tag');
+    }
+    if (/<link\s+rel="canonical"/i.test(html404)) {
+      notFoundHtmlIssues.push('dist/404.html must NOT include <link rel="canonical">');
+    }
+    if (!/<h1\b[^>]*>/i.test(html404) || !html404.includes('href="/"')) {
+      notFoundHtmlIssues.push('dist/404.html missing <h1> or <a href="/"> recovery link');
+    }
+  }
+
+  const maxTitleLength = titleLengthRecords.reduce((max, r) => Math.max(max, r.length), 0);
+  const titlesUnderOrEq70Count = titleLengthRecords.filter(r => r.length <= 70).length;
 
   const duplicateHtmlTitles = Array.from(prerenderTitles.entries())
     .filter(([, urls]) => urls.length > 1)
@@ -969,16 +1139,34 @@ async function runAudit() {
     !hasImmutableAssetsCache ||
     !hasHtmlRevalidateCache ||
     !hasHostingSecurityHeaders ||
-    !hasSpaRewrite ||
+    !noCatchAllSpaRewrite ||
+    !hasSitemapCaseRedirect ||
     !hasTrailingSlashNormalized ||
     !hasCleanUrlsEnabled ||
     !hasValidHeaderPrecedence ||
+    missingBrandAssets.length > 0 ||
+    nonBlogEntriesWithLastmod.length > 0 ||
     sitemapUrls.length === 0 ||
     prerenderErrors.length > 0 ||
     duplicateHtmlTitles.length > 0 ||
     duplicateHtmlDescriptions.length > 0 ||
+    titlesOver70.length > 0 ||
+    descOver160.length > 0 ||
+    shortProductDescs.length > 0 ||
+    blogFaqIssues.length > 0 ||
+    internalLinkIssues.length > 0 ||
+    notFoundHtmlIssues.length > 0 ||
+    bingTargetUrlsCheck.length !== BING_REPORTED_TITLE_PATHS.size ||
+    bingTargetUrlsCheck.some(item => !item.passed) ||
+    missingAltAttrCount > 0 ||
+    emptyAltAttrCount > 0 ||
+    productH1Mismatches.length > 0 ||
     orphanHtmlFiles.length > 0 ||
-    noindexVerification.some(item => item.robots !== 'noindex, follow');
+    noindexVerification.some(item =>
+      item.case === 'unknownFallbackPath'
+        ? item.robots !== 'noindex, nofollow' || item.canonical !== null
+        : item.robots !== 'noindex, follow'
+    );
 
   const statusLabel = failed ? 'FAIL' : 'PASS';
   const publicBytes = Buffer.byteLength(publicXml, 'utf8');
@@ -992,6 +1180,8 @@ async function runAudit() {
   console.log(`Invalid URL count              : ${invalidEntries.length + extraInSitemap.length}`);
   console.log(`Missing route count            : ${missingFromSitemap.length}`);
   console.log(`Missing loc count              : ${xmlAudit.missingLocCount}`);
+  console.log(`Titles <= 70 chars             : ${titlesUnderOrEq70Count}/${titleLengthRecords.length} (max ${maxTitleLength})`);
+  console.log(`IMG tags checked / alt issues  : ${totalImgTagsChecked} (missing=${missingAltAttrCount}, empty=${emptyAltAttrCount})`);
   console.log(
     `Public vs dist comparison      : ${distXmlMatches ? `MATCH (${publicBytes} bytes)` : `MISMATCH (public=${publicBytes} bytes, dist=${distExists ? distBytes + ' bytes' : 'MISSING'})`}`
   );
@@ -1038,15 +1228,37 @@ async function runAudit() {
     hasImmutableAssetsCache,
     hasHtmlRevalidateCache,
     hasHostingSecurityHeaders,
-    hasSpaRewrite,
+    noCatchAllSpaRewrite,
+    hasSitemapCaseRedirect,
     hasTrailingSlashNormalized,
     hasCleanUrlsEnabled,
     hasValidHeaderPrecedence,
+    missingBrandAssets,
+    nonBlogEntriesWithLastmodCount: nonBlogEntriesWithLastmod.length,
     prerenderHtmlChecked: expectedHtmlPaths.size,
+    maxProductHtmlBytes,
     prerenderErrorCount: prerenderErrors.length,
     prerenderErrors,
     duplicateHtmlTitleCount: duplicateHtmlTitles.length,
     duplicateHtmlDescriptionCount: duplicateHtmlDescriptions.length,
+    titlesUnderOrEq70Count,
+    titlesOver70Count: titlesOver70.length,
+    maxTitleLength,
+    titlesOver70,
+    descOver160Count: descOver160.length,
+    descOver160,
+    shortProductDescsCount: shortProductDescs.length,
+    shortProductDescs,
+    blogFaqIssues,
+    internalLinkIssues,
+    notFoundHtmlIssues,
+    bingTargetUrlsCheck,
+    totalImgTagsChecked,
+    missingAltAttrCount,
+    emptyAltAttrCount,
+    imgAltIssues,
+    productH1MismatchCount: productH1Mismatches.length,
+    productH1Mismatches,
     orphanHtmlFiles,
     noindexVerification,
     keywordGroupCoverage,

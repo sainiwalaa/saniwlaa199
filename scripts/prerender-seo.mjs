@@ -91,7 +91,9 @@ function buildHtmlDocument({
     .map(tag => `    <meta ${tag.attrName}="${escapeHtmlAttr(tag.attrValue)}" content="${escapeHtmlAttr(tag.content)}" />`)
     .join('\n');
 
-  const safeCanonical = `<link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`;
+  const safeCanonical = canonicalUrl
+    ? `\n    <link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`
+    : '';
 
   return `<!doctype html>
 <html lang="${escapeHtmlAttr(lang || 'en')}">
@@ -100,8 +102,7 @@ function buildHtmlDocument({
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
     <title>${escapeHtmlText(title)}</title>
 ${metaHtml}
-    <meta name="theme-color" content="#0F111A" />
-    ${safeCanonical}
+    <meta name="theme-color" content="#0F111A" />${safeCanonical}
     <script id="sainiwalaa-ld-json" type="application/ld+json">${escapeJsonLdText(jsonLd)}</script>
 ${preservedHeadTags}
   </head>
@@ -190,7 +191,26 @@ async function runPrerender() {
     renderedCount++;
   }
 
-  console.log(`Pre-rendered ${renderedCount} static HTML pages into dist/ with matching self-canonicals and semantic DOM.`);
+  // Generate custom static 404.html with noindex, nofollow and zero canonical tag
+  const rendered404 = await ssrMod.renderSsrRoute('/404', snapshot.apiData);
+  if (!rendered404.appHtml || !rendered404.appHtml.trim()) {
+    throw new Error('SSR produced empty HTML for /404');
+  }
+  const html404 = buildHtmlDocument({
+    routePath: '/404',
+    lang: rendered404.lang,
+    title: rendered404.title,
+    canonicalUrl: '',
+    metaTags: rendered404.metaTags,
+    jsonLd: rendered404.jsonLd,
+    preservedHeadTags,
+    appHtml: rendered404.appHtml,
+    bodyScripts,
+    initialDataScript: rendered404.includeInitialData ? initialDataTag : ''
+  });
+  fs.writeFileSync(path.join(DIST_DIR, '404.html'), html404, 'utf8');
+
+  console.log(`Pre-rendered ${renderedCount} static HTML pages + dist/404.html into dist/ with matching self-canonicals and semantic DOM.`);
 }
 
 runPrerender().catch(err => {

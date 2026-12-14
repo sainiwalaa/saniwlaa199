@@ -46,18 +46,7 @@ export const Header: React.FC<HeaderProps> = ({
           borderBottom: '1px solid #d97706'
         }}
       >
-        <div
-          style={{
-            maxWidth: '1440px',
-            margin: '0 auto',
-            padding: '5px 16px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '12px',
-            fontSize: '0.75rem'
-          }}
-        >
+        <div className="header-announcement-inner">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
             <span
               style={{
@@ -104,27 +93,18 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Main Dark Navy Header Bar */}
-      <div style={{ maxWidth: '1440px', margin: '0 auto', padding: '12px 16px' }}>
+      <div className="header-main-inner">
         <div className="header-main-row">
           {/* Brand Logo */}
           <button
             type="button"
             onClick={onLogoClick}
             aria-label="SAINIWALAA Deals Home"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              textAlign: 'left',
-              color: '#ffffff',
-              flexShrink: 0
-            }}
+            className="header-logo-btn"
           >
             <div
+              className="header-logo-icon"
               style={{
-                width: '40px',
-                height: '40px',
-                borderRadius: '11px',
                 background: 'linear-gradient(135deg, #fbbf24, #f59e0b)',
                 display: 'flex',
                 alignItems: 'center',
@@ -135,35 +115,16 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <ShoppingBag size={21} color="#0f172a" strokeWidth={2.2} />
             </div>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span
-                  style={{
-                    fontSize: '1.25rem',
-                    fontWeight: 800,
-                    color: '#ffffff',
-                    letterSpacing: '0.3px',
-                    lineHeight: 1.1
-                  }}
-                >
+                <span className="header-logo-title">
                   SAINIWALAA
                 </span>
-                <span
-                  style={{
-                    fontSize: '0.65rem',
-                    fontWeight: 900,
-                    backgroundColor: '#f59e0b',
-                    color: '#0f172a',
-                    padding: '2px 7px',
-                    borderRadius: '5px',
-                    letterSpacing: '0.5px',
-                    lineHeight: 1.2
-                  }}
-                >
+                <span className="header-logo-badge">
                   DEALS
                 </span>
               </div>
-              <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 500 }}>
+              <div className="header-logo-subtitle">
                 Best Deals, Smart Shopping
               </div>
             </div>
@@ -239,19 +200,7 @@ export const Header: React.FC<HeaderProps> = ({
 
               <button
                 type="submit"
-                style={{
-                  height: '100%',
-                  padding: '0 18px',
-                  backgroundColor: '#f59e0b',
-                  color: '#0f172a',
-                  fontSize: '0.86rem',
-                  fontWeight: 800,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0
-                }}
+                className="header-search-btn"
               >
                 <Search size={15} strokeWidth={2.5} />
                 <span>Search</span>
@@ -266,13 +215,12 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={onRefresh}
               disabled={isRefreshing}
               title="Sync Deals from Google Sheets"
+              className="header-action-btn"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: '7px',
-                height: '42px',
-                padding: '0 14px',
                 borderRadius: '10px',
                 backgroundColor: 'var(--color-navy-surface)',
                 border: '1px solid #334155',
@@ -294,14 +242,13 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onToggleWishlist}
               title="Saved Wishlist"
+              className="header-action-btn"
               style={{
                 position: 'relative',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: '8px',
-                height: '42px',
-                padding: '0 14px',
                 borderRadius: '10px',
                 backgroundColor: onlyWishlist ? '#e11d48' : 'var(--color-navy-surface)',
                 border: `1px solid ${onlyWishlist ? '#fb7185' : '#334155'}`,

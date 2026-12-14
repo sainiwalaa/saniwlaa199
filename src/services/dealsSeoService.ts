@@ -16,6 +16,9 @@ import {
   SITE_ORIGIN
 } from '../utils/urlUtils';
 
+import { filterAndRankProducts } from './rankingService';
+import { getProductPath } from '../utils/urlUtils';
+
 export interface SeoUpdateInput {
   selectedProduct: Product | null;
   selectedProductIndex: number;
@@ -29,6 +32,7 @@ export interface SeoUpdateInput {
   filteredCount: number;
   isLoading: boolean;
   isKnownCategory: boolean;
+  isNotFound?: boolean;
   fallbackImage?: string;
 }
 
@@ -47,8 +51,12 @@ export function upsertMeta(attrName: 'name' | 'property', attrValue: string, con
   el.setAttribute('content', content);
 }
 
-export function upsertCanonical(url: string) {
+export function upsertCanonical(url: string | null) {
   let link = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (!url) {
+    if (link) link.remove();
+    return;
+  }
   if (!link) {
     link = document.createElement('link');
     link.setAttribute('rel', 'canonical');
@@ -69,6 +77,40 @@ export function upsertJsonLd(data: Record<string, unknown>) {
   script.textContent = JSON.stringify(data);
 }
 
+export function buildOrganizationJsonLd(): Record<string, unknown> {
+  return {
+    '@type': 'Organization',
+    name: 'SAINIWALAA Deals',
+    url: `${SITE_ORIGIN}/`,
+    logo: {
+      '@type': 'ImageObject',
+      url: `${SITE_ORIGIN}/logo-512.png`
+    },
+    sameAs: [
+      'https://www.instagram.com/sainiwalaa.in/',
+      'https://www.youtube.com/@SAINIWALAA'
+    ],
+    contactPoint: {
+      '@type': 'ContactPoint',
+      contactType: 'customer support',
+      url: `${SITE_ORIGIN}/contact-us`
+    }
+  };
+}
+
+export function buildWebSiteJsonLd(): Record<string, unknown> {
+  return {
+    '@type': 'WebSite',
+    name: 'SAINIWALAA Deals',
+    url: `${SITE_ORIGIN}/`,
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: `${SITE_ORIGIN}/?q={search_term_string}`,
+      'query-input': 'required name=search_term_string'
+    }
+  };
+}
+
 export function updateDocumentSeo({
   selectedProduct,
   selectedProductIndex,
@@ -82,6 +124,7 @@ export function updateDocumentSeo({
   filteredCount,
   isLoading,
   isKnownCategory,
+  isNotFound = false,
   fallbackImage
 }: SeoUpdateInput): void {
   document.documentElement.lang = 'en';
@@ -91,29 +134,21 @@ export function updateDocumentSeo({
     typeof window !== 'undefined' && window.location.search.trim().length > 1;
   const hasLowValueFilter =
     hasSearch || onlyWishlist || onlyTopPicks || selectedMarket !== 'All' || hasUrlQueryParams;
-  const validFallbackImage = hasValidLink(fallbackImage) ? fallbackImage!.trim() : null;
+  const defaultSiteOgImage = `${SITE_ORIGIN}/og-deals-banner.png`;
+  const validFallbackImage = hasValidLink(fallbackImage) ? fallbackImage!.trim() : defaultSiteOgImage;
 
   let title = HOME_SEO_DEFAULT.title;
   let description = HOME_SEO_DEFAULT.description;
   let keywords: string | null = HOME_BASE_KEYWORDS.join(', ');
-  let canonicalUrl = `${SITE_ORIGIN}/`;
+  let canonicalUrl: string | null = `${SITE_ORIGIN}/`;
   let ogType = 'website';
-  let ogImage: string | null = validFallbackImage;
+  let ogImage: string | null = defaultSiteOgImage;
   let robots = 'index, follow';
   let productPriceAmount: number | null = null;
 
   const graph: Record<string, unknown>[] = [
-    {
-      '@type': 'Organization',
-      name: 'SAINIWALAA Deals',
-      url: `${SITE_ORIGIN}/`,
-      logo: `${SITE_ORIGIN}/favicon.svg`
-    },
-    {
-      '@type': 'WebSite',
-      name: 'SAINIWALAA Deals',
-      url: `${SITE_ORIGIN}/`
-    }
+    buildOrganizationJsonLd(),
+    buildWebSiteJsonLd()
   ];
 
   const currentPathname =
@@ -135,17 +170,28 @@ export function updateDocumentSeo({
     productPriceAmount = prodSeo.priceAmount;
 
     if (prodSeo.priceAmount !== null) {
+      const offerObj: Record<string, unknown> = {
+        '@type': 'Offer',
+        priceCurrency: 'INR',
+        price: prodSeo.priceAmount,
+        availability: hasValidLink(selectedProduct.LINK)
+          ? 'https://schema.org/InStock'
+          : 'https://schema.org/OutOfStock',
+        url: hasValidLink(selectedProduct.LINK) ? selectedProduct.LINK!.trim() : canonicalUrl
+      };
+      if (prodSeo.market && prodSeo.market !== 'Online') {
+        offerObj.seller = {
+          '@type': 'Organization',
+          name: prodSeo.market
+        };
+      }
+
       const productSchema: Record<string, unknown> = {
         '@type': 'Product',
         name: prodName,
         url: canonicalUrl,
         description: prodSeo.cleanDescription || prodSeo.description,
-        offers: {
-          '@type': 'Offer',
-          priceCurrency: 'INR',
-          price: prodSeo.priceAmount,
-          url: hasValidLink(selectedProduct.LINK) ? selectedProduct.LINK!.trim() : canonicalUrl
-        }
+        offers: offerObj
       };
 
       if (hasValidLink(selectedProduct.IMAGE)) {
@@ -267,12 +313,40 @@ export function updateDocumentSeo({
     }
 
     if (isKnownCategory && !hasLowValueFilter && filteredCount > 0) {
-      graph.push({
+      const categoryCollection: Record<string, unknown> = {
         '@type': 'CollectionPage',
         name: `${selectedCategory} Deals & Offers`,
         description: catMeta.description,
         url: canonicalUrl
-      });
+      };
+
+      if (allProducts && allProducts.length > 0) {
+        const categoryItems = filterAndRankProducts(
+          allProducts,
+          '',
+          selectedCategory,
+          'All',
+          'smart',
+          false
+        ).slice(0, 20);
+        if (categoryItems.length > 0) {
+          categoryCollection.mainEntity = {
+            '@type': 'ItemList',
+            numberOfItems: filteredCount,
+            itemListElement: categoryItems.map((item, pos) => {
+              const globalIdx = Math.max(0, allProducts.indexOf(item));
+              return {
+                '@type': 'ListItem',
+                position: pos + 1,
+                name: (item.NAME || 'Deal').trim(),
+                url: `${SITE_ORIGIN}${getProductPath(item, globalIdx)}`
+              };
+            })
+          };
+        }
+      }
+
+      graph.push(categoryCollection);
     }
 
     if (isKnownCategory) {
@@ -294,6 +368,12 @@ export function updateDocumentSeo({
         ]
       });
     }
+  } else if (isNotFound) {
+    title = '404 Page Not Found – SAINIWALAA Deals';
+    description = 'The requested deal, category, or page could not be found on SAINIWALAA Deals.';
+    keywords = null;
+    robots = 'noindex, nofollow';
+    canonicalUrl = null;
   } else if (hasLowValueFilter || (!isLoading && filteredCount === 0)) {
     robots = 'noindex, follow';
     keywords = null;
@@ -322,8 +402,8 @@ export function updateDocumentSeo({
       }
     }
   } else if (typeof window !== 'undefined' && !isValidHomePathname(window.location.pathname)) {
-    robots = 'noindex, follow';
-    canonicalUrl = `${SITE_ORIGIN}/`;
+    robots = 'noindex, nofollow';
+    canonicalUrl = null;
   }
 
   document.title = title;
@@ -336,7 +416,7 @@ export function updateDocumentSeo({
   upsertMeta('property', 'og:type', ogType);
   upsertMeta('property', 'og:title', title);
   upsertMeta('property', 'og:description', description);
-  upsertMeta('property', 'og:url', canonicalUrl);
+  upsertMeta('property', 'og:url', canonicalUrl || `${SITE_ORIGIN}${currentPathname}`);
   upsertMeta('property', 'og:image', ogImage);
 
   upsertMeta(

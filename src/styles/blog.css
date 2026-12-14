@@ -3,17 +3,20 @@
 .blog-shell {
   min-height: 100vh;
   width: 100%;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   background-color: #f4f7fb;
   color: var(--color-text-main);
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* Uses ~93% width on mobile/tablet and ~92% width at 1366px & 1920px (up to 1768px) */
 .blog-container {
   width: 93%;
   max-width: 1768px;
+  min-width: 0;
   margin-left: auto;
   margin-right: auto;
 }
@@ -49,6 +52,21 @@
   gap: 10px;
   padding-top: 12px;
   padding-bottom: 12px;
+}
+
+.blog-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.blog-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
 .blog-back-btn {
@@ -88,11 +106,38 @@
   font-weight: 500;
 }
 
+@media (max-width: 899px) {
+  .blog-topbar-inner {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+}
+
 @media (max-width: 479px) {
+  .blog-topbar-inner {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .blog-topbar-actions {
+    width: 100%;
+    gap: 6px;
+  }
+
+  .blog-topbar-right {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .blog-topbar-brand-text {
+    text-align: left !important;
+  }
+
   .blog-back-btn {
-    padding: 8px 12px;
-    font-size: 0.84rem;
-    min-height: 40px;
+    padding: 7px 11px;
+    font-size: 0.8rem;
+    min-height: 38px;
+    gap: 6px;
   }
 
   .blog-brand-title {
@@ -126,6 +171,12 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+
+@media (max-width: 359px) {
+  .blog-hero-highlights {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (min-width: 1024px) {
@@ -354,6 +405,20 @@
   min-width: 0;
 }
 
+/* Tablet Auto-Adjust: 2-column balanced sidebar layout on 640px-1023px */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .blog-article-sidebar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+
+  .blog-article-sidebar > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (min-width: 1024px) {
   .blog-article-sidebar {
     position: sticky;
@@ -367,6 +432,25 @@
   margin-left: auto;
   margin-right: auto;
   min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.blog-article-prose table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+}
+
+.blog-article-prose pre,
+.blog-article-prose code {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-wrap: anywhere;
+}
+
+.blog-article-body {
+  padding: clamp(18px, 3vw, 38px);
 }
 
 .blog-filter-pills {
@@ -374,6 +458,7 @@
   align-items: center;
   gap: 8px;
   overflow-x: auto;
+  max-width: 100%;
   padding-bottom: 6px;
   margin-bottom: 20px;
 }
@@ -389,6 +474,12 @@
   .blog-categories-grid-5 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .blog-categories-grid-5 > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 
@@ -468,4 +559,54 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Pending Verification Grid: 1-col on narrow phones (prevents 260px overflow on 320px), 2-col tablet, auto-fit desktop */
+.sarkari-pending-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@media (min-width: 640px) {
+  .sarkari-pending-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .sarkari-pending-grid {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  }
+}
+
+.blog-transparency-banner {
+  padding: 20px 24px;
+}
+
+.sarkari-pending-box {
+  padding: 22px;
+}
+
+.sarkari-safety-banner {
+  padding: 22px 24px;
+}
+
+@media (max-width: 479px) {
+  .blog-article-body {
+    padding: 16px 14px;
+  }
+
+  .blog-card-badge {
+    font-size: 0.64rem !important;
+    padding: 3px 8px !important;
+    top: 8px !important;
+  }
+
+  .blog-transparency-banner,
+  .sarkari-pending-box,
+  .sarkari-safety-banner {
+    padding: 16px;
+  }
+}
+
 

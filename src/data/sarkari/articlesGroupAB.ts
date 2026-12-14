@@ -14,7 +14,7 @@ export const SARKARI_ARTICLES_AB: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: true,
     title: 'आधार कार्ड ऑनलाइन सेवाएँ: e-Aadhaar डाउनलोड, अपडेट, PVC कार्ड व मोबाइल लिंक गाइड',
-    seoTitle: 'Aadhaar Card Online Services: Download, Update Fee, PVC Card & Status Guide | SAINIWALAA',
+    seoTitle: 'Aadhaar Card Download, Update & PVC Card Guide | SAINIWALAA',
     seoDescription:
       'myAadhaar UIDAI पोर्टल से e-Aadhaar Download, फ्री डॉक्यूमेंट अपडेट, आधार PVC कार्ड ऑर्डर, बायोमेट्रिक लॉक और मोबाइल नंबर अपडेट शुल्क की संपूर्ण हिंदी गाइड।',
     keywords: [
@@ -118,7 +118,7 @@ export const SARKARI_ARTICLES_AB: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: true,
     title: 'पैन कार्ड ऑनलाइन आवेदन, सुधार (Correction) और फ्री Instant e-PAN गाइड',
-    seoTitle: 'PAN Card Online Apply, Correction & Free Instant e-PAN Guide | SAINIWALAA',
+    seoTitle: 'PAN Card Online Apply, Correction & Instant e-PAN | SAINIWALAA',
     seoDescription:
       'Income Tax पोर्टल से निशुल्क Instant e-PAN कैसे बनाएं? Protean (NSDL) व UTIITSL के जरिए फिजिकल पैन कार्ड आवेदन, सुधार और ₹107 शुल्क की पूरी जानकारी।',
     keywords: [
@@ -231,7 +231,7 @@ export const SARKARI_ARTICLES_AB: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: false,
     title: 'पासपोर्ट ऑनलाइन आवेदन (Passport Seva), अपॉइंटमेंट और स्टेटस चेक गाइड',
-    seoTitle: 'Passport Online Apply India: Passport Seva Portal, Fee & Tracking Guide | SAINIWALAA',
+    seoTitle: 'Passport Online Apply India: Seva Portal & Status | SAINIWALAA',
     seoDescription:
       'passportindia.gov.in से नया पासपोर्ट (Fresh/Re-issue) ऑनलाइन आवेदन कैसे करें? जरूरी दस्तावेज़, पुलिस वेरिफिकेशन, PSK अपॉइंटमेंट और फीस कैलकुलेटर जानकारी।',
     keywords: [
@@ -333,9 +333,9 @@ export const SARKARI_ARTICLES_AB: BlogArticle[] = [
     schemeScope: 'mixed',
     popularSarkari: false,
     title: 'जन्म प्रमाण-पत्र (Birth Certificate) ऑनलाइन आवेदन व CRS पोर्टल गाइड',
-    seoTitle: 'Birth Certificate Online Apply India – CRS Portal & State e-District Guide | SAINIWALAA',
+    seoTitle: 'Birth Certificate Online Apply – CRS Portal Guide | SAINIWALAA',
     seoDescription:
-      'crsorgi.gov.in (CRS पोर्टल) से जन्म प्रमाण-पत्र पंजीकरण, अस्पताल रिपोर्टिंग, डाउनलोड व वेरिफिकेशन कैसे करें? समय सीमा व राज्य ई-डिस्ट्रिक्ट नियमों की हिंदी गाइड।',
+      'crsorgi.gov.in (CRS पोर्टल) से जन्म प्रमाण-पत्र पंजीकरण, अस्पताल रिपोर्टिंग व वेरिफिकेशन कैसे करें? 21 दिन समय सीमा व ई-डिस्ट्रिक्ट नियमों की हिंदी गाइड।',
     keywords: [
       'Birth Certificate Online Apply',
       'CRS Portal Birth Certificate',
@@ -433,7 +433,7 @@ export const SARKARI_ARTICLES_AB: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: true,
     title: 'वोटर आईडी कार्ड ऑनलाइन आवेदन (Form 6/8), e-EPIC डाउनलोड व नाम जांच गाइड',
-    seoTitle: 'Voter ID Card Online Apply, Form 6, Search Name & e-EPIC Download | SAINIWALAA',
+    seoTitle: 'Voter ID Card Apply Online, Form 6 & e-EPIC Guide | SAINIWALAA',
     seoDescription:
       'voters.eci.gov.in से नया वोटर कार्ड (Form 6), सुधार (Form 8), SIR मतदाता सूची जांच और e-EPIC PDF डाउनलोड करने के आसान स्टेप्स हिंदी में पढ़ें।',
     keywords: [
@@ -536,7 +536,7 @@ export const SARKARI_ARTICLES_AB: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: false,
     title: 'APAAR ID Card (One Nation One Student ID) क्या है और कैसे बनवाएँ?',
-    seoTitle: 'APAAR ID Card Kaise Banaye: Registration, ABC ID & DigiLocker Download | SAINIWALAA',
+    seoTitle: 'APAAR ID Card Kaise Banaye: ABC ID & Download | SAINIWALAA',
     seoDescription:
       'Automated Permanent Academic Account Registry (APAAR ID / ABC ID) क्या है? स्कूल व कॉलेज छात्र DigiLocker से APAAR ID कार्ड कैसे बनाएं और डाउनलोड करें।',
     keywords: [
@@ -638,7 +638,7 @@ export const SARKARI_ARTICLES_AB: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: false,
     title: 'ABHA Health ID Card कैसे बनाएँ? फायदे, डाउनलोड और आयुष्मान डिजिटल हेल्थ गाइड',
-    seoTitle: 'ABHA Health ID Card Kaise Banaye: Registration, Benefits & Download | SAINIWALAA',
+    seoTitle: 'ABHA Health ID Card Kaise Banaye & Download Guide | SAINIWALAA',
     seoDescription:
       'Ayushman Bharat Digital Mission (ABDM) के तहत abha.abdm.gov.in से 14-अंकीय ABHA Health ID Card कैसे बनाएं? फायदे और डाउनलोड स्टेप्स हिंदी में जानें।',
     keywords: [
@@ -738,7 +738,7 @@ export const SARKARI_ARTICLES_AB: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: false,
     title: 'आधार बैंक लिंक व NPCI DBT Mapper स्टेटस कैसे चेक करें?',
-    seoTitle: 'Aadhaar Bank Seeding & NPCI DBT Mapper Status Check Online | SAINIWALAA',
+    seoTitle: 'Aadhaar Bank Seeding & NPCI DBT Status Check | SAINIWALAA',
     seoDescription:
       'PM-KISAN, छात्रवृत्ति या गैस सब्सिडी का पैसा बैंक में आने के लिए Aadhaar NPCI Bank Seeding Status कैसे चेक करें? myAadhaar व बैंक प्रक्रिया की हिंदी गाइड।',
     keywords: [
@@ -837,7 +837,7 @@ export const SARKARI_ARTICLES_AB: BlogArticle[] = [
     schemeScope: 'mixed',
     popularSarkari: true,
     title: 'राशन कार्ड लिस्ट, e-KYC और डिजिटल राशन कार्ड डाउनलोड (NFSA / Mera Ration) गाइड',
-    seoTitle: 'Ration Card Download, e-KYC & NFSA List Check (Mera Ration Portal) | SAINIWALAA',
+    seoTitle: 'Ration Card Download, e-KYC & NFSA Status Guide | SAINIWALAA',
     seoDescription:
       'nfsa.gov.in और Mera Ration / DigiLocker से डिजिटल राशन कार्ड डाउनलोड, सदस्य लिस्ट, वन नेशन वन राशन कार्ड और e-KYC की जानकारी सरल हिंदी में जानें।',
     keywords: [

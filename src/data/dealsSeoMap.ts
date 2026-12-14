@@ -8,6 +8,7 @@ import {
   getParsedPrice,
   normalizeMarket
 } from '../utils/productUtils';
+import { CURATED_PRODUCT_SEO_NAMES } from './dealsSeoProductNames';
 import { getProductPath } from '../utils/urlUtils';
 
 export const HOME_BASE_KEYWORDS: string[] = [
@@ -22,9 +23,9 @@ export const HOME_BASE_KEYWORDS: string[] = [
 ];
 
 export const HOME_SEO_DEFAULT = {
-  title: 'SAINIWALAA Deals – Online Shopping Deals India | Amazon, Flipkart, Meesho & AJIO',
+  title: 'SAINIWALAA Deals – Online Shopping Deals India | Amazon & Flipkart',
   description:
-    'Discover the best shopping deals in India across Amazon, Flipkart, Meesho & AJIO. Browse trending products, daily price drops, fashion, footwear, kitchen & electronics offers on SAINIWALAA Deals.'
+    'Discover verified shopping deals in India from Amazon, Flipkart, Meesho & AJIO. Browse trending offers, fashion, footwear & kitchen deals on SAINIWALAA.'
 };
 
 interface CategorySeoProfile {
@@ -35,9 +36,9 @@ interface CategorySeoProfile {
 
 const CATEGORY_SEO_PROFILES: Record<string, CategorySeoProfile> = {
   'fashion & clothing': {
-    seoTitle: "Fashion & Clothing Deals – Women's Fashion, Kurtis & Apparel | SAINIWALAA Deals",
+    seoTitle: "Fashion & Clothing Deals – Kurtis & Women's Wear | SAINIWALAA Deals",
     seoDescription:
-      "Shop verified Fashion & Clothing deals on kurtis, kurti sets, shirts, tops, and women's fashion from AJIO, Flipkart, Meesho & Amazon on SAINIWALAA Deals.",
+      'Shop verified Fashion & Clothing deals on kurtis, tops, and ethnic wear from AJIO, Flipkart, Meesho & Amazon on SAINIWALAA.',
     keywords: [
       'Fashion & Clothing Deals India',
       "Women's Fashion Online",
@@ -47,7 +48,7 @@ const CATEGORY_SEO_PROFILES: Record<string, CategorySeoProfile> = {
     ]
   },
   footwear: {
-    seoTitle: 'Footwear Online Shopping – Sneakers & Walking Shoes Deals | SAINIWALAA Deals',
+    seoTitle: 'Footwear Deals – Sneakers & Walking Shoes | SAINIWALAA Deals',
     seoDescription:
       'Compare footwear online shopping deals on sneakers, casual shoes, and walking shoes across AJIO, Flipkart & Amazon on SAINIWALAA Deals.',
     keywords: [
@@ -69,9 +70,9 @@ const CATEGORY_SEO_PROFILES: Record<string, CategorySeoProfile> = {
     ]
   },
   'kitchen & appliances': {
-    seoTitle: 'Kitchen & Appliances – Home and Kitchen Products Deals | SAINIWALAA Deals',
+    seoTitle: 'Kitchen & Appliances – Home & Kitchen Deals | SAINIWALAA Deals',
     seoDescription:
-      'Discover home and kitchen products, kitchen organizers, storage containers, and utility appliances from Amazon & Flipkart on SAINIWALAA Deals.',
+      'Discover home and kitchen products, organizers, storage containers & utility appliances from Amazon & Flipkart on SAINIWALAA.',
     keywords: [
       'Home and Kitchen Products India',
       'Kitchen Appliances Online',
@@ -82,7 +83,7 @@ const CATEGORY_SEO_PROFILES: Record<string, CategorySeoProfile> = {
   'mobiles & accessories': {
     seoTitle: 'Mobiles & Accessories – Earbuds & Electronics Deals | SAINIWALAA Deals',
     seoDescription:
-      'Compare electronics & gadgets deals on true wireless earbuds, earphones, and mobile accessories from Flipkart & Amazon on SAINIWALAA Deals.',
+      'Compare electronics & mobile accessory deals on wireless earbuds, earphones & gadgets from Flipkart & Amazon on SAINIWALAA.',
     keywords: [
       'Mobiles & Accessories Deals India',
       'Electronics & Gadgets Deals',
@@ -101,7 +102,7 @@ const CATEGORY_SEO_PROFILES: Record<string, CategorySeoProfile> = {
     ]
   },
   'electronics & gadgets': {
-    seoTitle: 'Electronics & Gadgets Deals – Home Tech & Appliances | SAINIWALAA Deals',
+    seoTitle: 'Electronics & Gadgets Deals – Home & Audio Tech | SAINIWALAA Deals',
     seoDescription:
       'Browse electronics & gadgets deals including home utility appliances and everyday devices from Flipkart & Amazon on SAINIWALAA Deals.',
     keywords: [
@@ -132,7 +133,7 @@ const CATEGORY_SEO_PROFILES: Record<string, CategorySeoProfile> = {
     ]
   },
   'grocery & daily needs': {
-    seoTitle: 'Grocery & Daily Needs – Skincare & Everyday Essentials | SAINIWALAA Deals',
+    seoTitle: 'Grocery & Daily Needs – Skincare & Essentials | SAINIWALAA Deals',
     seoDescription:
       'Find everyday personal care, face wash, and daily-use essentials with current deal prices on SAINIWALAA Deals.',
     keywords: [
@@ -178,18 +179,26 @@ export function getCategorySeoMetadata(
   const profile = CATEGORY_SEO_PROFILES[key];
 
   if (profile && isKnownCategory && filteredCount > 0) {
+    const withCount = `${profile.seoDescription} (${filteredCount} active listing${filteredCount === 1 ? '' : 's'}).`;
     return {
       title: profile.seoTitle,
-      description: `${profile.seoDescription} (${filteredCount} active listing${filteredCount === 1 ? '' : 's'}).`,
+      description: withCount.length <= 160 ? withCount : trimMetaText(profile.seoDescription, 160),
       keywords: [...profile.keywords, 'Online Shopping Deals India', 'SAINIWALAA Deals']
     };
   }
 
+  const fallbackTitle = `${cleanCat} Deals & Offers – SAINIWALAA Deals`;
   return {
-    title: `${cleanCat} Deals & Offers – SAINIWALAA Deals`,
+    title:
+      fallbackTitle.length <= 70
+        ? fallbackTitle
+        : `${cleanCat} Deals | SAINIWALAA`.slice(0, 70),
     description:
       filteredCount > 0
-        ? `Browse ${filteredCount} ${cleanCat} deals and offers from Amazon, Flipkart, Meesho & AJIO on SAINIWALAA Deals.`
+        ? trimMetaText(
+            `Browse ${filteredCount} ${cleanCat} deals and offers from Amazon, Flipkart, Meesho & AJIO on SAINIWALAA Deals.`,
+            160
+          )
         : `Explore ${cleanCat} deals on SAINIWALAA Deals.`,
     keywords:
       filteredCount > 0 && isKnownCategory
@@ -219,6 +228,57 @@ function trimMetaText(text: string, maxLen = 160): string {
   return `${(lastSpace > 90 ? sliced.slice(0, lastSpace) : sliced).replace(/[.,;:\-–]+$/, '')}.`;
 }
 
+function trimTitleAtWordBoundary(text: string, maxLen: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  if (maxLen <= 1) return clean.slice(0, maxLen);
+  const sliced = clean.slice(0, maxLen);
+  const lastSpace = sliced.lastIndexOf(' ');
+  const cut = lastSpace >= Math.floor(maxLen * 0.55) ? sliced.slice(0, lastSpace) : sliced;
+  return cut.replace(/[.,;:\-–|(\s]+$/, '').trim();
+}
+
+function cleanFallbackProductTitleBase(prodName: string): string {
+  const normalized = prodName.replace(/\s+/g, ' ').trim();
+  const curated = CURATED_PRODUCT_SEO_NAMES[normalized.toLowerCase()];
+  if (curated) return curated;
+  return normalized
+    .replace(/\((?:available|availble) in plus sizes?\)/gi, '')
+    .replace(/\s*\|\s*(?:kurta sets for woman|festive & casual wear|flared casual ethnic wear)\s*$/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function formatProductSeoTitle(
+  baseName: string,
+  priceStr: string,
+  marketLabel: string,
+  duplicateSuffix: string
+): string {
+  const MAX_TITLE_LEN = 70;
+  const parenTokens = [duplicateSuffix, priceStr].filter(Boolean);
+  const parenPart = parenTokens.length > 0 ? ` (${parenTokens.join(', ')})` : '';
+  const suffixOnly = duplicateSuffix ? ` (${duplicateSuffix})` : '';
+
+  const candidates = [
+    `${baseName}${parenPart} – ${marketLabel} Deal | SAINIWALAA Deals`,
+    `${baseName}${parenPart} – ${marketLabel} | SAINIWALAA`,
+    `${baseName}${parenPart} | SAINIWALAA`,
+    `${baseName}${suffixOnly} | SAINIWALAA`
+  ];
+
+  for (const candidate of candidates) {
+    if (candidate.length <= MAX_TITLE_LEN) {
+      return candidate;
+    }
+  }
+
+  const brandTail = `${suffixOnly} | SAINIWALAA`;
+  const maxBaseLen = Math.max(12, MAX_TITLE_LEN - brandTail.length);
+  const trimmedBase = trimTitleAtWordBoundary(baseName, maxBaseLen);
+  return `${trimmedBase}${brandTail}`;
+}
+
 export function buildProductSeoMetadata(
   product: Product,
   index: number,
@@ -231,8 +291,13 @@ export function buildProductSeoMetadata(
   const priceStr = priceAmount !== null ? formatPrice(product) : '';
   const mrpStr = mrpAmount !== null && priceAmount !== null && mrpAmount > priceAmount ? formatMrp(product) : '';
   const discountPercent = getDiscountPercentage(product);
-  const rawDesc = (product.DESCRIPTION || '').trim();
-  const cleanDescription = rawDesc && rawDesc !== '...' ? rawDesc : '';
+  const rawDesc = (product.DESCRIPTION || '').replace(/\s+/g, ' ').trim();
+  const isPlaceholderDesc =
+    !rawDesc ||
+    rawDesc === '...' ||
+    /^(?:see more|view more|read more|na|n\/a)$/i.test(rawDesc) ||
+    rawDesc.length < 30;
+  const cleanDescription = isPlaceholderDesc ? '' : rawDesc;
   const categories = getCategories(product);
   const primaryCategory = categories[0] || '';
   const canonicalPath = getProductPath(product, index);
@@ -262,19 +327,19 @@ export function buildProductSeoMetadata(
     }
   }
 
-  const title = priceStr
-    ? duplicateSuffix
-      ? `${prodName} (${duplicateSuffix}, ${priceStr}) – ${marketLabel} Deal | SAINIWALAA Deals`
-      : `${prodName} (${priceStr}) – ${marketLabel} Deal | SAINIWALAA Deals`
-    : duplicateSuffix
-      ? `${prodName} (${duplicateSuffix}) – ${marketLabel} Deal | SAINIWALAA Deals`
-      : `${prodName} – ${marketLabel} Deal | SAINIWALAA Deals`;
+  const seoBaseName = cleanFallbackProductTitleBase(prodName);
+  const title = formatProductSeoTitle(seoBaseName, priceStr, marketLabel, duplicateSuffix);
 
   let description: string;
   if (cleanDescription) {
     const basePrefix = priceStr ? `${prodName} at ${priceStr} on ${marketLabel}` : `${prodName} on ${marketLabel}`;
     const prefix = duplicateSuffix ? `${basePrefix} (${duplicateSuffix}). ` : `${basePrefix}. `;
-    description = trimMetaText(`${prefix}${cleanDescription}`, 160);
+    const combined = `${prefix}${cleanDescription}`;
+    description = trimMetaText(combined, 160);
+    if (description.length < 110) {
+      const padded = `${description.replace(/\.+$/, '')}. Verified deal on SAINIWALAA Deals.`;
+      if (padded.length <= 160) description = padded;
+    }
   } else {
     const parts: string[] = [`Buy ${prodName} on ${marketLabel}`];
     if (priceStr) parts.push(`at ${priceStr}`);
@@ -283,8 +348,18 @@ export function buildProductSeoMetadata(
     if (primaryCategory) parts.push(`in ${primaryCategory}`);
     if (duplicateSuffix) parts.push(`(${duplicateSuffix})`);
     const baseSentence = `${parts.join(' ')}.`;
-    const withBrand = `${baseSentence} Verified deal on SAINIWALAA Deals.`;
-    description = withBrand.length <= 160 ? withBrand : trimMetaText(`${parts.join(' ')} – SAINIWALAA Deals.`, 160);
+    const richCandidate = `${baseSentence} Check verified deal details & official store link on SAINIWALAA Deals.`;
+    const standardCandidate = `${baseSentence} Verified deal listing on SAINIWALAA Deals.`;
+    const shortCandidate = `${baseSentence} SAINIWALAA Deals.`;
+    if (richCandidate.length <= 160) {
+      description = richCandidate;
+    } else if (standardCandidate.length <= 160) {
+      description = standardCandidate;
+    } else if (shortCandidate.length <= 160) {
+      description = shortCandidate;
+    } else {
+      description = trimMetaText(`${parts.join(' ')} – SAINIWALAA Deals.`, 160);
+    }
   }
 
   const keywordSet = new Set<string>([prodName]);

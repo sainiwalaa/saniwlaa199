@@ -639,7 +639,8 @@ export const SarkariKaamView: React.FC<SarkariKaamViewProps> = ({
                 backgroundColor: '#f8fafc',
                 fontWeight: 700,
                 fontSize: '0.86rem',
-                color: '#0f172a'
+                color: '#0f172a',
+                maxWidth: '100%'
               }}
             >
               <option value="all">सभी 10 राज्य देखें</option>
@@ -665,8 +666,8 @@ export const SarkariKaamView: React.FC<SarkariKaamViewProps> = ({
                   gap: '11px'
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                  <h3 style={{ fontSize: '1.06rem', fontWeight: 800, color: '#0f172a' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                  <h3 style={{ fontSize: '1.06rem', fontWeight: 800, color: '#0f172a', minWidth: 0, overflowWrap: 'anywhere' }}>
                     {state.nameHi} ({state.nameEn})
                   </h3>
                   <span
@@ -707,10 +708,10 @@ export const SarkariKaamView: React.FC<SarkariKaamViewProps> = ({
                       }}
                     >
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#0f172a' }}>
+                        <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#0f172a', overflowWrap: 'anywhere' }}>
                           {portal.name}
                         </div>
-                        <div style={{ fontSize: '0.73rem', color: '#64748b' }}>
+                        <div style={{ fontSize: '0.73rem', color: '#64748b', overflowWrap: 'anywhere' }}>
                           {portal.category}
                         </div>
                       </div>
@@ -770,16 +771,16 @@ export const SarkariKaamView: React.FC<SarkariKaamViewProps> = ({
       <section aria-label="सत्यापन लंबित विषय और अन्य ब्लॉग" className="blog-section-band" style={{ backgroundColor: '#f8fafc', borderTop: '1px solid #e2e8f0' }}>
         <div className="blog-container">
           <div
+            className="sarkari-pending-box"
             style={{
               backgroundColor: '#fffbeb',
               border: '1.5px solid #fcd34d',
               borderRadius: '18px',
-              padding: '22px',
               marginBottom: '26px'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '9px', marginBottom: '12px' }}>
-              <FileWarning size={20} color="#b45309" />
+              <FileWarning size={20} color="#b45309" style={{ flexShrink: 0 }} />
               <h2 style={{ fontSize: '1.12rem', fontWeight: 800, color: '#78350f' }}>
                 आधिकारिक सत्यापन लंबित सेवाएँ (Pending Verification Registry)
               </h2>
@@ -788,7 +789,7 @@ export const SarkariKaamView: React.FC<SarkariKaamViewProps> = ({
               SAINIWALAA Deals की संपादकीय नीति के अनुसार किसी भी अपुष्ट, राज्य-विशेष या निजी CSR सेवा का अधूरा/गलत URL प्रकाशित नहीं किया जाता। नीचे वे विषय सूचीबद्ध हैं जिनके आधिकारिक राज्य/विभागीय पोर्टल का स्वतंत्र सत्यापन अभी लंबित है:
             </p>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px' }}>
+            <div className="sarkari-pending-grid">
               {SARKARI_PENDING_ITEMS.map(item => (
                 <div
                   key={item.id}
@@ -796,18 +797,19 @@ export const SarkariKaamView: React.FC<SarkariKaamViewProps> = ({
                     backgroundColor: '#ffffff',
                     border: '1px solid #fde68a',
                     borderRadius: '12px',
-                    padding: '13px'
+                    padding: '13px',
+                    minWidth: 0
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '5px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '5px' }}>
                     <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#b45309', backgroundColor: '#fef3c7', padding: '2px 8px', borderRadius: '999px' }}>
                       Group {item.subGroupId} • सत्यापन लंबित
                     </span>
                   </div>
-                  <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#0f172a', marginBottom: '4px' }}>
+                  <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#0f172a', marginBottom: '4px', overflowWrap: 'anywhere' }}>
                     {item.title}
                   </div>
-                  <p style={{ fontSize: '0.8rem', color: '#475569', lineHeight: 1.55 }}>
+                  <p style={{ fontSize: '0.8rem', color: '#475569', lineHeight: 1.55, overflowWrap: 'anywhere' }}>
                     {item.reason}
                   </p>
                 </div>
@@ -817,11 +819,11 @@ export const SarkariKaamView: React.FC<SarkariKaamViewProps> = ({
 
           {/* Safety Precautions + Related Blog Index Link */}
           <div
+            className="sarkari-safety-banner"
             style={{
               background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
               color: '#e2e8f0',
               borderRadius: '18px',
-              padding: '22px 24px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -829,9 +831,9 @@ export const SarkariKaamView: React.FC<SarkariKaamViewProps> = ({
               gap: '16px'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '13px', maxWidth: '780px' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '13px', maxWidth: '780px', minWidth: 0, flex: '1 1 260px' }}>
               <ShieldCheck size={24} color="#4ade80" style={{ flexShrink: 0, marginTop: '2px' }} />
-              <div style={{ fontSize: '0.85rem', lineHeight: 1.7 }}>
+              <div style={{ fontSize: '0.85rem', lineHeight: 1.7, minWidth: 0, overflowWrap: 'anywhere' }}>
                 <strong style={{ color: '#fbbf24', display: 'block', marginBottom: '3px', fontSize: '0.95rem' }}>
                   डिजिटल सुरक्षा और वेबसाइट प्रकटीकरण (Safety & Disclosure)
                 </strong>
@@ -952,6 +954,7 @@ const SarkariGuideCard: React.FC<SarkariGuideCardProps> = ({
           />
           {article.subGroupId && (
             <span
+              className="blog-card-badge"
               style={{
                 position: 'absolute',
                 top: '12px',
@@ -969,6 +972,7 @@ const SarkariGuideCard: React.FC<SarkariGuideCardProps> = ({
             </span>
           )}
           <span
+            className="blog-card-badge"
             style={{
               position: 'absolute',
               top: '12px',
@@ -985,12 +989,13 @@ const SarkariGuideCard: React.FC<SarkariGuideCardProps> = ({
           </span>
         </div>
 
-        <div style={{ padding: '18px', display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
+        <div style={{ padding: '18px', display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '12px',
+              flexWrap: 'wrap',
+              gap: '8px 12px',
               fontSize: '0.74rem',
               color: '#475569',
               marginBottom: '9px',
@@ -1007,11 +1012,11 @@ const SarkariGuideCard: React.FC<SarkariGuideCardProps> = ({
             </span>
           </div>
 
-          <h3 style={{ fontSize: '1.02rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.42, marginBottom: '8px' }}>
+          <h3 style={{ fontSize: '1.02rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.42, marginBottom: '8px', overflowWrap: 'anywhere' }}>
             {article.title}
           </h3>
 
-          <p style={{ fontSize: '0.84rem', color: '#334155', lineHeight: 1.62, marginBottom: '14px', flexGrow: 1 }}>
+          <p style={{ fontSize: '0.84rem', color: '#334155', lineHeight: 1.62, marginBottom: '14px', flexGrow: 1, overflowWrap: 'anywhere' }}>
             {article.introduction.slice(0, 120)}...
           </p>
 
@@ -1020,6 +1025,8 @@ const SarkariGuideCard: React.FC<SarkariGuideCardProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '8px',
               paddingTop: '12px',
               borderTop: '1px solid #e2e8f0',
               marginTop: 'auto'

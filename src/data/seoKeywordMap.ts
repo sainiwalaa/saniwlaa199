@@ -298,10 +298,9 @@ export function getDynamicBlogIndexSeo(articles: BlogArticle[] = BLOG_ARTICLES) 
   );
 
   return {
-    title:
-      'हिंदी ज्ञान ब्लॉग – Sarkari Kaam, Sarkari Yojana, सरकारी नौकरी, Scholarship & Affiliate Guide | SAINIWALAA',
+    title: 'हिंदी ज्ञान ब्लॉग – Sarkari Kaam, Yojana, Jobs Guide | SAINIWALAA',
     description:
-      `SAINIWALAA हिंदी ज्ञान ब्लॉग (${articles.length} गाइड): Sarkari Kaam, सरकारी योजना, आधार/पैन/राशन/वोटर/ड्राइविंग लाइसेंस सेवाएँ, NSP Scholarship, PM-KISAN, सरकारी नौकरी (Admit Card/Result), EPFO पेंशन, Affiliate व Free Online Courses।`,
+      `SAINIWALAA ज्ञान ब्लॉग (${articles.length} गाइड): Sarkari Kaam, योजना, आधार/पैन/राशन, Scholarship, PM-KISAN, जॉब व Free Courses हिंदी में।`,
     keywords
   };
 }
@@ -324,10 +323,9 @@ export function getDynamicSarkariHubSeo(articles: BlogArticle[] = SARKARI_ARTICL
   );
 
   return {
-    title:
-      'Sarkari Kaam – सरकारी काम, Sarkari Yojana & Online Citizen Services (Aadhaar, PAN, PM-KISAN, NSP) | SAINIWALAA',
+    title: 'Sarkari Kaam – सरकारी काम, Yojana & Online Services | SAINIWALAA',
     description:
-      `SAINIWALAA Sarkari Kaam Hub (${sarkariArticles.length} सत्यापित गाइड): आधार, पैन, राशन कार्ड, वोटर आईडी, जन्म प्रमाण-पत्र, ड्राइविंग लाइसेंस, NSP Scholarship 2026, PM-KISAN व Farmer Registry, पेंशन, भूलेख (10 राज्य) व सरकारी योजना .gov.in पोर्टल्स।`,
+      `Sarkari Kaam Hub (${sarkariArticles.length} गाइड): आधार, पैन, राशन, वोटर, लाइसेंस, NSP Scholarship, PM-KISAN, पेंशन, भूलेख व .gov.in पोर्टल्स।`,
     keywords
   };
 }

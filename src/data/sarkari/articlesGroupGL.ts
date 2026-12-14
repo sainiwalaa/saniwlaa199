@@ -14,7 +14,7 @@ export const SARKARI_ARTICLES_GL: BlogArticle[] = [
     schemeScope: 'mixed',
     popularSarkari: false,
     title: 'MyScheme पोर्टल से सरकारी योजनाओं की पात्रता खोज और बिजली सेवाओं की गाइड',
-    seoTitle: 'MyScheme India Portal: Find Eligible Govt Schemes & Electricity Subsidy Guide | SAINIWALAA',
+    seoTitle: 'MyScheme India Portal & Electricity Subsidy Guide | SAINIWALAA',
     seoDescription:
       'myscheme.gov.in पर अपनी उम्र, आय और राज्य के अनुसार सभी केंद्र व राज्य सरकारी योजनाएं कैसे खोजें? बिजली बिल राहत व सोलर सब्सिडी से जुड़ी सही जानकारी पढ़ें।',
     keywords: [
@@ -113,7 +113,7 @@ export const SARKARI_ARTICLES_GL: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: true,
     title: 'Parivahan Sewa: ड्राइविंग लाइसेंस (Sarathi), वाहन RC व ई-चालान ऑनलाइन गाइड',
-    seoTitle: 'Parivahan Sewa: Driving Licence Apply, Vehicle RC & e-Challan Status | SAINIWALAA',
+    seoTitle: 'Parivahan Sewa: Driving Licence, RC & e-Challan | SAINIWALAA',
     seoDescription:
       'parivahan.gov.in से Learner व Driving Licence (Sarathi), Vehicle RC विवरण (Vahan) और ऑनलाइन Traffic e-Challan चेक व भुगतान की संपूर्ण हिंदी गाइड।',
     keywords: [
@@ -214,9 +214,9 @@ export const SARKARI_ARTICLES_GL: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: true,
     title: 'Sanchar Saathi पोर्टल: अपने नाम पर SIM Check (TAFCOP) व चोरी मोबाइल ब्लॉक (CEIR) गाइड',
-    seoTitle: 'Sanchar Saathi Portal: Check SIM on Aadhaar (TAFCOP) & Block Lost Phone (CEIR) | SAINIWALAA',
+    seoTitle: 'Sanchar Saathi: Check SIM (TAFCOP) & Block Phone | SAINIWALAA',
     seoDescription:
-      'sancharsaathi.gov.in से अपने आधार पर चल रहे अनजान सिम कार्ड (TAFCOP) कैसे जांचें और बंद कराएं? गुम या चोरी मोबाइल IMEI ब्लॉक (CEIR) व Chakshu फ्रॉड रिपोर्ट की पूरी हिंदी गाइड।',
+      'sancharsaathi.gov.in से अपने नाम पर चल रहे सिम (TAFCOP) जांचें व बंद कराएं, गुम फोन IMEI ब्लॉक (CEIR) और Chakshu फ्रॉड रिपोर्ट की पूरी हिंदी गाइड।',
     keywords: [
       'Sanchar Saathi Portal',
       'sancharsaathi.gov.in TAFCOP',
@@ -313,9 +313,9 @@ export const SARKARI_ARTICLES_GL: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: true,
     title: 'EPFO PF बैलेंस, UAN पासबुक, पेंशन (NSAP) और NPS रिटायरमेंट गाइड',
-    seoTitle: 'EPFO PF Balance Check, UAN Activate, NSAP Pension & NPS Portal Guide | SAINIWALAA',
+    seoTitle: 'EPFO PF Balance Check, UAN, NSAP Pension & NPS | SAINIWALAA',
     seoDescription:
-      'epfindia.gov.in से PF Passbook बैलेंस व UAN एक्टिवेट कैसे करें? साथ ही वृद्धावस्था/विधवा/दिव्यांग NSAP पेंशन (nsap.nic.in) व NPS (npscra.nsdl.co.in) की पूरी हिंदी गाइड।',
+      'epfindia.gov.in से PF Passbook व UAN एक्टिवेट कैसे करें? NSAP पेंशन (nsap.nic.in) व NPS रिटायरमेंट पोर्टल (npscra.nsdl.co.in) की पूरी हिंदी गाइड।',
     keywords: [
       'EPFO PF Balance Check',
       'UAN Activate Member Home',
@@ -420,7 +420,7 @@ export const SARKARI_ARTICLES_GL: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: false,
     title: 'LPG गैस सिलेंडर सब्सिडी, KYC और ऑनलाइन बुकिंग (MyLPG) गाइड',
-    seoTitle: 'LPG Gas Subsidy Check, e-KYC & Cylinder Booking (MyLPG.in) | SAINIWALAA',
+    seoTitle: 'LPG Gas Subsidy Check, e-KYC & Booking (MyLPG) | SAINIWALAA',
     seoDescription:
       'mylpg.in से Indane, Bharatgas व HP Gas की गैस सब्सिडी कैसे चेक करें? LPG e-KYC क्यों जरूरी है और ऑनलाइन कनेक्शन/शिकायत कैसे दर्ज करें? हिंदी में जानें।',
     keywords: [
@@ -520,9 +520,9 @@ export const SARKARI_ARTICLES_GL: BlogArticle[] = [
     schemeScope: 'state',
     popularSarkari: true,
     title: 'भूलेख / अपना खाता (Bhulekh): 10 राज्यों के जमीन, खसरा-खतौनी व नकल पोर्टल गाइड',
-    seoTitle: 'Bhulekh & Apna Khata Online Land Records Guide (10 Indian States) | SAINIWALAA',
+    seoTitle: 'Bhulekh & Apna Khata Online Land Records Guide | SAINIWALAA',
     seoDescription:
-      'राजस्थान अपना खाता, UP भूलेख, MP भूलेख, बिहार भूमि, हरियाणा जमाबंदी, गुजरात AnyROR, महाराष्ट्र 7/12, झारखंड, छत्तीसगढ़ और उत्तराखंड जमीन रिकॉर्ड ऑनलाइन कैसे देखें?',
+      'राजस्थान अपना खाता, UP/MP भूलेख, बिहार भूमि, हरियाणा जमाबंदी, गुजरात AnyROR, महाराष्ट्र 7/12, झारखंड, छत्तीसगढ़ और उत्तराखंड जमीन रिकॉर्ड गाइड।',
     keywords: [
       'Bhulekh Online Check',
       'Apna Khata Rajasthan Jamabandi',
@@ -637,7 +637,7 @@ export const SARKARI_ARTICLES_GL: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: false,
     title: 'NREGA जॉब कार्ड लिस्ट व स्वच्छ भारत मिशन (SBM) शौचालय योजना गाइड',
-    seoTitle: 'NREGA Job Card List, Muster Roll & Swachh Bharat Sauchalay Online | SAINIWALAA',
+    seoTitle: 'NREGA Job Card List & Sauchalay Yojana Online | SAINIWALAA',
     seoDescription:
       'nrega.nic.in से मनरेगा जॉब कार्ड लिस्ट और भुगतान कैसे देखें? साथ ही sbm.gov.in स्वच्छ भारत मिशन ग्रामीण शौचालय योजना की पात्रता व आवेदन गाइड हिंदी में पढ़ें।',
     keywords: [
@@ -743,7 +743,7 @@ export const SARKARI_ARTICLES_GL: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: true,
     title: 'आयुष्मान भारत कार्ड (PM-JAY): पात्रता जांच, e-KYC और कार्ड डाउनलोड गाइड',
-    seoTitle: 'Ayushman Bharat Card (PM-JAY) Eligibility Check, e-KYC & Download | SAINIWALAA',
+    seoTitle: 'Ayushman Bharat Card (PM-JAY) e-KYC & Download | SAINIWALAA',
     seoDescription:
       'beneficiary.nha.gov.in से आयुष्मान भारत ₹5 लाख स्वास्थ्य बीमा लिस्ट में नाम कैसे देखें? आधार e-KYC व आयुष्मान गोल्डन कार्ड PDF डाउनलोड की आसान हिंदी गाइड।',
     keywords: [
@@ -843,7 +843,7 @@ export const SARKARI_ARTICLES_GL: BlogArticle[] = [
     schemeScope: 'central',
     popularSarkari: false,
     title: 'e-Shram Card: असंगठित श्रमिक ऑनलाइन पंजीकरण, UAN डाउनलोड व फायदे गाइड',
-    seoTitle: 'e-Shram Card Online Registration, Update, UAN Download & Benefits | SAINIWALAA',
+    seoTitle: 'e-Shram Card Registration, UAN Download & Benefits | SAINIWALAA',
     seoDescription:
       'eshram.gov.in पर ई-श्रम कार्ड ऑनलाइन कैसे बनाएं, प्रोफ़ाइल अपडेट व UAN कार्ड डाउनलोड कैसे करें? पात्र श्रमिक शर्तें व सरकारी कल्याण योजनाओं की पूरी गाइड।',
     keywords: [

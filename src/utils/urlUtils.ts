@@ -25,7 +25,8 @@ export type AppRoute =
   | { type: 'product'; param: string }
   | { type: 'resources' }
   | { type: 'sarkari-kaam' }
-  | { type: 'blog'; slug: string };
+  | { type: 'blog'; slug: string }
+  | { type: 'not-found' };
 
 export function slugify(text: string): string {
   return text
@@ -180,7 +181,11 @@ export function parseRouteFromPathname(pathname: string): AppRoute {
     if (param) return { type: 'category', param };
   }
 
-  return { type: 'home' };
+  if (isValidHomePathname(clean)) {
+    return { type: 'home' };
+  }
+
+  return { type: 'not-found' };
 }
 
 export function isValidHomePathname(pathname: string): boolean {
@@ -203,14 +208,16 @@ export function navigateToPath(path: string, replace = false): void {
 export function parseQueryFilterParams(search: string): {
   category: string | null;
   store: string | null;
+  query: string | null;
 } {
-  if (!search) return { category: null, store: null };
+  if (!search) return { category: null, store: null, query: null };
   try {
     const params = new URLSearchParams(search);
     const category = params.get('category')?.trim() || null;
     const store = (params.get('store') || params.get('market'))?.trim() || null;
-    return { category, store };
+    const query = (params.get('q') || params.get('search'))?.trim() || null;
+    return { category, store, query };
   } catch {
-    return { category: null, store: null };
+    return { category: null, store: null, query: null };
   }
 }
