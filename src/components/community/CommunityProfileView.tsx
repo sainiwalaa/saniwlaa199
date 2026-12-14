@@ -1,0 +1,400 @@
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, Edit3, MapPin, UserCheck, UserPlus, Users } from 'lucide-react';
+import {
+  CommunityFollow,
+  CommunityPost,
+  CommunityPostStats,
+  CommunityUserFollowStats,
+  CommunityUserProfile
+} from '../../types/community';
+import {
+  fetchApprovedPostsByAuthor,
+  fetchFollowers,
+  fetchFollowing,
+  fetchPostStatsBatch,
+  fetchUserFollowStats,
+  fetchUserProfileByUsername,
+  toggleFollowUser,
+  togglePostLike
+} from '../../services/communityService';
+import { SITE_ORIGIN } from '../../utils/urlUtils';
+import { CommunityAvatar } from './CommunityAvatar';
+import { CommunityPostCard } from './CommunityPostCard';
+import { CommunityShareBar } from './CommunityShareBar';
+
+interface CommunityProfileViewProps {
+  username: string;
+  currentUid: string | null;
+  currentProfile: CommunityUserProfile | null;
+  isAdmin: boolean;
+  onBackToCommunity: () => void;
+  onOpenPost: (postId: string) => void;
+  onOpenProfile: (username: string) => void;
+  onEditOwnProfile: () => void;
+  onEditPost?: (post: CommunityPost) => void;
+  onRequireLogin: () => void;
+  onProfileLoadedForSeo: (
+    profile: CommunityUserProfile | null,
+    approvedPostsCount: number,
+    isLoading: boolean
+  ) => void;
+}
+
+export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
+  username,
+  currentUid,
+  currentProfile,
+  isAdmin,
+  onBackToCommunity,
+  onOpenPost,
+  onOpenProfile,
+  onEditOwnProfile,
+  onEditPost,
+  onRequireLogin,
+  onProfileLoadedForSeo
+}) => {
+  const [profile, setProfile] = useState<CommunityUserProfile | null>(null);
+  const [posts, setPosts] = useState<CommunityPost[]>([]);
+  const [postStatsMap, setPostStatsMap] = useState<Record<string, CommunityPostStats>>({});
+  const [followStats, setFollowStats] = useState<CommunityUserFollowStats>({
+    followersCount: 0,
+    followingCount: 0,
+    isFollowing: false
+  });
+  const [followersList, setFollowersList] = useState<CommunityFollow[] | null>(null);
+  const [followingList, setFollowingList] = useState<CommunityFollow[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [followBusy, setFollowBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setError(null);
+      setFollowersList(null);
+      setFollowingList(null);
+      onProfileLoadedForSeo(null, 0, true);
+      try {
+        const loadedProfile = await fetchUserProfileByUsername(username);
+        if (cancelled) return;
+        setProfile(loadedProfile);
+        if (!loadedProfile) {
+          setPosts([]);
+          setPostStatsMap({});
+          onProfileLoadedForSeo(null, 0, false);
+          setLoading(false);
+          return;
+        }
+        const [authorPosts, fStats] = await Promise.all([
+          fetchApprovedPostsByAuthor(loadedProfile.uid, 20),
+          fetchUserFollowStats(loadedProfile.uid, currentUid)
+        ]);
+        if (cancelled) return;
+        setPosts(authorPosts);
+        setFollowStats(fStats);
+        onProfileLoadedForSeo(loadedProfile, authorPosts.length, false);
+
+        const statsBatch = await fetchPostStatsBatch(authorPosts, currentUid);
+        if (!cancelled) {
+          setPostStatsMap(statsBatch);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'प्रोफ़ाइल लोड नहीं हो सकी।');
+          onProfileLoadedForSeo(null, 0, false);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [username, currentUid]);
+
+  const handleToggleFollow = async () => {
+    if (!profile) return;
+    if (!currentProfile) {
+      onRequireLogin();
+      return;
+    }
+    setFollowBusy(true);
+    setError(null);
+    try {
+      const nowFollowing = await toggleFollowUser(currentProfile, profile);
+      setFollowStats(prev => ({
+        ...prev,
+        isFollowing: nowFollowing,
+        followersCount: Math.max(0, prev.followersCount + (nowFollowing ? 1 : -1))
+      }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Follow अपडेट नहीं हो सका।');
+    } finally {
+      setFollowBusy(false);
+    }
+  };
+
+  const handleToggleLike = async (postId: string) => {
+    if (!currentUid) {
+      onRequireLogin();
+      return;
+    }
+    try {
+      const liked = await togglePostLike(postId, currentUid);
+      setPostStatsMap(prev => {
+        const cur = prev[postId] || { likesCount: 0, commentsCount: 0, isLikedByMe: false };
+        return {
+          ...prev,
+          [postId]: {
+            ...cur,
+            isLikedByMe: liked,
+            likesCount: Math.max(0, cur.likesCount + (liked ? 1 : -1))
+          }
+        };
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Like अपडेट नहीं हो सका।');
+    }
+  };
+
+  const handleShowFollowers = async () => {
+    if (!profile) return;
+    if (followersList) {
+      setFollowersList(null);
+      return;
+    }
+    try {
+      const rows = await fetchFollowers(profile.uid, 40);
+      setFollowingList(null);
+      setFollowersList(rows);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Followers सूची लोड नहीं हो सकी।');
+    }
+  };
+
+  const handleShowFollowing = async () => {
+    if (!profile) return;
+    if (followingList) {
+      setFollowingList(null);
+      return;
+    }
+    try {
+      const rows = await fetchFollowing(profile.uid, 40);
+      setFollowersList(null);
+      setFollowingList(rows);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Following सूची लोड नहीं हो सकी।');
+    }
+  };
+
+  const isOwnProfile = Boolean(currentUid && profile && currentUid === profile.uid);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div>
+        <button type="button" onClick={onBackToCommunity} className="community-secondary-btn">
+          <ArrowLeft size={15} />
+          <span>Community Hub पर लौटें</span>
+        </button>
+      </div>
+
+      {error && (
+        <div
+          className="community-card"
+          style={{ backgroundColor: '#fee2e2', borderColor: '#fca5a5', color: '#991b1b', fontWeight: 700, fontSize: '0.88rem' }}
+        >
+          {error}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="community-card" style={{ textAlign: 'center', padding: '32px' }}>
+          प्रोफ़ाइल लोड हो रही है...
+        </div>
+      ) : !profile ? (
+        <div className="community-card" style={{ textAlign: 'center', padding: '32px' }}>
+          <h1 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '8px' }}>
+            {error ? 'प्रोफ़ाइल लोड करने में त्रुटि' : 'सदस्य प्रोफ़ाइल नहीं मिली'}
+          </h1>
+          <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
+            {error ? error : `@${username} नाम से कोई सक्रिय प्रोफ़ाइल नहीं मिली।`}
+          </p>
+        </div>
+      ) : (
+        <>
+          <section className="community-card" aria-label="Member public profile">
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+                <CommunityAvatar
+                  name={profile.displayName}
+                  avatarUrl={profile.avatarUrl}
+                  size={68}
+                />
+                <div style={{ minWidth: 0 }}>
+                  <h1 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#0f172a' }}>
+                    {profile.displayName}
+                  </h1>
+                  <div style={{ fontSize: '0.86rem', color: '#475569', fontWeight: 600 }}>
+                    @{profile.username}
+                  </div>
+                  {profile.city && (
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.78rem', color: '#64748b', marginTop: '3px' }}>
+                      <MapPin size={13} />
+                      <span>{profile.city}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                {isOwnProfile ? (
+                  <button type="button" onClick={onEditOwnProfile} className="community-secondary-btn">
+                    <Edit3 size={14} />
+                    <span>Edit Profile</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={followBusy}
+                    onClick={handleToggleFollow}
+                    className="community-primary-btn"
+                  >
+                    {followStats.isFollowing ? <UserCheck size={15} /> : <UserPlus size={15} />}
+                    <span>{followStats.isFollowing ? 'Following' : 'Follow'}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {profile.bio && (
+              <p style={{ marginTop: '14px', fontSize: '0.92rem', color: '#1e293b', lineHeight: 1.6 }}>
+                {profile.bio}
+              </p>
+            )}
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '14px' }}>
+              <button type="button" onClick={handleShowFollowers} className="community-icon-btn">
+                <Users size={14} />
+                <span><strong>{followStats.followersCount}</strong> Followers</span>
+              </button>
+              <button type="button" onClick={handleShowFollowing} className="community-icon-btn">
+                <span><strong>{followStats.followingCount}</strong> Following</span>
+              </button>
+              <span className="community-icon-btn">
+                <span><strong>{posts.length}</strong> Approved Posts</span>
+              </span>
+            </div>
+
+            <div style={{ marginTop: '12px' }}>
+              <CommunityShareBar
+                url={`${SITE_ORIGIN}/community/@${profile.username}`}
+                title={`${profile.displayName} (@${profile.username})`}
+                excerpt={profile.bio || `${posts.length} Approved Discussions`}
+              />
+            </div>
+
+            {(profile.socialLinks.instagram ||
+              profile.socialLinks.facebook ||
+              profile.socialLinks.youtube ||
+              profile.socialLinks.website) && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
+                {profile.socialLinks.instagram && (
+                  <a href={profile.socialLinks.instagram} target="_blank" rel="noopener noreferrer ugc" className="community-social-chip">
+                    Instagram
+                  </a>
+                )}
+                {profile.socialLinks.facebook && (
+                  <a href={profile.socialLinks.facebook} target="_blank" rel="noopener noreferrer ugc" className="community-social-chip">
+                    Facebook
+                  </a>
+                )}
+                {profile.socialLinks.youtube && (
+                  <a href={profile.socialLinks.youtube} target="_blank" rel="noopener noreferrer ugc" className="community-social-chip">
+                    YouTube
+                  </a>
+                )}
+                {profile.socialLinks.website && (
+                  <a href={profile.socialLinks.website} target="_blank" rel="noopener noreferrer ugc" className="community-social-chip">
+                    Website
+                  </a>
+                )}
+              </div>
+            )}
+
+            {followersList && (
+              <div style={{ marginTop: '14px', padding: '12px', backgroundColor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                <div style={{ fontWeight: 800, fontSize: '0.84rem', marginBottom: '8px' }}>Followers</div>
+                {followersList.length === 0 ? (
+                  <p style={{ fontSize: '0.82rem', color: '#64748b' }}>अभी कोई Follower नहीं है।</p>
+                ) : (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                    {followersList.map(f => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => onOpenProfile(f.followerUsername)}
+                        className="community-social-chip"
+                      >
+                        {f.followerDisplayName} (@{f.followerUsername})
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {followingList && (
+              <div style={{ marginTop: '14px', padding: '12px', backgroundColor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                <div style={{ fontWeight: 800, fontSize: '0.84rem', marginBottom: '8px' }}>Following</div>
+                {followingList.length === 0 ? (
+                  <p style={{ fontSize: '0.82rem', color: '#64748b' }}>अभी किसी को Follow नहीं किया है।</p>
+                ) : (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                    {followingList.map(f => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => onOpenProfile(f.targetUsername)}
+                        className="community-social-chip"
+                      >
+                        {f.targetDisplayName} (@{f.targetUsername})
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
+          <h2 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#0f172a' }}>
+            @{profile.username} की प्रकाशित पोस्ट ({posts.length})
+          </h2>
+
+          {posts.length === 0 ? (
+            <div className="community-card" style={{ color: '#64748b', fontSize: '0.9rem' }}>
+              अभी तक कोई Approved पोस्ट प्रकाशित नहीं हुई है।
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              {posts.map(p => (
+                <CommunityPostCard
+                  key={p.id}
+                  post={p}
+                  stats={postStatsMap[p.id]}
+                  currentUid={currentUid}
+                  isAdmin={isAdmin}
+                  onOpenPost={onOpenPost}
+                  onOpenProfile={onOpenProfile}
+                  onToggleLike={handleToggleLike}
+                  onEditPost={onEditPost}
+                />
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+};

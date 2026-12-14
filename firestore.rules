@@ -1,0 +1,595 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function validText(val, minLen, maxLen) {
+      return val is string && val.trim().size() >= minLen && val.size() <= maxLen;
+    }
+
+    function validOptionalText(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function validOptionalHttpsUrl(val, maxLen) {
+      return val is string && (
+        val == '' ||
+        (
+          val.size() <= maxLen &&
+          val.matches('^https://[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(/.*)?$')
+        )
+      );
+    }
+
+    function isReservedUsername(uname) {
+      return uname in [
+        'admin',
+        'administrator',
+        'sainiwalaa',
+        'support',
+        'moderator',
+        'mod',
+        'staff',
+        'official',
+        'post',
+        'posts',
+        'null',
+        'undefined',
+        'system',
+        'root',
+        'api',
+        'community',
+        'deals',
+        'blog',
+        'resources',
+        'sarkari_kaam'
+      ];
+    }
+
+    function validUsername(uname) {
+      return uname is string
+        && uname.matches('^[a-z0-9_]{3,24}$')
+        && !isReservedUsername(uname);
+    }
+
+    function validCategory(cat) {
+      return cat in [
+        'sarkari-naukri',
+        'shopping-deals',
+        'gyan-tech',
+        'questions-answers',
+        'general'
+      ];
+    }
+
+    function validColorToken(col) {
+      return col in ['default', 'navy', 'amber', 'emerald', 'rose', 'indigo'];
+    }
+
+    function validTags(tags) {
+      return tags is list
+        && tags.size() <= 5
+        && (tags.size() < 1 || validText(tags[0], 1, 24))
+        && (tags.size() < 2 || validText(tags[1], 1, 24))
+        && (tags.size() < 3 || validText(tags[2], 1, 24))
+        && (tags.size() < 4 || validText(tags[3], 1, 24))
+        && (tags.size() < 5 || validText(tags[4], 1, 24));
+    }
+
+    function validSocialLinks(links) {
+      return links is map
+        && links.keys().hasOnly(['instagram', 'facebook', 'youtube', 'website'])
+        && validOptionalHttpsUrl(links.get('instagram', ''), 300)
+        && validOptionalHttpsUrl(links.get('facebook', ''), 300)
+        && validOptionalHttpsUrl(links.get('youtube', ''), 300)
+        && validOptionalHttpsUrl(links.get('website', ''), 300);
+    }
+
+    function validAvatarUrl(val) {
+      return val is string && (
+        val == '' ||
+        validOptionalHttpsUrl(val, 500)
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // admins/{uid}
+    // Strictly managed via Firebase Console / Admin SDK only.
+    // Signed-in user can only check existence of their own admin marker.
+    // -------------------------------------------------------------------------
+    match /admins/{adminUid} {
+      allow get: if isOwner(adminUid);
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // usernames/{usernameLower}
+    // Atomic reservation guaranteeing unique non-reserved @username across members.
+    // -------------------------------------------------------------------------
+    match /usernames/{usernameLower} {
+      allow read: if true;
+      allow create: if isSignedIn()
+        && validUsername(usernameLower)
+        && request.resource.data.keys().hasOnly(['uid', 'username', 'createdAt'])
+        && request.resource.data.keys().hasAll(['uid', 'username', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.username == usernameLower
+        && request.resource.data.createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username == usernameLower;
+      allow update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // users/{uid}
+    // Public profile document (never stores private email/phone).
+    // -------------------------------------------------------------------------
+    match /users/{uid} {
+      allow read: if true;
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'username',
+          'displayName',
+          'bio',
+          'city',
+          'avatarUrl',
+          'socialLinks',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'uid',
+          'username',
+          'displayName',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.uid == uid
+        && validUsername(request.resource.data.username)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username))
+        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.uid == uid
+        && validText(request.resource.data.displayName, 2, 50)
+        && validOptionalText(request.resource.data.get('bio', ''), 280)
+        && validOptionalText(request.resource.data.get('city', ''), 60)
+        && validAvatarUrl(request.resource.data.get('avatarUrl', ''))
+        && validSocialLinks(request.resource.data.get('socialLinks', {}));
+
+      allow update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'username',
+          'displayName',
+          'bio',
+          'city',
+          'avatarUrl',
+          'socialLinks',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.username == resource.data.username
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && validText(request.resource.data.displayName, 2, 50)
+        && validOptionalText(request.resource.data.get('bio', ''), 280)
+        && validOptionalText(request.resource.data.get('city', ''), 60)
+        && validAvatarUrl(request.resource.data.get('avatarUrl', ''))
+        && validSocialLinks(request.resource.data.get('socialLinks', {}));
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // communityPosts/{postId}
+    // New posts default to status == 'pending'.
+    // Any author edit MUST force status == 'pending' (re-moderation enforced).
+    // Author can NEVER set status == 'approved' or 'rejected'.
+    // Only admin can approve/reject without altering user post content.
+    // likesCount can ONLY change by +/-1 atomically with postLikes/{postId}_{uid}.
+    // -------------------------------------------------------------------------
+    match /communityPosts/{postId} {
+      allow read: if resource.data.status == 'approved'
+        || (isSignedIn() && resource.data.authorUid == request.auth.uid)
+        || isAdmin();
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+          'authorUid',
+          'authorUsername',
+          'authorDisplayName',
+          'authorAvatarUrl',
+          'title',
+          'body',
+          'category',
+          'rating',
+          'textColor',
+          'externalLink',
+          'externalLinkLabel',
+          'tags',
+          'likesCount',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'authorUid',
+          'authorUsername',
+          'authorDisplayName',
+          'title',
+          'body',
+          'category',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.authorUid == request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && validUsername(request.resource.data.authorUsername)
+        && request.resource.data.authorUsername == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+        && validText(request.resource.data.authorDisplayName, 2, 50)
+        && validAvatarUrl(request.resource.data.get('authorAvatarUrl', ''))
+        && validText(request.resource.data.title, 4, 140)
+        && validText(request.resource.data.body, 8, 3000)
+        && validCategory(request.resource.data.category)
+        && (
+          request.resource.data.get('rating', null) == null ||
+          (request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5)
+        )
+        && validColorToken(request.resource.data.get('textColor', 'default'))
+        && validOptionalHttpsUrl(request.resource.data.get('externalLink', ''), 400)
+        && validOptionalText(request.resource.data.get('externalLinkLabel', ''), 60)
+        && validTags(request.resource.data.get('tags', []))
+        && request.resource.data.get('likesCount', 0) is int
+        && request.resource.data.get('likesCount', 0) == 0
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if (
+          // Author edits own post: MUST remain or reset to status == 'pending' for Admin re-review
+          isSignedIn()
+          && resource.data.authorUid == request.auth.uid
+          && request.resource.data.keys().hasOnly([
+            'authorUid',
+            'authorUsername',
+            'authorDisplayName',
+            'authorAvatarUrl',
+            'title',
+            'body',
+            'category',
+            'rating',
+            'textColor',
+            'externalLink',
+            'externalLinkLabel',
+            'tags',
+            'likesCount',
+            'status',
+            'moderatedBy',
+            'moderatedAt',
+            'moderationNote',
+            'createdAt',
+            'updatedAt'
+          ])
+          && request.resource.data.authorUid == resource.data.authorUid
+          && request.resource.data.authorUsername == resource.data.authorUsername
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.get('likesCount', 0) == resource.data.get('likesCount', 0)
+          && request.resource.data.status == 'pending'
+          && request.resource.data.get('moderatedBy', '') == ''
+          && request.resource.data.get('moderatedAt', null) == null
+          && request.resource.data.get('moderationNote', '') == ''
+          && validText(request.resource.data.authorDisplayName, 2, 50)
+          && validAvatarUrl(request.resource.data.get('authorAvatarUrl', ''))
+          && validText(request.resource.data.title, 4, 140)
+          && validText(request.resource.data.body, 8, 3000)
+          && validCategory(request.resource.data.category)
+          && (
+            request.resource.data.get('rating', null) == null ||
+            (request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5)
+          )
+          && validColorToken(request.resource.data.get('textColor', 'default'))
+          && validOptionalHttpsUrl(request.resource.data.get('externalLink', ''), 400)
+          && validOptionalText(request.resource.data.get('externalLinkLabel', ''), 60)
+          && validTags(request.resource.data.get('tags', []))
+        ) || (
+          // Admin moderation approval/rejection ONLY (post content & counters stay immutable)
+          isAdmin()
+          && request.resource.data.keys().hasOnly([
+            'authorUid',
+            'authorUsername',
+            'authorDisplayName',
+            'authorAvatarUrl',
+            'title',
+            'body',
+            'category',
+            'rating',
+            'textColor',
+            'externalLink',
+            'externalLinkLabel',
+            'tags',
+            'likesCount',
+            'status',
+            'moderatedBy',
+            'moderatedAt',
+            'moderationNote',
+            'createdAt',
+            'updatedAt'
+          ])
+          && request.resource.data.authorUid == resource.data.authorUid
+          && request.resource.data.authorUsername == resource.data.authorUsername
+          && request.resource.data.authorDisplayName == resource.data.authorDisplayName
+          && request.resource.data.get('authorAvatarUrl', '') == resource.data.get('authorAvatarUrl', '')
+          && request.resource.data.title == resource.data.title
+          && request.resource.data.body == resource.data.body
+          && request.resource.data.category == resource.data.category
+          && request.resource.data.get('rating', null) == resource.data.get('rating', null)
+          && request.resource.data.get('textColor', 'default') == resource.data.get('textColor', 'default')
+          && request.resource.data.get('externalLink', '') == resource.data.get('externalLink', '')
+          && request.resource.data.get('externalLinkLabel', '') == resource.data.get('externalLinkLabel', '')
+          && request.resource.data.get('tags', []) == resource.data.get('tags', [])
+          && request.resource.data.get('likesCount', 0) == resource.data.get('likesCount', 0)
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.status in ['pending', 'approved', 'rejected']
+          && request.resource.data.moderatedBy == request.auth.uid
+          && request.resource.data.moderatedAt == request.time
+          && validOptionalText(request.resource.data.get('moderationNote', ''), 240)
+        ) || (
+          // Zero-trust atomic like counter synchronized strictly with postLikes/{postId}_{uid}
+          isSignedIn()
+          && resource.data.status == 'approved'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount'])
+          && request.resource.data.likesCount is int
+          && request.resource.data.likesCount >= 0
+          && (
+            (
+              request.resource.data.likesCount == resource.data.get('likesCount', 0) + 1
+              && !exists(/databases/$(database)/documents/postLikes/$(postId + '_' + request.auth.uid))
+              && existsAfter(/databases/$(database)/documents/postLikes/$(postId + '_' + request.auth.uid))
+            ) || (
+              request.resource.data.likesCount == resource.data.get('likesCount', 0) - 1
+              && exists(/databases/$(database)/documents/postLikes/$(postId + '_' + request.auth.uid))
+              && !existsAfter(/databases/$(database)/documents/postLikes/$(postId + '_' + request.auth.uid))
+            )
+          )
+        );
+
+      allow delete: if (isSignedIn() && resource.data.authorUid == request.auth.uid) || isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // comments/{commentId}
+    // Only allowed on approved posts. Max 1 level of reply nesting.
+    // -------------------------------------------------------------------------
+    match /comments/{commentId} {
+      allow read: if exists(/databases/$(database)/documents/communityPosts/$(resource.data.postId))
+        && (
+          get(/databases/$(database)/documents/communityPosts/$(resource.data.postId)).data.status == 'approved'
+          || (isSignedIn() && resource.data.authorUid == request.auth.uid)
+          || isAdmin()
+        );
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+          'postId',
+          'parentId',
+          'authorUid',
+          'authorUsername',
+          'authorDisplayName',
+          'authorAvatarUrl',
+          'body',
+          'textColor',
+          'externalLink',
+          'rating',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'postId',
+          'authorUid',
+          'authorUsername',
+          'authorDisplayName',
+          'body',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.authorUid == request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && request.resource.data.authorUsername == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+        && validText(request.resource.data.authorDisplayName, 2, 50)
+        && validAvatarUrl(request.resource.data.get('authorAvatarUrl', ''))
+        && request.resource.data.postId is string
+        && exists(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId))
+        && get(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId)).data.status == 'approved'
+        && (
+          request.resource.data.get('parentId', null) == null ||
+          (
+            request.resource.data.parentId is string &&
+            exists(/databases/$(database)/documents/comments/$(request.resource.data.parentId)) &&
+            get(/databases/$(database)/documents/comments/$(request.resource.data.parentId)).data.postId == request.resource.data.postId &&
+            get(/databases/$(database)/documents/comments/$(request.resource.data.parentId)).data.get('parentId', null) == null
+          )
+        )
+        && validText(request.resource.data.body, 2, 1200)
+        && validColorToken(request.resource.data.get('textColor', 'default'))
+        && validOptionalHttpsUrl(request.resource.data.get('externalLink', ''), 300)
+        && (
+          request.resource.data.get('rating', null) == null ||
+          (request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5)
+        )
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && resource.data.authorUid == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'postId',
+          'parentId',
+          'authorUid',
+          'authorUsername',
+          'authorDisplayName',
+          'authorAvatarUrl',
+          'body',
+          'textColor',
+          'externalLink',
+          'rating',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.postId == resource.data.postId
+        && request.resource.data.get('parentId', null) == resource.data.get('parentId', null)
+        && request.resource.data.authorUid == resource.data.authorUid
+        && request.resource.data.authorUsername == resource.data.authorUsername
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && validText(request.resource.data.authorDisplayName, 2, 50)
+        && validAvatarUrl(request.resource.data.get('authorAvatarUrl', ''))
+        && validText(request.resource.data.body, 2, 1200)
+        && validColorToken(request.resource.data.get('textColor', 'default'))
+        && validOptionalHttpsUrl(request.resource.data.get('externalLink', ''), 300)
+        && (
+          request.resource.data.get('rating', null) == null ||
+          (request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5)
+        );
+
+      allow delete: if (isSignedIn() && resource.data.authorUid == request.auth.uid) || isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // follows/{followerUid_targetUid}
+    // Deterministic ID prevents duplicate follows & enforces no self-follow.
+    // Verified denormalized handles against users/{uid} docs.
+    // -------------------------------------------------------------------------
+    match /follows/{followId} {
+      allow read: if true;
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+          'followerUid',
+          'followerUsername',
+          'followerDisplayName',
+          'targetUid',
+          'targetUsername',
+          'targetDisplayName',
+          'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'followerUid',
+          'followerUsername',
+          'followerDisplayName',
+          'targetUid',
+          'targetUsername',
+          'targetDisplayName',
+          'createdAt'
+        ])
+        && request.resource.data.followerUid == request.auth.uid
+        && request.resource.data.targetUid is string
+        && request.resource.data.targetUid != request.auth.uid
+        && followId == (request.auth.uid + '_' + request.resource.data.targetUid)
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.targetUid))
+        && request.resource.data.followerUsername == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+        && request.resource.data.targetUsername == get(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.username
+        && validText(request.resource.data.followerDisplayName, 2, 50)
+        && validText(request.resource.data.targetDisplayName, 2, 50)
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() && resource.data.followerUid == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // postLikes/{postId_uid}
+    // Deterministic ID prevents duplicate likes.
+    // -------------------------------------------------------------------------
+    match /postLikes/{likeId} {
+      allow read: if true;
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['postId', 'uid', 'createdAt'])
+        && request.resource.data.keys().hasAll(['postId', 'uid', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.postId is string
+        && likeId == (request.resource.data.postId + '_' + request.auth.uid)
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId))
+        && get(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId)).data.status == 'approved';
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // reports/{reportId}
+    // Abuse & spam reporting by signed-in users; reviewed by admin.
+    // -------------------------------------------------------------------------
+    match /reports/{reportId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.reporterUid == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+          'targetType',
+          'targetId',
+          'reporterUid',
+          'reason',
+          'status',
+          'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'targetType',
+          'targetId',
+          'reporterUid',
+          'reason',
+          'status',
+          'createdAt'
+        ])
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.targetType in ['post', 'comment', 'user']
+        && validText(request.resource.data.targetId, 2, 120)
+        && validText(request.resource.data.reason, 4, 400)
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+          'targetType',
+          'targetId',
+          'reporterUid',
+          'reason',
+          'status',
+          'createdAt',
+          'resolvedBy',
+          'resolvedAt'
+        ])
+        && request.resource.data.targetType == resource.data.targetType
+        && request.resource.data.targetId == resource.data.targetId
+        && request.resource.data.reporterUid == resource.data.reporterUid
+        && request.resource.data.reason == resource.data.reason
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.status in ['open', 'resolved']
+        && request.resource.data.resolvedBy == request.auth.uid
+        && request.resource.data.resolvedAt == request.time;
+
+      allow delete: if isAdmin();
+    }
+  }
+}

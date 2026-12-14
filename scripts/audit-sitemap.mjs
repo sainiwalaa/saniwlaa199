@@ -269,6 +269,7 @@ async function runAudit() {
   const blogData = bundleCjs('src/data/blogData.ts', '/tmp/audit_blogData.cjs');
   const keywordMap = bundleCjs('src/data/seoKeywordMap.ts', '/tmp/audit_seoKeywordMap.cjs');
   const seo = bundleCjs('src/services/seoService.ts', '/tmp/audit_seoService.cjs');
+  const communitySeo = bundleCjs('src/services/communitySeoService.ts', '/tmp/audit_communitySeo.cjs');
 
   const snapshot = fs.existsSync(SNAPSHOT_PATH)
     ? readSnapshot()
@@ -358,6 +359,10 @@ async function runAudit() {
     const p = urlUtils.getBlogArticlePath(article.slug);
     discoveredUrls.set(`${SITE_ORIGIN}${p}`, { group: 'blog_article', path: p, article });
   }
+
+  // 3b. Community hub
+  const communityPath = urlUtils.getCommunityPath();
+  discoveredUrls.set(`${SITE_ORIGIN}${communityPath}`, { group: 'community', path: communityPath });
 
   // 4. Categories (only populated ones)
   const categoryCountMap = new Map();
@@ -498,9 +503,13 @@ async function runAudit() {
     Boolean(globalHeaders.get('referrer-policy')) &&
     Boolean(globalHeaders.get('permissions-policy')) &&
     Boolean(globalHeaders.get('content-security-policy-report-only'));
-  const noCatchAllSpaRewrite = !(firebaseCfg?.hosting?.rewrites || []).some(
-    r => r.source === '**' && r.destination === '/index.html'
+  const rewrites = firebaseCfg?.hosting?.rewrites || [];
+  const noCatchAllSpaRewrite = !rewrites.some(
+    r => (r.source === '**' && r.destination === '/index.html') || r.source === '/community/**'
   );
+  const hasScopedCommunityRewrites =
+    rewrites.some(r => r.source === '/community/@*' && r.destination === '/community-profile-shell.html') &&
+    rewrites.some(r => r.source === '/community/post/*' && r.destination === '/community-post-shell.html');
   const hasSitemapCaseRedirect = Boolean(
     (firebaseCfg?.hosting?.redirects || []).find(
       r => r.source === '/Sitemap.xml' && r.destination === '/sitemap.xml' && Number(r.type) === 301
@@ -619,6 +628,12 @@ async function runAudit() {
         }
       }
       seo.updateBlogArticleSeo(resolvedArticle);
+    } else if (meta.group === 'community') {
+      const route = urlUtils.parseRouteFromPathname(meta.path);
+      if (route.type !== 'community' || route.subRoute.kind !== 'hub') {
+        canonicalMismatches.push({ fullUrl, reason: 'community route mismatch' });
+      }
+      communitySeo.updateCommunityHubSeo();
     } else if (meta.group === 'category') {
       const route = urlUtils.parseRouteFromPathname(meta.path);
       const resolvedCategory =
@@ -829,6 +844,7 @@ async function runAudit() {
     staticPages: 1 + urlUtils.INFO_PAGE_SLUGS.length, // Homepage + 5 info pages
     categories: categoryCountMap.size,
     blogPages: 2 + blogData.BLOG_ARTICLES.length, // /resources + /sarkari-kaam + articles
+    communityPages: 1, // /community
     products: Array.from(discoveredUrls.values()).filter(v => v.group === 'product').length
   };
 
@@ -904,6 +920,12 @@ async function runAudit() {
       !/<link\b[^>]*rel=["']stylesheet["'][^>]*href=["']\/assets\/BlogLayoutShell-[^"']+\.css["'][^>]*>/i.test(html)
     ) {
       prerenderErrors.push({ fullUrl, error: 'Missing /assets/BlogLayoutShell-*.css stylesheet <link> on blog route' });
+    }
+    if (
+      meta.group === 'community' &&
+      !/<link\b[^>]*rel=["']stylesheet["'][^>]*href=["']\/assets\/CommunityWorkspace-[^"']+\.css["'][^>]*>/i.test(html)
+    ) {
+      prerenderErrors.push({ fullUrl, error: 'Missing /assets/CommunityWorkspace-*.css stylesheet <link> on community route' });
     }
 
     const rootMatch = /<div\s+id="root"\s+data-ssr-path="([^"]*)"[^>]*>([\s\S]*?)<\/div>\s*(?:<script|<\/body>)/i.exec(
@@ -1086,6 +1108,84 @@ async function runAudit() {
     }
   }
 
+  // Register and validate dynamic community rewrite shells (must NOT contain /community canonical, /loading og:url, or {} JSON-LD)
+  const communityShellIssues = [];
+  for (const shellName of ['community-post-shell.html', 'community-profile-shell.html']) {
+    const shellPath = path.resolve(DIST_DIR, shellName);
+    expectedHtmlPaths.add(shellPath);
+    if (!fs.existsSync(shellPath)) {
+      communityShellIssues.push(`Missing ${shellName}`);
+    } else {
+      const shellHtml = fs.readFileSync(shellPath, 'utf8');
+      if (/<link\s+rel="canonical"/i.test(shellHtml)) {
+        communityShellIssues.push(`${shellName} must NOT contain static <link rel="canonical">`);
+      }
+      if (/property=["']og:url["'][^>]*loading/i.test(shellHtml) || /content=["'][^"']*\/loading["']/i.test(shellHtml)) {
+        communityShellIssues.push(`${shellName} must NOT contain /loading URL in meta tags`);
+      }
+      if (!/<meta\s+name="robots"\s+content="index,\s*follow"/i.test(shellHtml)) {
+        communityShellIssues.push(`${shellName} must preserve index, follow while loading`);
+      }
+      if (!/<meta\s+name="twitter:card"/i.test(shellHtml)) {
+        communityShellIssues.push(`${shellName} missing twitter:card meta tag`);
+      }
+      const shellLdMatch = /<script\s+id="sainiwalaa-ld-json"\s+type="application\/ld\+json">([\s\S]*?)<\/script>/i.exec(shellHtml);
+      if (!shellLdMatch || shellLdMatch[1].trim() === '{}') {
+        communityShellIssues.push(`${shellName} must NOT emit empty {} JSON-LD`);
+      } else {
+        try {
+          const parsedShellLd = JSON.parse(shellLdMatch[1]);
+          const graph = Array.isArray(parsedShellLd?.['@graph']) ? parsedShellLd['@graph'] : [];
+          if (!graph.some(n => n['@type'] === 'Organization') || !graph.some(n => n['@type'] === 'WebSite')) {
+            communityShellIssues.push(`${shellName} JSON-LD missing Organization or WebSite`);
+          }
+        } catch {
+          communityShellIssues.push(`${shellName} has malformed JSON-LD`);
+        }
+      }
+      if (!/<link\b[^>]*rel=["']stylesheet["'][^>]*href=["']\/assets\/CommunityWorkspace-[^"']+\.css["'][^>]*>/i.test(shellHtml)) {
+        communityShellIssues.push(`${shellName} missing CommunityWorkspace-*.css`);
+      }
+    }
+  }
+
+  // Verify QAPage JSON-LD structure and loading-state indexability in communitySeoService
+  globalThis.window.location.pathname = '/community/post/qa123';
+  globalThis.window.location.search = '';
+  communitySeo.updateCommunityPostSeo(null, true, 0);
+  if (dom.getMeta('name', 'robots') !== 'index, follow') {
+    communityShellIssues.push('updateCommunityPostSeo loading state must keep index, follow');
+  }
+  communitySeo.updateCommunityPostSeo(
+    {
+      id: 'qa123',
+      authorUid: 'u1',
+      authorUsername: 'member_one',
+      authorDisplayName: 'Member One',
+      authorAvatarUrl: '',
+      title: 'How to claim warranty on headphones?',
+      body: 'Sharing steps to check warranty portal and invoice details safely.',
+      category: 'questions-answers',
+      rating: null,
+      textColor: 'default',
+      externalLink: '',
+      externalLinkLabel: '',
+      tags: ['tech'],
+      likesCount: 2,
+      status: 'approved',
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000
+    },
+    false,
+    3
+  );
+  const qaJsonLd = dom.getJsonLd();
+  const qaGraph = Array.isArray(qaJsonLd?.['@graph']) ? qaJsonLd['@graph'] : [];
+  const qaNode = qaGraph.find(n => n['@type'] === 'QAPage');
+  if (!qaNode || qaNode.mainEntity?.['@type'] !== 'Question' || qaNode.mainEntity?.answerCount !== 3) {
+    communityShellIssues.push('QAPage JSON-LD missing valid mainEntity Question schema');
+  }
+
   const maxTitleLength = titleLengthRecords.reduce((max, r) => Math.max(max, r.length), 0);
   const titlesUnderOrEq70Count = titleLengthRecords.filter(r => r.length <= 70).length;
 
@@ -1140,6 +1240,8 @@ async function runAudit() {
     !hasHtmlRevalidateCache ||
     !hasHostingSecurityHeaders ||
     !noCatchAllSpaRewrite ||
+    !hasScopedCommunityRewrites ||
+    communityShellIssues.length > 0 ||
     !hasSitemapCaseRedirect ||
     !hasTrailingSlashNormalized ||
     !hasCleanUrlsEnabled ||
@@ -1229,6 +1331,8 @@ async function runAudit() {
     hasHtmlRevalidateCache,
     hasHostingSecurityHeaders,
     noCatchAllSpaRewrite,
+    hasScopedCommunityRewrites,
+    communityShellIssues,
     hasSitemapCaseRedirect,
     hasTrailingSlashNormalized,
     hasCleanUrlsEnabled,

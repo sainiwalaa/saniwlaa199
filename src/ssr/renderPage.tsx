@@ -7,6 +7,7 @@ import { findCategoryByUrlParam, findProductByUrlParam, parseRouteFromPathname }
 import { filterAndRankProducts } from '../services/rankingService';
 import { updateDocumentSeo } from '../services/dealsSeoService';
 import { updateBlogArticleSeo, updateBlogIndexSeo, updateSarkariKaamHubSeo } from '../services/seoService';
+import { updateCommunityHubSeo, updateCommunityPostSeo, updateCommunityProfileSeo } from '../services/communitySeoService';
 import { getBlogArticleBySlug } from '../data/blogData';
 
 interface CollectedHead {
@@ -164,6 +165,108 @@ export interface RenderSsrOutput extends CollectedHead {
   includeInitialData: boolean;
 }
 
+export async function renderCommunityShell(
+  shellKind: 'post' | 'profile',
+  publicApiData: ApiResponse
+): Promise<RenderSsrOutput> {
+  delete (globalThis as Record<string, unknown>).window;
+  delete (globalThis as Record<string, unknown>).document;
+
+  const routePath = shellKind === 'post' ? '/community/post' : '/community/@profile';
+  const dummyPath = shellKind === 'post' ? '/community/post/loading' : '/community/@loading';
+  await preloadBlogRoute('/community');
+
+  const appHtml = ReactDOMServer.renderToString(
+    <React.StrictMode>
+      <App initialPathname={dummyPath} initialApiData={publicApiData} />
+    </React.StrictMode>
+  );
+
+  const siteOrigin = 'https://sainiwalaa-deals-27762.web.app';
+  const ogImage = `${siteOrigin}/og-deals-banner.png`;
+  const title =
+    shellKind === 'post'
+      ? 'Community Discussion – SAINIWALAA Community'
+      : 'Member Profile – SAINIWALAA Community';
+  const description =
+    shellKind === 'post'
+      ? 'Read verified shopping deals, Sarkari Kaam updates, and tech discussions on SAINIWALAA Community.'
+      : 'View member profile and community contributions on SAINIWALAA Community.';
+
+  const metaTags: CollectedHead['metaTags'] = [
+    { attrName: 'name', attrValue: 'description', content: description },
+    { attrName: 'name', attrValue: 'robots', content: 'index, follow' },
+    { attrName: 'property', attrValue: 'og:site_name', content: 'SAINIWALAA Deals' },
+    { attrName: 'property', attrValue: 'og:type', content: shellKind === 'post' ? 'article' : 'profile' },
+    { attrName: 'property', attrValue: 'og:title', content: title },
+    { attrName: 'property', attrValue: 'og:description', content: description },
+    { attrName: 'property', attrValue: 'og:image', content: ogImage },
+    {
+      attrName: 'name',
+      attrValue: 'twitter:card',
+      content: shellKind === 'post' ? 'summary_large_image' : 'summary'
+    },
+    { attrName: 'name', attrValue: 'twitter:title', content: title },
+    { attrName: 'name', attrValue: 'twitter:description', content: description },
+    { attrName: 'name', attrValue: 'twitter:image', content: ogImage }
+  ];
+
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'Organization',
+        name: 'SAINIWALAA Deals',
+        url: `${siteOrigin}/`,
+        logo: {
+          '@type': 'ImageObject',
+          url: `${siteOrigin}/logo-512.png`
+        },
+        sameAs: [
+          'https://www.instagram.com/sainiwalaa.in/',
+          'https://www.youtube.com/@SAINIWALAA'
+        ],
+        contactPoint: {
+          '@type': 'ContactPoint',
+          contactType: 'customer support',
+          url: `${siteOrigin}/contact-us`
+        }
+      },
+      {
+        '@type': 'WebSite',
+        name: 'SAINIWALAA Deals',
+        url: `${siteOrigin}/`,
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: `${siteOrigin}/?q={search_term_string}`,
+          'query-input': 'required name=search_term_string'
+        }
+      },
+      {
+        '@type': 'WebPage',
+        name: title,
+        description,
+        inLanguage: 'hi',
+        isPartOf: {
+          '@type': 'WebSite',
+          name: 'SAINIWALAA Deals',
+          url: `${siteOrigin}/`
+        }
+      }
+    ]
+  });
+
+  return {
+    lang: 'hi',
+    title,
+    canonicalUrl: '',
+    metaTags,
+    jsonLd,
+    appHtml: appHtml.replace(/\/loading\b/g, routePath),
+    includeInitialData: false
+  };
+}
+
 export async function renderSsrRoute(
   pathname: string,
   publicApiData: ApiResponse
@@ -197,6 +300,15 @@ export async function renderSsrRoute(
     } else if (route.type === 'blog') {
       includeInitialData = false;
       updateBlogArticleSeo(getBlogArticleBySlug(route.slug));
+    } else if (route.type === 'community') {
+      includeInitialData = false;
+      if (route.subRoute.kind === 'hub') {
+        updateCommunityHubSeo();
+      } else if (route.subRoute.kind === 'post') {
+        updateCommunityPostSeo(null, true, 0);
+      } else {
+        updateCommunityProfileSeo(null, 0, true);
+      }
     } else {
       const visibleProducts: Product[] = (publicApiData.products || []).filter(isVisible);
       const categories = buildCategories(publicApiData);

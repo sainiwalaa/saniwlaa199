@@ -1,4 +1,5 @@
 import { Product } from '../types/deals';
+import { CommunitySubRoute } from '../types/community';
 import { getStableId } from './productUtils';
 
 export const SITE_ORIGIN = 'https://sainiwalaa-deals-27762.web.app';
@@ -26,6 +27,7 @@ export type AppRoute =
   | { type: 'resources' }
   | { type: 'sarkari-kaam' }
   | { type: 'blog'; slug: string }
+  | { type: 'community'; subRoute: CommunitySubRoute }
   | { type: 'not-found' };
 
 export function slugify(text: string): string {
@@ -60,6 +62,19 @@ export function getSarkariKaamPath(): string {
 
 export function getBlogArticlePath(slug: string): string {
   return `/blog/${slug}`;
+}
+
+export function getCommunityPath(): string {
+  return '/community';
+}
+
+export function getCommunityProfilePath(username: string): string {
+  const clean = username.trim().replace(/^@+/, '').toLowerCase();
+  return `/community/@${clean}`;
+}
+
+export function getCommunityPostPath(postId: string): string {
+  return `/community/post/${encodeURIComponent(postId.trim())}`;
 }
 
 export function getProductUrlSlug(product: Product, index: number): string {
@@ -164,6 +179,29 @@ export function parseRouteFromPathname(pathname: string): AppRoute {
 
   if (lowerClean === '/sarkari-kaam') {
     return { type: 'sarkari-kaam' };
+  }
+
+  if (lowerClean === '/community') {
+    return { type: 'community', subRoute: { kind: 'hub' } };
+  }
+
+  if (lowerClean.startsWith('/community/')) {
+    const rest = clean.slice('/community/'.length).replace(/\/+$/, '');
+    if (rest.startsWith('@')) {
+      const uname = rest.slice(1).trim().toLowerCase();
+      if (/^[a-z0-9_]{3,24}$/.test(uname)) {
+        return { type: 'community', subRoute: { kind: 'profile', username: uname } };
+      }
+      return { type: 'not-found' };
+    }
+    if (rest.toLowerCase().startsWith('post/')) {
+      const postId = rest.slice('post/'.length).trim();
+      if (postId && !postId.includes('/')) {
+        return { type: 'community', subRoute: { kind: 'post', postId } };
+      }
+      return { type: 'not-found' };
+    }
+    return { type: 'not-found' };
   }
 
   if (lowerClean.startsWith('/blog/')) {

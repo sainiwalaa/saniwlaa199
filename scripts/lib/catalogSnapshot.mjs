@@ -336,6 +336,16 @@ export function discoverIndexableRoutes(snapshot) {
     });
   }
 
+  // 3b. Community hub
+  routes.push({
+    path: '/community',
+    url: `${SITE_ORIGIN}/community`,
+    group: 'community',
+    changefreq: 'daily',
+    priority: '0.8',
+    lastmod: null
+  });
+
   // 4. Populated categories
   for (const catPath of Array.from(populatedCategoryPaths.keys()).sort()) {
     const info = populatedCategoryPaths.get(catPath);

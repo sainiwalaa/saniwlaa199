@@ -10,11 +10,13 @@
     "audit:sitemap": "node scripts/audit-sitemap.mjs"
   },
   "dependencies": {
+    "firebase": "^12.19.0",
     "lucide-react": "^1.16.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@types/react": "^18.3.5",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",

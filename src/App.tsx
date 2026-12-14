@@ -19,6 +19,9 @@ import { getStableId } from './utils/productUtils';
 import {
   AppRoute,
   getBlogArticlePath,
+  getCommunityPath,
+  getCommunityPostPath,
+  getCommunityProfilePath,
   getProductPath,
   getResourcesPath,
   getSarkariKaamPath,
@@ -60,11 +63,15 @@ const sarkariKaamViewMod = createPreloadableLazy(() =>
 const blogArticleViewMod = createPreloadableLazy(() =>
   import('./components/blog/BlogArticleView').then(m => ({ default: m.BlogArticleView }))
 );
+const communityWorkspaceMod = createPreloadableLazy(() =>
+  import('./components/community/CommunityWorkspace').then(m => ({ default: m.CommunityWorkspace }))
+);
 
 const BlogLayoutShell = blogLayoutShellMod.Component;
 const BlogHomeView = blogHomeViewMod.Component;
 const SarkariKaamView = sarkariKaamViewMod.Component;
 const BlogArticleView = blogArticleViewMod.Component;
+const CommunityWorkspace = communityWorkspaceMod.Component;
 
 export async function preloadBlogRoute(pathname: string): Promise<void> {
   const parsed = parseRouteFromPathname(pathname);
@@ -74,6 +81,8 @@ export async function preloadBlogRoute(pathname: string): Promise<void> {
     await Promise.all([blogLayoutShellMod.preload(), sarkariKaamViewMod.preload()]);
   } else if (parsed.type === 'blog') {
     await Promise.all([blogLayoutShellMod.preload(), blogArticleViewMod.preload()]);
+  } else if (parsed.type === 'community') {
+    await communityWorkspaceMod.preload();
   }
 }
 import {
@@ -87,6 +96,7 @@ import { AlertCircle } from 'lucide-react';
 interface DealsWorkspaceProps {
   onNavigateResources: () => void;
   onNavigateSarkariKaam: () => void;
+  onNavigateCommunity: () => void;
   initialApiData?: ApiResponse | null;
   initialPathname?: string;
 }
@@ -100,6 +110,7 @@ const DEFAULT_ACTIVITY_STATS: SiteActivityStats = {
 const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
   onNavigateResources,
   onNavigateSarkariKaam,
+  onNavigateCommunity,
   initialApiData = null,
   initialPathname
 }) => {
@@ -823,6 +834,7 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
         onNavigateInfoPage={navigateToInfoPage}
         onNavigateResources={onNavigateResources}
         onNavigateSarkariKaam={onNavigateSarkariKaam}
+        onNavigateCommunity={onNavigateCommunity}
         onSelectMarket={setSelectedMarket}
         activityStats={activityStats}
       />
@@ -924,6 +936,28 @@ export const App: React.FC<AppProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const navigateToCommunityHub = () => {
+    inAppHistoryRef.current += 1;
+    navigateToPath(getCommunityPath());
+    setRoute({ type: 'community', subRoute: { kind: 'hub' } });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const navigateToCommunityProfile = (username: string) => {
+    const clean = username.trim().replace(/^@+/, '').toLowerCase();
+    inAppHistoryRef.current += 1;
+    navigateToPath(getCommunityProfilePath(clean));
+    setRoute({ type: 'community', subRoute: { kind: 'profile', username: clean } });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const navigateToCommunityPost = (postId: string) => {
+    inAppHistoryRef.current += 1;
+    navigateToPath(getCommunityPostPath(postId));
+    setRoute({ type: 'community', subRoute: { kind: 'post', postId } });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleBlogBack = () => {
     const hasSameOriginReferrer =
       typeof document !== 'undefined' &&
@@ -1006,10 +1040,27 @@ export const App: React.FC<AppProps> = ({
     );
   }
 
+  if (route.type === 'community') {
+    return (
+      <Suspense fallback={blogFallback}>
+        <CommunityWorkspace
+          subRoute={route.subRoute}
+          onGoHomeDeals={navigateToDealsHome}
+          onOpenResources={navigateToResources}
+          onOpenSarkariKaam={navigateToSarkariKaam}
+          onNavigateCommunityHub={navigateToCommunityHub}
+          onNavigateProfile={navigateToCommunityProfile}
+          onNavigatePost={navigateToCommunityPost}
+        />
+      </Suspense>
+    );
+  }
+
   return (
     <DealsWorkspace
       onNavigateResources={navigateToResources}
       onNavigateSarkariKaam={navigateToSarkariKaam}
+      onNavigateCommunity={navigateToCommunityHub}
       initialApiData={initialApiData}
       initialPathname={resolvedInitialPath}
     />

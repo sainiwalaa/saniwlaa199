@@ -6,6 +6,23 @@ import { discoverIndexableRoutes, readSnapshot } from './lib/catalogSnapshot.mjs
 const DIST_DIR = path.resolve(process.cwd(), 'dist');
 const SSR_BUNDLE_PATH = path.resolve(process.cwd(), 'dist-ssr', 'renderPage.js');
 
+function readBuildEnv(key) {
+  const fromProc = String(process.env[key] || '').trim();
+  if (fromProc) return fromProc;
+  for (const envFile of ['.env.local', '.env']) {
+    const p = path.resolve(process.cwd(), envFile);
+    if (!fs.existsSync(p)) continue;
+    const lines = fs.readFileSync(p, 'utf8').split(/\r?\n/);
+    for (const line of lines) {
+      const m = /^\s*([A-Za-z0-9_]+)\s*=\s*(.*)\s*$/.exec(line);
+      if (m && m[1] === key) {
+        return m[2].replace(/^['"]|['"]$/g, '').trim();
+      }
+    }
+  }
+  return '';
+}
+
 function escapeHtmlAttr(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -122,6 +139,90 @@ function resolveDistOutputPath(routePath) {
   return path.join(DIST_DIR, `${trimmed}.html`);
 }
 
+function decodeFirestoreValue(v) {
+  if (!v || typeof v !== 'object') return undefined;
+  if ('stringValue' in v) return String(v.stringValue);
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('booleanValue' in v) return Boolean(v.booleanValue);
+  if ('timestampValue' in v) return Date.parse(String(v.timestampValue)) || 0;
+  if ('nullValue' in v) return null;
+  if ('arrayValue' in v) {
+    return (v.arrayValue.values || []).map(decodeFirestoreValue);
+  }
+  if ('mapValue' in v) {
+    const out = {};
+    const fields = v.mapValue.fields || {};
+    for (const [k, fv] of Object.entries(fields)) {
+      out[k] = decodeFirestoreValue(fv);
+    }
+    return out;
+  }
+  return undefined;
+}
+
+async function tryFetchPublicCommunityDocs(projectId) {
+  const endpoint = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents:runQuery`;
+
+  const [postsRes, usersRes] = await Promise.all([
+    fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: 'communityPosts' }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: 'status' },
+              op: 'EQUAL',
+              value: { stringValue: 'approved' }
+            }
+          },
+          limit: 100
+        }
+      })
+    }),
+    fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: 'users' }],
+          limit: 100
+        }
+      })
+    })
+  ]);
+
+  const approvedPosts = [];
+  if (postsRes.ok) {
+    const rows = await postsRes.json();
+    for (const row of Array.isArray(rows) ? rows : []) {
+      if (!row?.document?.name || !row?.document?.fields) continue;
+      const id = row.document.name.split('/').pop();
+      const docObj = decodeFirestoreValue({ mapValue: { fields: row.document.fields } }) || {};
+      if (id && docObj.status === 'approved') {
+        approvedPosts.push({ id, ...docObj });
+      }
+    }
+  }
+
+  const publicProfiles = [];
+  if (usersRes.ok) {
+    const rows = await usersRes.json();
+    for (const row of Array.isArray(rows) ? rows : []) {
+      if (!row?.document?.name || !row?.document?.fields) continue;
+      const uid = row.document.name.split('/').pop();
+      const docObj = decodeFirestoreValue({ mapValue: { fields: row.document.fields } }) || {};
+      if (uid && docObj.username) {
+        publicProfiles.push({ uid, ...docObj });
+      }
+    }
+  }
+
+  return { approvedPosts, publicProfiles };
+}
+
 async function runPrerender() {
   const templatePath = path.join(DIST_DIR, 'index.html');
   if (!fs.existsSync(templatePath)) {
@@ -144,6 +245,22 @@ async function runPrerender() {
     : [];
   const preservedBlogHeadTags =
     blogCssFiles.length > 0 ? `${preservedHeadTags}\n${blogCssFiles.join('\n')}` : preservedHeadTags;
+
+  const communityCssFiles = fs.existsSync(assetsDir)
+    ? fs
+        .readdirSync(assetsDir)
+        .filter(name => /^CommunityWorkspace-.*\.css$/i.test(name))
+        .map(name => `    <link rel="stylesheet" crossorigin href="/assets/${escapeHtmlAttr(name)}">`)
+    : [];
+  const communityPreconnectTags = [
+    '    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>',
+    '    <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>'
+  ];
+  const preservedCommunityHeadTags = [
+    preservedHeadTags,
+    ...communityPreconnectTags,
+    ...communityCssFiles
+  ].join('\n');
 
   const snapshot = readSnapshot();
   const routes = discoverIndexableRoutes(snapshot);
@@ -171,6 +288,7 @@ async function runPrerender() {
       route.group === 'blog_index' ||
       route.group === 'sarkari_hub' ||
       route.group === 'blog_article';
+    const isCommunityRoute = route.group === 'community';
 
     const html = buildHtmlDocument({
       routePath: route.path,
@@ -179,7 +297,11 @@ async function runPrerender() {
       canonicalUrl: rendered.canonicalUrl,
       metaTags: rendered.metaTags,
       jsonLd: rendered.jsonLd,
-      preservedHeadTags: isBlogRoute ? preservedBlogHeadTags : preservedHeadTags,
+      preservedHeadTags: isBlogRoute
+        ? preservedBlogHeadTags
+        : isCommunityRoute
+          ? preservedCommunityHeadTags
+          : preservedHeadTags,
       appHtml: rendered.appHtml,
       bodyScripts,
       initialDataScript: rendered.includeInitialData ? initialDataTag : ''
@@ -189,6 +311,165 @@ async function runPrerender() {
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
     fs.writeFileSync(outPath, html, 'utf8');
     renderedCount++;
+  }
+
+  // Generate scoped dynamic shells for /community/post/* and /community/@*
+  // (No conflicting /community canonical or /loading og:url; valid generic Organization/WebSite JSON-LD.)
+  if (typeof ssrMod.renderCommunityShell === 'function') {
+    const postShell = await ssrMod.renderCommunityShell('post', snapshot.apiData);
+    const postShellMeta = (postShell.metaTags || []).filter(
+      t => t.attrValue !== 'og:url' && !String(t.content || '').includes('/loading')
+    );
+    fs.writeFileSync(
+      path.join(DIST_DIR, 'community-post-shell.html'),
+      buildHtmlDocument({
+        routePath: '/community/post',
+        lang: postShell.lang,
+        title: postShell.title,
+        canonicalUrl: '',
+        metaTags: postShellMeta,
+        jsonLd: postShell.jsonLd,
+        preservedHeadTags: preservedCommunityHeadTags,
+        appHtml: postShell.appHtml,
+        bodyScripts,
+        initialDataScript: ''
+      }),
+      'utf8'
+    );
+
+    const profileShell = await ssrMod.renderCommunityShell('profile', snapshot.apiData);
+    const profileShellMeta = (profileShell.metaTags || []).filter(
+      t => t.attrValue !== 'og:url' && !String(t.content || '').includes('/loading')
+    );
+    fs.writeFileSync(
+      path.join(DIST_DIR, 'community-profile-shell.html'),
+      buildHtmlDocument({
+        routePath: '/community/@profile',
+        lang: profileShell.lang,
+        title: profileShell.title,
+        canonicalUrl: '',
+        metaTags: profileShellMeta,
+        jsonLd: profileShell.jsonLd,
+        preservedHeadTags: preservedCommunityHeadTags,
+        appHtml: profileShell.appHtml,
+        bodyScripts,
+        initialDataScript: ''
+      }),
+      'utf8'
+    );
+  }
+
+  // Optional build-time pre-rendering for public Firestore Community posts & profiles
+  // when VITE_FIREBASE_PROJECT_ID is configured in build environment.
+  const fbProjectId = readBuildEnv('VITE_FIREBASE_PROJECT_ID');
+  const fbEmulator = readBuildEnv('VITE_FIREBASE_USE_EMULATOR').toLowerCase() === 'true';
+  let publicCommunityPreRendered = 0;
+
+  if (fbProjectId && !fbEmulator) {
+    try {
+      const { approvedPosts, publicProfiles } = await tryFetchPublicCommunityDocs(fbProjectId);
+      const SITE_ORIGIN = 'https://sainiwalaa-deals-27762.web.app';
+      const postShell = typeof ssrMod.renderCommunityShell === 'function'
+        ? await ssrMod.renderCommunityShell('post', snapshot.apiData)
+        : null;
+      const profileShell = typeof ssrMod.renderCommunityShell === 'function'
+        ? await ssrMod.renderCommunityShell('profile', snapshot.apiData)
+        : null;
+
+      if (postShell) {
+        for (const p of approvedPosts) {
+          if (!p.id || !p.title) continue;
+          const postUrl = `${SITE_ORIGIN}/community/post/${encodeURIComponent(p.id)}`;
+          const plainBody = String(p.body || '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+          const desc = plainBody.length > 158 ? `${plainBody.slice(0, 155).trim()}...` : plainBody;
+          const title = `${p.title} – SAINIWALAA`.slice(0, 70);
+          const metaTags = [
+            { attrName: 'name', attrValue: 'description', content: desc },
+            { attrName: 'name', attrValue: 'robots', content: 'index, follow' },
+            { attrName: 'property', attrValue: 'og:site_name', content: 'SAINIWALAA Deals' },
+            { attrName: 'property', attrValue: 'og:type', content: 'article' },
+            { attrName: 'property', attrValue: 'og:title', content: title },
+            { attrName: 'property', attrValue: 'og:description', content: desc },
+            { attrName: 'property', attrValue: 'og:url', content: postUrl },
+            { attrName: 'property', attrValue: 'og:image', content: `${SITE_ORIGIN}/og-deals-banner.png` },
+            { attrName: 'name', attrValue: 'twitter:card', content: 'summary_large_image' },
+            { attrName: 'name', attrValue: 'twitter:title', content: title },
+            { attrName: 'name', attrValue: 'twitter:description', content: desc },
+            { attrName: 'name', attrValue: 'twitter:image', content: `${SITE_ORIGIN}/og-deals-banner.png` }
+          ];
+          const outFile = path.join(DIST_DIR, 'community', 'post', `${p.id}.html`);
+          fs.mkdirSync(path.dirname(outFile), { recursive: true });
+          fs.writeFileSync(
+            outFile,
+            buildHtmlDocument({
+              routePath: `/community/post/${p.id}`,
+              lang: 'hi',
+              title,
+              canonicalUrl: postUrl,
+              metaTags,
+              jsonLd: postShell.jsonLd,
+              preservedHeadTags: preservedCommunityHeadTags,
+              appHtml: postShell.appHtml,
+              bodyScripts,
+              initialDataScript: ''
+            }),
+            'utf8'
+          );
+          publicCommunityPreRendered++;
+        }
+      }
+
+      if (profileShell) {
+        const postCountByUid = new Map();
+        approvedPosts.forEach(p => {
+          postCountByUid.set(p.authorUid, (postCountByUid.get(p.authorUid) || 0) + 1);
+        });
+        for (const prof of publicProfiles) {
+          if (!prof.username) continue;
+          const count = postCountByUid.get(prof.uid) || 0;
+          const bio = String(prof.bio || '').trim();
+          const isThin = count === 0 && !bio;
+          const profUrl = `${SITE_ORIGIN}/community/@${prof.username}`;
+          const title = `${prof.displayName || prof.username} (@${prof.username}) – SAINIWALAA`.slice(0, 70);
+          const desc = (bio || `${prof.displayName || prof.username} (@${prof.username}) member profile on SAINIWALAA Community.`).slice(0, 158);
+          const metaTags = [
+            { attrName: 'name', attrValue: 'description', content: desc },
+            { attrName: 'name', attrValue: 'robots', content: isThin ? 'noindex, follow' : 'index, follow' },
+            { attrName: 'property', attrValue: 'og:site_name', content: 'SAINIWALAA Deals' },
+            { attrName: 'property', attrValue: 'og:type', content: 'profile' },
+            { attrName: 'property', attrValue: 'og:title', content: title },
+            { attrName: 'property', attrValue: 'og:description', content: desc },
+            { attrName: 'property', attrValue: 'og:url', content: profUrl },
+            { attrName: 'property', attrValue: 'og:image', content: prof.avatarUrl || `${SITE_ORIGIN}/og-deals-banner.png` },
+            { attrName: 'name', attrValue: 'twitter:card', content: 'summary' },
+            { attrName: 'name', attrValue: 'twitter:title', content: title },
+            { attrName: 'name', attrValue: 'twitter:description', content: desc },
+            { attrName: 'name', attrValue: 'twitter:image', content: prof.avatarUrl || `${SITE_ORIGIN}/og-deals-banner.png` }
+          ];
+          const outFile = path.join(DIST_DIR, 'community', `@${prof.username}.html`);
+          fs.mkdirSync(path.dirname(outFile), { recursive: true });
+          fs.writeFileSync(
+            outFile,
+            buildHtmlDocument({
+              routePath: `/community/@${prof.username}`,
+              lang: 'hi',
+              title,
+              canonicalUrl: profUrl,
+              metaTags,
+              jsonLd: profileShell.jsonLd,
+              preservedHeadTags: preservedCommunityHeadTags,
+              appHtml: profileShell.appHtml,
+              bodyScripts,
+              initialDataScript: ''
+            }),
+            'utf8'
+          );
+          publicCommunityPreRendered++;
+        }
+      }
+    } catch (err) {
+      console.warn(`Optional public Community pre-render skipped: ${err?.message || err}`);
+    }
   }
 
   // Generate custom static 404.html with noindex, nofollow and zero canonical tag
@@ -210,7 +491,9 @@ async function runPrerender() {
   });
   fs.writeFileSync(path.join(DIST_DIR, '404.html'), html404, 'utf8');
 
-  console.log(`Pre-rendered ${renderedCount} static HTML pages + dist/404.html into dist/ with matching self-canonicals and semantic DOM.`);
+  console.log(
+    `Pre-rendered ${renderedCount} static HTML pages + community shells + dist/404.html (public community snapshot pages: ${publicCommunityPreRendered}).`
+  );
 }
 
 runPrerender().catch(err => {

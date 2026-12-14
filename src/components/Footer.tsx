@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { FooterItem } from '../types/deals';
 import { INFO_PAGES_META } from '../data/sitePages';
 import {
+  getCommunityPath,
   getInfoPagePath,
   getResourcesPath,
   getSarkariKaamPath,
@@ -26,6 +27,7 @@ interface FooterProps {
   onNavigateInfoPage: (slug: InfoPageSlug) => void;
   onNavigateResources: () => void;
   onNavigateSarkariKaam?: () => void;
+  onNavigateCommunity?: () => void;
   onSelectMarket: (market: string) => void;
   activityStats: SiteActivityStats;
 }
@@ -85,6 +87,7 @@ export const Footer: React.FC<FooterProps> = ({
   onNavigateInfoPage,
   onNavigateResources,
   onNavigateSarkariKaam,
+  onNavigateCommunity,
   onSelectMarket,
   activityStats
 }) => {
@@ -403,6 +406,27 @@ export const Footer: React.FC<FooterProps> = ({
                 onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = '#f59e0b')}
               >
                 Sarkari Kaam Portal
+              </a>
+
+              <a
+                href={getCommunityPath()}
+                className="footer-nav-link"
+                onClick={(e) => {
+                  if (onNavigateCommunity) {
+                    e.preventDefault();
+                    onNavigateCommunity();
+                  }
+                }}
+                style={{
+                  color: '#f59e0b',
+                  fontSize: '0.82rem',
+                  fontWeight: 700,
+                  transition: 'color 0.15s ease'
+                }}
+                onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = '#fde68a')}
+                onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = '#f59e0b')}
+              >
+                SAINIWALAA Community
               </a>
 
               {extraSheetPages.map((page, idx) => (
