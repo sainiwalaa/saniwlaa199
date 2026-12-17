@@ -5,15 +5,17 @@ import {
   AlertTriangle,
   ArrowLeft,
   Award,
+  CheckCircle2,
   FileEdit,
   Flag,
   Loader2,
+  Lock,
   LogIn,
   LogOut,
   MessageSquarePlus,
+  RefreshCw,
   Search,
   ShieldCheck,
-  Sparkles,
   Trash2,
   UserCircle2,
   Users,
@@ -62,6 +64,7 @@ import {
   updateCommunityProfileSeo
 } from '../../services/communitySeoService';
 import { COMMUNITY_CATEGORIES } from '../../utils/communitySafeUtils';
+import { CommunityActionError } from '../../utils/communityErrorHelpers';
 import {
   clearCommunityLastSubPath,
   discardPostDraft,
@@ -166,6 +169,10 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
   const [lastPostDoc, setLastPostDoc] = useState<QueryDocumentSnapshot | null>(null);
   const [hasMorePosts, setHasMorePosts] = useState(false);
   const [loadingPosts, setLoadingPosts] = useState(false);
+  const [feedError, setFeedError] = useState<string | null>(null);
+  const [auxLoading, setAuxLoading] = useState(false);
+  const [auxError, setAuxError] = useState<string | null>(null);
+  const [confirmDiscardDraft, setConfirmDiscardDraft] = useState(false);
 
   const [members, setMembers] = useState<CommunityUserProfile[]>([]);
   const [contributorPosts, setContributorPosts] = useState<CommunityPost[]>([]);
@@ -191,6 +198,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
 
   const feedCacheRef = useRef<Map<string, FeedCacheEntry>>(new Map());
   const contributorCacheRef = useRef<{ posts: CommunityPost[]; ts: number } | null>(null);
+  const tabButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const isMountedRef = useRef(true);
   const feedRequestIdRef = useRef(0);
   const auxRequestIdRef = useRef(0);
@@ -372,6 +380,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
         setLastPostDoc(cached.lastDoc);
         setHasMorePosts(cached.hasMore);
         setLoadingPosts(false);
+        setFeedError(null);
         setErrorMessage(null);
         const missingStats = cached.posts.filter(p => postStatsMap[p.id] === undefined);
         if (missingStats.length > 0) {
@@ -388,6 +397,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
     }
 
     setLoadingPosts(true);
+    setFeedError(null);
     setErrorMessage(null);
     try {
       if (activeTab === 'following') {
@@ -438,7 +448,9 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
       setPostStatsMap(prev => ({ ...prev, ...statsBatch }));
     } catch (err) {
       if (!isMountedRef.current || reqId !== feedRequestIdRef.current) return;
-      setErrorMessage(err instanceof Error ? err.message : 'Community feed लोड करने में त्रुटि हुई।');
+      const msg = err instanceof Error ? err.message : 'कम्युनिटी फ़ीड लोड करने में त्रुटि हुई।';
+      setFeedError(msg);
+      setErrorMessage(msg);
     } finally {
       if (isMountedRef.current && reqId === feedRequestIdRef.current) {
         setLoadingPosts(false);
@@ -463,21 +475,31 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
 
     if (activeTab === 'members') {
       setErrorMessage(null);
+      setAuxError(null);
+      setAuxLoading(true);
       fetchCommunityMembers(36)
         .then(list => {
           if (!isStaleAux()) setMembers(list);
         })
         .catch(err => {
           if (!isStaleAux()) {
-            setErrorMessage(err instanceof Error ? err.message : 'सदस्य सूची लोड नहीं हो सकी।');
+            const msg = err instanceof Error ? err.message : 'सदस्य सूची लोड नहीं हो सकी।';
+            setAuxError(msg);
+            setErrorMessage(msg);
           }
+        })
+        .finally(() => {
+          if (!isStaleAux()) setAuxLoading(false);
         });
     } else if (activeTab === 'contributors') {
       setErrorMessage(null);
+      setAuxError(null);
       const cached = contributorCacheRef.current;
       if (cached && Date.now() - cached.ts < FEED_CACHE_TTL_MS) {
         setContributorPosts(cached.posts);
+        setAuxLoading(false);
       } else {
+        setAuxLoading(true);
         fetchApprovedPostsPage({ limitCount: 50 })
           .then(res => {
             if (isStaleAux()) return;
@@ -486,14 +508,19 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
           })
           .catch(err => {
             if (!isStaleAux()) {
-              setErrorMessage(
-                err instanceof Error ? err.message : 'Contributors डेटा लोड नहीं हो सका।'
-              );
+              const msg = err instanceof Error ? err.message : 'योगदानकर्ता डेटा लोड नहीं हो सका।';
+              setAuxError(msg);
+              setErrorMessage(msg);
             }
+          })
+          .finally(() => {
+            if (!isStaleAux()) setAuxLoading(false);
           });
       }
     } else if (activeTab === 'my-posts' && authUser) {
       setErrorMessage(null);
+      setAuxError(null);
+      setAuxLoading(true);
       fetchMyPosts(authUser.uid, 25)
         .then(async (mine) => {
           if (isStaleAux()) return;
@@ -508,11 +535,18 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
         })
         .catch(err => {
           if (!isStaleAux()) {
-            setErrorMessage(err instanceof Error ? err.message : 'आपकी पोस्ट लोड नहीं हो सकीं।');
+            const msg = err instanceof Error ? err.message : 'आपकी पोस्ट लोड नहीं हो सकीं।';
+            setAuxError(msg);
+            setErrorMessage(msg);
           }
+        })
+        .finally(() => {
+          if (!isStaleAux()) setAuxLoading(false);
         });
     } else if (activeTab === 'admin' && isAdmin) {
       setErrorMessage(null);
+      setAuxError(null);
+      setAuxLoading(true);
       Promise.all([fetchPendingPostsForAdmin(30), fetchOpenReportsForAdmin(30)])
         .then(([pList, rList]) => {
           if (isStaleAux()) return;
@@ -521,10 +555,13 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
         })
         .catch(err => {
           if (!isStaleAux()) {
-            setErrorMessage(
-              err instanceof Error ? err.message : 'Moderation queue लोड करने में त्रुटि हुई।'
-            );
+            const msg = err instanceof Error ? err.message : 'मॉडरेशन सूची लोड करने में त्रुटि हुई।';
+            setAuxError(msg);
+            setErrorMessage(msg);
           }
+        })
+        .finally(() => {
+          if (!isStaleAux()) setAuxLoading(false);
         });
     } else if (activeTab === 'all' || activeTab === 'following' || isCategoryTab(activeTab)) {
       if (!(activeTab === 'following' && !authResolved)) {
@@ -668,6 +705,9 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
       });
       feedCacheRef.current.clear();
     } catch (err) {
+      if (err instanceof CommunityActionError && err.kind === 'profile-incomplete') {
+        setShowProfileModal(true);
+      }
       setErrorMessage(err instanceof Error ? err.message : 'Follow अपडेट नहीं हो सका।');
     }
   };
@@ -812,6 +852,38 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
       .slice(0, 12);
   }, [contributorPosts, posts]);
 
+  const communityTabItems: Array<{
+    id: CommunityFeedTab;
+    label: string;
+    icon?: 'users' | 'award' | 'shield';
+  }> = [
+    { id: 'all', label: 'All Discussions' },
+    { id: 'following', label: 'Following' },
+    ...COMMUNITY_CATEGORIES.map(c => ({ id: c.id as CommunityFeedTab, label: c.shortLabel })),
+    { id: 'members', label: 'Members', icon: 'users' },
+    { id: 'contributors', label: 'Top Contributors', icon: 'award' },
+    ...(authUser ? [{ id: 'my-posts' as CommunityFeedTab, label: 'My Posts' }] : []),
+    ...(isAdmin
+      ? [{ id: 'admin' as CommunityFeedTab, label: 'Admin Review', icon: 'shield' as const }]
+      : [])
+  ];
+
+  const handleTabKeyDown = (e: React.KeyboardEvent, idx: number) => {
+    const count = communityTabItems.length;
+    if (count === 0) return;
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % count;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + count) % count;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = count - 1;
+    if (nextIdx !== null) {
+      e.preventDefault();
+      const targetTab = communityTabItems[nextIdx];
+      setActiveTab(targetTab.id);
+      tabButtonRefs.current[nextIdx]?.focus();
+    }
+  };
+
   return (
     <div className="community-shell">
       <header className="community-topbar">
@@ -930,16 +1002,12 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
               <span style={{ fontSize: '0.73rem', fontWeight: 800, color: '#fbbf24', letterSpacing: '0.7px', textTransform: 'uppercase' }}>
                 SAINIWALAA SOCIAL FORUM &bull; {emulatorActive ? 'LOCAL EMULATOR' : 'INDIA'}
               </span>
-              <span className="community-hero-instant-pill">
-                <Sparkles size={12} />
-                <span>Direct Auto-Publish</span>
-              </span>
             </div>
             <h1 style={{ fontSize: 'clamp(1.38rem, 3vw, 2rem)', fontWeight: 800, lineHeight: 1.25, marginBottom: '8px' }}>
               SAINIWALAA Community — Deals, Sarkari Kaam &amp; Tech Forum
             </h1>
             <p style={{ fontSize: '0.92rem', color: '#cbd5e1', lineHeight: 1.58 }}>
-              सदस्यों के साथ verified deals, सरकारी योजनाओं, टेक टिप्स और सवाल-जवाब साझा करें। बिना लॉगिन सभी चर्चाएँ पढ़ें — और लॉगिन कर सीधे तुरंत पोस्ट प्रकाशित करें।
+              सदस्यों के साथ उपयोगी डील्स, सरकारी योजनाओं, टेक टिप्स और सवाल-जवाब साझा करें। बिना लॉगिन सभी चर्चाएँ पढ़ें — और Google Sign-In करके अपनी चर्चा शुरू करें।
             </p>
           </div>
 
@@ -1053,111 +1121,140 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                     आपका एक अधूरा पोस्ट ड्राफ्ट सुरक्षित है। क्या आप इसे पूरा करके प्रकाशित करना चाहेंगे?
                   </span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0, flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     onClick={handleOpenComposer}
                     className="community-primary-btn"
-                    style={{ minHeight: '36px', padding: '6px 12px', fontSize: '0.8rem' }}
+                    style={{ minHeight: '38px', padding: '6px 12px', fontSize: '0.8rem' }}
                   >
                     ड्राफ्ट खोलें
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      discardPostDraft(null);
-                      setHasUnfinishedDraft(false);
-                    }}
-                    className="community-secondary-btn"
-                    style={{ minHeight: '36px', padding: '6px 10px', fontSize: '0.78rem' }}
-                    aria-label="Discard saved draft"
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                  {!confirmDiscardDraft ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDiscardDraft(true)}
+                      className="community-secondary-btn"
+                      style={{ minHeight: '38px', padding: '6px 10px', fontSize: '0.78rem' }}
+                      aria-label="Discard saved draft"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          discardPostDraft(null);
+                          setHasUnfinishedDraft(false);
+                          setConfirmDiscardDraft(false);
+                        }}
+                        className="community-inline-danger-btn confirm"
+                      >
+                        हटाएँ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDiscardDraft(false)}
+                        className="community-secondary-btn"
+                        style={{ minHeight: '34px', padding: '4px 10px', fontSize: '0.75rem' }}
+                      >
+                        रखें
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             )}
 
-            <nav className="community-tabs-strip" aria-label="Community sections">
-              <button
-                type="button"
-                onClick={() => setActiveTab('all')}
-                className={`community-tab-pill ${activeTab === 'all' ? 'active' : ''}`}
-              >
-                All Discussions
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('following')}
-                className={`community-tab-pill ${activeTab === 'following' ? 'active' : ''}`}
-              >
-                Following
-              </button>
-              {COMMUNITY_CATEGORIES.map(cat => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setActiveTab(cat.id)}
-                  className={`community-tab-pill ${activeTab === cat.id ? 'active' : ''}`}
-                >
-                  {cat.shortLabel}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setActiveTab('members')}
-                className={`community-tab-pill ${activeTab === 'members' ? 'active' : ''}`}
-              >
-                <Users size={14} />
-                <span>Members</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('contributors')}
-                className={`community-tab-pill ${activeTab === 'contributors' ? 'active' : ''}`}
-              >
-                <Award size={14} />
-                <span>Top Contributors</span>
-              </button>
-              {authUser && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('my-posts')}
-                  className={`community-tab-pill ${activeTab === 'my-posts' ? 'active' : ''}`}
-                >
-                  My Posts
-                </button>
-              )}
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('admin')}
-                  className={`community-tab-pill ${activeTab === 'admin' ? 'active' : ''}`}
-                >
-                  <ShieldCheck size={14} />
-                  <span>Admin Review</span>
-                </button>
-              )}
+            <nav
+              className="community-tabs-strip"
+              role="tablist"
+              aria-label="Community sections"
+            >
+              {communityTabItems.map((tab, idx) => {
+                const isSelected = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    ref={(el) => {
+                      tabButtonRefs.current[idx] = el;
+                    }}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    tabIndex={isSelected ? 0 : -1}
+                    onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`community-tab-pill ${isSelected ? 'active' : ''}`}
+                  >
+                    {tab.icon === 'users' && <Users size={14} />}
+                    {tab.icon === 'award' && <Award size={14} />}
+                    {tab.icon === 'shield' && <ShieldCheck size={14} />}
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
             </nav>
 
             <div className="community-layout-grid">
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0 }}>
                 {activeTab === 'admin' && isAdmin && authUser ? (
-                  <CommunityAdminPanel
-                    pendingPosts={pendingPosts}
-                    openReports={openReports}
-                    currentUid={authUser.uid}
-                    onApprovePost={handleApprovePost}
-                    onRejectPost={handleRejectPost}
-                    onDeletePost={handleDeletePost}
-                    onOpenPost={onNavigatePost}
-                    onOpenProfile={onNavigateProfile}
-                    onResolveReport={handleResolveReport}
-                  />
+                  auxLoading ? (
+                    <div className="community-card" style={{ textAlign: 'center', padding: '32px' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#475569' }}>
+                        <Loader2 size={18} className="comm-spin" />
+                        <span>मॉडरेशन सूची लोड हो रही है...</span>
+                      </div>
+                    </div>
+                  ) : auxError ? (
+                    <div className="community-card community-error-card" role="alert">
+                      <h2 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#991b1b', marginBottom: '6px' }}>
+                        मॉडरेशन सूची लोड नहीं हो सकी
+                      </h2>
+                      <p style={{ fontSize: '0.86rem', color: '#7f1d1d', marginBottom: '12px' }}>{auxError}</p>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('admin')}
+                        className="community-secondary-btn"
+                      >
+                        <RefreshCw size={14} />
+                        <span>पुनः प्रयास करें</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <CommunityAdminPanel
+                      pendingPosts={pendingPosts}
+                      openReports={openReports}
+                      currentUid={authUser.uid}
+                      onApprovePost={handleApprovePost}
+                      onRejectPost={handleRejectPost}
+                      onDeletePost={handleDeletePost}
+                      onOpenPost={onNavigatePost}
+                      onOpenProfile={onNavigateProfile}
+                      onResolveReport={handleResolveReport}
+                    />
+                  )
                 ) : activeTab === 'members' ? (
-                  filteredMembers.length === 0 ? (
-                    <div className="community-card" style={{ color: '#64748b' }}>
-                      अभी कोई सदस्य प्रोफ़ाइल उपलब्ध नहीं है।
+                  auxLoading && members.length === 0 ? (
+                    <div className="community-card" style={{ textAlign: 'center', padding: '32px' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#475569' }}>
+                        <Loader2 size={18} className="comm-spin" />
+                        <span>सदस्य सूची लोड हो रही है...</span>
+                      </div>
+                    </div>
+                  ) : auxError && members.length === 0 ? (
+                    <div className="community-card community-error-card" role="alert">
+                      <h2 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#991b1b', marginBottom: '6px' }}>
+                        सदस्य सूची लोड नहीं हो सकी
+                      </h2>
+                      <p style={{ fontSize: '0.86rem', color: '#7f1d1d', marginBottom: '12px' }}>{auxError}</p>
+                    </div>
+                  ) : filteredMembers.length === 0 ? (
+                    <div className="community-card community-empty-state" style={{ color: '#475569' }}>
+                      {searchQuery.trim()
+                        ? 'खोज से मेल खाती कोई सदस्य प्रोफ़ाइल नहीं मिली।'
+                        : 'अभी कोई सदस्य प्रोफ़ाइल उपलब्ध नहीं है।'}
                     </div>
                   ) : (
                     <div className="community-members-grid">
@@ -1203,50 +1300,95 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                     </div>
                   )
                 ) : activeTab === 'contributors' ? (
-                  <div className="community-card">
-                    <h2 style={{ fontSize: '1.05rem', fontWeight: 800, marginBottom: '4px' }}>
-                      Top Community Contributors
-                    </h2>
-                    <p style={{ fontSize: '0.76rem', color: '#64748b', marginBottom: '12px' }}>
-                      हाल की प्रकाशित चर्चाओं के आधार पर सक्रिय सदस्य
-                    </p>
-                    {contributorRanking.length === 0 ? (
-                      <p style={{ color: '#64748b', fontSize: '0.88rem' }}>
-                        प्रकाशित चर्चाएँ आने पर Top Contributors यहाँ दिखेंगे।
-                      </p>
-                    ) : (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                        {contributorRanking.map((c, idx) => (
-                          <div key={c.uid} className="community-contributor-row">
-                            <a
-                              href={getCommunityProfilePath(c.username)}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                onNavigateProfile(c.username);
-                              }}
-                              style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}
-                            >
-                              <strong style={{ color: '#b45309', minWidth: '24px' }}>#{idx + 1}</strong>
-                              <CommunityAvatar name={c.displayName} avatarUrl={c.avatarUrl} size={34} />
-                              <div style={{ minWidth: 0 }}>
-                                <div style={{ fontWeight: 800, fontSize: '0.88rem', color: '#0f172a' }}>
-                                  {c.displayName}
-                                </div>
-                                <div style={{ fontSize: '0.75rem', color: '#64748b' }}>@{c.username}</div>
-                              </div>
-                            </a>
-                            <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0f172a', flexShrink: 0 }}>
-                              {c.posts} Posts
-                            </span>
-                          </div>
-                        ))}
+                  auxLoading && contributorRanking.length === 0 ? (
+                    <div className="community-card" style={{ textAlign: 'center', padding: '32px' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#475569' }}>
+                        <Loader2 size={18} className="comm-spin" />
+                        <span>योगदानकर्ता डेटा लोड हो रहा है...</span>
                       </div>
-                    )}
-                  </div>
+                    </div>
+                  ) : auxError && contributorRanking.length === 0 ? (
+                    <div className="community-card community-error-card" role="alert">
+                      <h2 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#991b1b', marginBottom: '6px' }}>
+                        योगदानकर्ता सूची लोड नहीं हो सकी
+                      </h2>
+                      <p style={{ fontSize: '0.86rem', color: '#7f1d1d' }}>{auxError}</p>
+                    </div>
+                  ) : (
+                    <div className="community-card">
+                      <h2 style={{ fontSize: '1.05rem', fontWeight: 800, marginBottom: '4px' }}>
+                        Top Community Contributors
+                      </h2>
+                      <p style={{ fontSize: '0.76rem', color: '#64748b', marginBottom: '12px' }}>
+                        हाल की प्रकाशित चर्चाओं के आधार पर सक्रिय सदस्य
+                      </p>
+                      {contributorRanking.length === 0 ? (
+                        <p style={{ color: '#64748b', fontSize: '0.88rem' }}>
+                          प्रकाशित चर्चाएँ आने पर Top Contributors यहाँ दिखेंगे।
+                        </p>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                          {contributorRanking.map((c, idx) => (
+                            <div key={c.uid} className="community-contributor-row">
+                              <a
+                                href={getCommunityProfilePath(c.username)}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  onNavigateProfile(c.username);
+                                }}
+                                style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}
+                              >
+                                <strong style={{ color: '#b45309', minWidth: '24px' }}>#{idx + 1}</strong>
+                                <CommunityAvatar name={c.displayName} avatarUrl={c.avatarUrl} size={34} />
+                                <div style={{ minWidth: 0 }}>
+                                  <div style={{ fontWeight: 800, fontSize: '0.88rem', color: '#0f172a' }}>
+                                    {c.displayName}
+                                  </div>
+                                  <div style={{ fontSize: '0.75rem', color: '#64748b' }}>@{c.username}</div>
+                                </div>
+                              </a>
+                              <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0f172a', flexShrink: 0 }}>
+                                {c.posts} Posts
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )
                 ) : activeTab === 'my-posts' ? (
-                  myPosts.length === 0 ? (
-                    <div className="community-card" style={{ textAlign: 'center', padding: '26px', color: '#64748b' }}>
-                      आपने अभी तक कोई पोस्ट नहीं बनाई है।
+                  auxLoading && myPosts.length === 0 ? (
+                    <div className="community-card" style={{ textAlign: 'center', padding: '32px' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#475569' }}>
+                        <Loader2 size={18} className="comm-spin" />
+                        <span>आपकी पोस्ट लोड हो रही हैं...</span>
+                      </div>
+                    </div>
+                  ) : auxError && myPosts.length === 0 ? (
+                    <div className="community-card community-error-card" role="alert">
+                      <h2 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#991b1b', marginBottom: '6px' }}>
+                        आपकी पोस्ट लोड नहीं हो सकीं
+                      </h2>
+                      <p style={{ fontSize: '0.86rem', color: '#7f1d1d' }}>{auxError}</p>
+                    </div>
+                  ) : myPosts.length === 0 ? (
+                    <div className="community-card community-empty-state">
+                      <h2 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#0f172a', marginBottom: '6px' }}>
+                        आपने अभी तक कोई चर्चा प्रकाशित नहीं की है।
+                      </h2>
+                      <p style={{ fontSize: '0.86rem', color: '#64748b', marginBottom: '14px' }}>
+                        {myProfile
+                          ? 'आप अपनी पहली उपयोगी चर्चा अभी शुरू कर सकते हैं।'
+                          : 'कम्युनिटी में भाग लेने के लिए पहले अपनी प्रोफ़ाइल पूरी करें।'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={myProfile ? handleOpenComposer : () => setShowProfileModal(true)}
+                        className="community-primary-btn"
+                      >
+                        <MessageSquarePlus size={15} />
+                        <span>{myProfile ? 'पहली चर्चा लिखें' : 'प्रोफ़ाइल पूरी करें'}</span>
+                      </button>
                     </div>
                   ) : (
                     myPosts.map(post => (
@@ -1270,36 +1412,108 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                       <span>चर्चाएँ लोड हो रही हैं...</span>
                     </div>
                   </div>
+                ) : feedError && posts.length === 0 ? (
+                  <div className="community-card community-error-card" role="alert">
+                    <h2 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#991b1b', marginBottom: '6px' }}>
+                      चर्चाएँ लोड नहीं हो सकीं
+                    </h2>
+                    <p style={{ fontSize: '0.88rem', color: '#7f1d1d', marginBottom: '14px' }}>
+                      {feedError}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void loadFeed(true, true)}
+                      className="community-secondary-btn"
+                    >
+                      <RefreshCw size={14} />
+                      <span>पुनः प्रयास करें</span>
+                    </button>
+                  </div>
                 ) : filteredPosts.length === 0 ? (
                   <div className="community-card community-empty-state">
                     <h2 style={{ fontSize: '1.12rem', fontWeight: 800, marginBottom: '6px', color: '#0f172a' }}>
                       {activeTab === 'following'
-                        ? 'Following Feed खाली है'
+                        ? 'Following फ़ीड में अभी कोई चर्चा नहीं है।'
                         : searchQuery.trim()
-                          ? 'खोज से मेल खाती कोई चर्चा नहीं मिली'
-                          : 'इस श्रेणी में अभी कोई चर्चा नहीं है'}
+                          ? 'खोज से मेल खाती कोई चर्चा नहीं मिली।'
+                          : 'इस श्रेणी में अभी कोई चर्चा उपलब्ध नहीं है।'}
                     </h2>
-                    <p style={{ fontSize: '0.88rem', color: '#64748b', marginBottom: '16px', maxWidth: '460px', marginLeft: 'auto', marginRight: 'auto' }}>
+                    <p style={{ fontSize: '0.88rem', color: '#475569', marginBottom: '16px', maxWidth: '480px', marginLeft: 'auto', marginRight: 'auto' }}>
                       {activeTab === 'following'
                         ? authUser
-                          ? 'जिन सदस्यों को आप Follow करेंगे, उनकी प्रकाशित चर्चाएँ यहाँ दिखेंगी।'
-                          : 'Following Feed देखने के लिए कृपया Google Sign-In करें।'
-                        : 'पहली चर्चा शुरू करें — योग्य सदस्यों की पोस्ट सबमिट करते ही तुरंत Public Feed में लाइव हो जाती है।'}
+                          ? 'जिन सदस्यों को आप Follow करेंगे, उनकी चर्चाएँ यहाँ दिखाई देंगी।'
+                          : 'Following फ़ीड देखने के लिए कृपया Google Sign-In करें।'
+                        : searchQuery.trim()
+                          ? 'कृपया कोई अन्य शब्द या @username खोजें, या खोज साफ़ करें।'
+                          : !authUser
+                            ? 'चर्चा शुरू करने या टिप्पणी करने के लिए Google Sign-In करें।'
+                            : !myProfile
+                              ? 'कम्युनिटी में भाग लेने के लिए पहले अपनी प्रोफ़ाइल पूरी करें।'
+                              : 'आप इस विषय पर पहली चर्चा शुरू कर सकते हैं।'}
                     </p>
-                    <button
-                      type="button"
-                      onClick={
-                        activeTab === 'following' && !authUser
-                          ? () => void handleLogin()
-                          : handleOpenComposer
-                      }
-                      className="community-primary-btn"
-                    >
-                      <MessageSquarePlus size={15} />
-                      <span>
-                        {activeTab === 'following' && !authUser ? 'Google Sign-In' : 'नई चर्चा तुरंत प्रकाशित करें'}
-                      </span>
-                    </button>
+                    {searchQuery.trim() ? (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        className="community-secondary-btn"
+                      >
+                        खोज साफ़ करें
+                      </button>
+                    ) : activeTab === 'following' ? (
+                      !authUser ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleLogin()}
+                          className="community-primary-btn"
+                        >
+                          <LogIn size={15} />
+                          <span>Google Sign-In करें</span>
+                        </button>
+                      ) : !myProfile ? (
+                        <button
+                          type="button"
+                          onClick={() => setShowProfileModal(true)}
+                          className="community-primary-btn"
+                        >
+                          <span>प्रोफ़ाइल पूरी करें</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('members')}
+                          className="community-secondary-btn"
+                        >
+                          <Users size={15} />
+                          <span>सदस्य देखें</span>
+                        </button>
+                      )
+                    ) : !authUser ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleLogin()}
+                        className="community-primary-btn"
+                      >
+                        <LogIn size={15} />
+                        <span>Google Sign-In करें</span>
+                      </button>
+                    ) : !myProfile ? (
+                      <button
+                        type="button"
+                        onClick={() => setShowProfileModal(true)}
+                        className="community-primary-btn"
+                      >
+                        <span>प्रोफ़ाइल पूरी करें</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleOpenComposer}
+                        className="community-primary-btn"
+                      >
+                        <MessageSquarePlus size={15} />
+                        <span>नई चर्चा शुरू करें</span>
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <>
@@ -1389,9 +1603,9 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                       </div>
                     </div>
                   ) : authUser ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      <p style={{ fontSize: '0.82rem', color: '#475569', lineHeight: 1.5 }}>
-                        तुरंत पोस्ट प्रकाशित करने के लिए कृपया अपनी कम्युनिटी प्रोफ़ाइल पूरी करें।
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      <p style={{ fontSize: '0.84rem', color: '#334155', lineHeight: 1.55, fontWeight: 600 }}>
+                        कम्युनिटी में भाग लेने के लिए पहले अपनी प्रोफ़ाइल पूरी करें।
                       </p>
                       <button
                         type="button"
@@ -1399,13 +1613,13 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                         className="community-primary-btn"
                         style={{ width: '100%' }}
                       >
-                        प्रोफ़ाइल सेटअप करें
+                        प्रोफ़ाइल पूरी करें
                       </button>
                     </div>
                   ) : (
                     <>
-                      <p style={{ fontSize: '0.82rem', color: '#475569', marginBottom: '12px', lineHeight: 1.5 }}>
-                        चर्चा में भाग लेने, तुरंत पोस्ट प्रकाशित करने और सदस्यों को Follow करने के लिए Google से साइन-इन करें।
+                      <p style={{ fontSize: '0.82rem', color: '#475569', marginBottom: '12px', lineHeight: 1.55 }}>
+                        चर्चा में भाग लेने, पोस्ट लिखने और सदस्यों को Follow करने के लिए Google से साइन-इन करें।
                       </p>
                       <button
                         type="button"
@@ -1421,15 +1635,30 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                   )}
                 </div>
 
-                <div className="community-card">
-                  <h3 style={{ fontSize: '0.95rem', fontWeight: 800, marginBottom: '8px' }}>
-                    Community Guidelines
-                  </h3>
-                  <ul style={{ paddingLeft: '18px', fontSize: '0.81rem', color: '#475569', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <li>योग्य सदस्यों की सभी नई पोस्ट तुरंत Public Feed में प्रकाशित होती हैं।</li>
-                    <li>स्पैम रोकने हेतु प्रति 30 सेकंड 1 पोस्ट और रिपोर्ट समीक्षा सक्रिय है।</li>
-                    <li>स्पैम, फर्जी सरकारी लिंक या अपमानजनक भाषा की अनुमति नहीं है।</li>
-                    <li>केवल सुरक्षित <code>https://</code> संदर्भ व इमेज URL ही साझा करें।</li>
+                <div className="community-card community-guidelines-card">
+                  <div className="community-guidelines-header">
+                    <ShieldCheck size={18} color="#fbbf24" />
+                    <h3 style={{ fontSize: '0.96rem', fontWeight: 800, color: '#ffffff' }}>
+                      कम्युनिटी दिशानिर्देश
+                    </h3>
+                  </div>
+                  <ul className="community-guidelines-list">
+                    <li>
+                      <CheckCircle2 size={15} color="#0f766e" style={{ flexShrink: 0, marginTop: '2px' }} />
+                      <span>सभी सदस्यों के साथ सम्मानजनक और सकारात्मक भाषा में संवाद करें।</span>
+                    </li>
+                    <li>
+                      <CheckCircle2 size={15} color="#b45309" style={{ flexShrink: 0, marginTop: '2px' }} />
+                      <span>सत्यापित डील, उपयोगी अनुभव और सही सरकारी जानकारी ही साझा करें।</span>
+                    </li>
+                    <li>
+                      <AlertTriangle size={15} color="#b91c1c" style={{ flexShrink: 0, marginTop: '2px' }} />
+                      <span>स्पैम, फर्जी लिंक या भ्रामक प्रचार साझा करने की अनुमति नहीं है।</span>
+                    </li>
+                    <li>
+                      <Lock size={15} color="#1d4ed8" style={{ flexShrink: 0, marginTop: '2px' }} />
+                      <span>केवल सुरक्षित <code>https://</code> लिंक जोड़ें और निजी जानकारी सार्वजनिक न करें।</span>
+                    </li>
                   </ul>
                 </div>
               </aside>
@@ -1464,8 +1693,8 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
               });
               setBannerMessage(
                 saved.status === 'approved'
-                  ? 'आपकी संपादित पोस्ट सफलतापूर्वक अपडेट हो गई और Public Feed में लाइव है!'
-                  : `आपका संपादन सुरक्षित रूप से सेव हो गया है (स्थिति: ${saved.status})।`
+                  ? 'आपकी संपादित पोस्ट सफलतापूर्वक अपडेट हो गई है!'
+                  : 'आपका संपादन सुरक्षित रूप से सेव हो गया है।'
               );
             } else {
               if (activeTab === 'all' || activeTab === saved.category) {
@@ -1480,7 +1709,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                 }
               }));
               setBannerMessage(
-                'बधाई हो! आपकी नई पोस्ट सफलतापूर्वक प्रकाशित हो गई और Public Community Feed में लाइव है।'
+                'बधाई हो! आपकी नई चर्चा सफलतापूर्वक प्रकाशित हो गई है।'
               );
             }
 

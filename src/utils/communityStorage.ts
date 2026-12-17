@@ -3,6 +3,7 @@ import {
   CommunityFeedTab,
   CommunityTextColor
 } from '../types/community';
+import { isValidUsernameFormat } from './communitySafeUtils';
 
 export interface StorageLike {
   getItem: (key: string) => string | null;
@@ -94,7 +95,9 @@ export function getDraftStorageKey(postId?: string | null): string {
 export function isValidCommunitySubPath(path: string): boolean {
   const trimmed = String(path || '').trim();
   if (trimmed === '/community') return true;
-  if (/^\/community\/@[a-z0-9_]{3,24}$/.test(trimmed)) return true;
+  if (trimmed.startsWith('/community/@') && isValidUsernameFormat(trimmed.slice('/community/@'.length))) {
+    return true;
+  }
   if (/^\/community\/post\/[a-zA-Z0-9_-]{2,120}$/.test(trimmed)) return true;
   return false;
 }

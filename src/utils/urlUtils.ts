@@ -1,5 +1,6 @@
 import { Product } from '../types/deals';
 import { CommunitySubRoute } from '../types/community';
+import { isValidUsernameFormat } from './communitySafeUtils';
 import { getStableId } from './productUtils';
 
 export const SITE_ORIGIN = 'https://sainiwalaa-deals-27762.web.app';
@@ -189,7 +190,7 @@ export function parseRouteFromPathname(pathname: string): AppRoute {
     const rest = clean.slice('/community/'.length).replace(/\/+$/, '');
     if (rest.startsWith('@')) {
       const uname = rest.slice(1).trim().toLowerCase();
-      if (/^[a-z0-9_]{3,24}$/.test(uname)) {
+      if (isValidUsernameFormat(uname)) {
         return { type: 'community', subRoute: { kind: 'profile', username: uname } };
       }
       return { type: 'not-found' };

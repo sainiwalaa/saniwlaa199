@@ -63,8 +63,12 @@ service cloud.firestore {
 
     function validUsername(uname) {
       return uname is string
-        && uname.matches('^[a-z0-9_]{3,24}$')
-        && !isReservedUsername(uname);
+        && uname.matches('^[a-z0-9._]{3,30}$')
+        && !uname.matches('^\\..*$')
+        && !uname.matches('^.*\\.$')
+        && !uname.matches('^.*\\.\\..*$')
+        && !isReservedUsername(uname)
+        && !isReservedUsername(uname.replace('[.]', ''));
     }
 
     function validCategory(cat) {

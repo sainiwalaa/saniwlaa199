@@ -1704,4 +1704,129 @@ test('30. Post imageUrls Validation (>2, non-HTTPS denied) & Title/Body Length B
   );
 });
 
+test('31. Dot Usernames Allowed Safely & Dot-Edge / Impersonation Usernames Denied in Rules', async () => {
+  const createProfile = async (uid, username) => {
+    const db = testEnv.authenticatedContext(uid).firestore();
+    const b = writeBatch(db);
+    b.set(doc(db, 'usernames', username), {
+      uid,
+      username,
+      createdAt: serverTimestamp()
+    });
+    b.set(doc(db, 'users', uid), {
+      uid,
+      username,
+      displayName: 'Dot Member',
+      bio: '',
+      city: 'Jaipur',
+      avatarUrl: '',
+      socialLinks: { instagram: '', facebook: '', youtube: '', website: '' },
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+    return b.commit();
+  };
+
+  // Valid dot usernames succeed
+  await assertSucceeds(createProfile('uid_dot_1', 'rahul.jaipur'));
+  await assertSucceeds(createProfile('uid_dot_2', 'saini.deals_01'));
+  await assertSucceeds(createProfile('uid_dot_3', 'a.b.c'));
+
+  // Leading dot, trailing dot, consecutive dots, spaces, and dot-impersonation of reserved words MUST FAIL
+  for (const [idx, badName] of [
+    '.rahul',
+    'rahul.',
+    'rahul..jaipur',
+    'rahul jaipur',
+    'saini.walaa',
+    'ad.min'
+  ].entries()) {
+    await assertFails(createProfile(`uid_bad_dot_${idx}`, badName));
+  }
+});
+
+test('32. Optional Social Links (0 links, empty map {}, 1 link) & Empty Avatar Succeed Without Blocking Profile', async () => {
+  const dbEmptyMap = testEnv.authenticatedContext('uid_empty_map').firestore();
+  const b1 = writeBatch(dbEmptyMap);
+  b1.set(doc(dbEmptyMap, 'usernames', 'zero.links'), {
+    uid: 'uid_empty_map',
+    username: 'zero.links',
+    createdAt: serverTimestamp()
+  });
+  b1.set(doc(dbEmptyMap, 'users', 'uid_empty_map'), {
+    uid: 'uid_empty_map',
+    username: 'zero.links',
+    displayName: 'Zero Links User',
+    bio: '',
+    city: '',
+    avatarUrl: '',
+    socialLinks: {},
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  await assertSucceeds(b1.commit());
+
+  // Updating with only 1 social link succeeds, while javascript:/http: still fails
+  await assertSucceeds(
+    updateDoc(doc(dbEmptyMap, 'users', 'uid_empty_map'), {
+      socialLinks: {
+        instagram: 'https://instagram.com/zero.links',
+        facebook: '',
+        youtube: '',
+        website: ''
+      },
+      updatedAt: serverTimestamp()
+    })
+  );
+  await assertFails(
+    updateDoc(doc(dbEmptyMap, 'users', 'uid_empty_map'), {
+      socialLinks: {
+        instagram: 'javascript:alert(1)'
+      },
+      updatedAt: serverTimestamp()
+    })
+  );
+});
+
+test('33. Concurrent Post Creation Race Enforces 30s userRateLimits Cooldown & Profile Requirement', async () => {
+  await seedUser('uid_race', 'race.member', 'Race Member');
+  const dbRace = testEnv.authenticatedContext('uid_race').firestore();
+
+  const submitPost = (postId) => {
+    const b = writeBatch(dbRace);
+    b.set(doc(dbRace, 'userRateLimits', 'uid_race'), {
+      uid: 'uid_race',
+      lastPostAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+    b.set(doc(dbRace, 'communityPosts', postId), {
+      authorUid: 'uid_race',
+      authorUsername: 'race.member',
+      authorDisplayName: 'Race Member',
+      authorAvatarUrl: 'https://example.com/avatar.png',
+      title: `Concurrent Post Check ${postId}`,
+      body: 'Testing concurrent post creation race condition against userRateLimits.',
+      category: 'general',
+      rating: null,
+      textColor: 'default',
+      externalLink: '',
+      externalLinkLabel: '',
+      imageUrls: [],
+      tags: [],
+      likesCount: 0,
+      status: 'approved',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+    return b.commit();
+  };
+
+  const results = await Promise.allSettled([submitPost('race_p1'), submitPost('race_p2')]);
+  const succeeded = results.filter((r) => r.status === 'fulfilled').length;
+  const rejected = results.filter((r) => r.status === 'rejected').length;
+  assert.equal(succeeded, 1);
+  assert.equal(rejected, 1);
+});
+
+
 

@@ -425,7 +425,16 @@ async function runPrerender() {
           postCountByUid.set(p.authorUid, (postCountByUid.get(p.authorUid) || 0) + 1);
         });
         for (const prof of publicProfiles) {
-          if (!prof.username || !/^[a-z0-9_]{3,24}$/.test(prof.username)) continue;
+          const uname = String(prof.username || '').trim().toLowerCase();
+          if (
+            !uname ||
+            !/^[a-z0-9._]{3,30}$/.test(uname) ||
+            uname.startsWith('.') ||
+            uname.endsWith('.') ||
+            uname.includes('..')
+          ) {
+            continue;
+          }
           const count = postCountByUid.get(prof.uid) || 0;
           const bio = String(prof.bio || '').trim();
           const isThin = count === 0 && !bio;

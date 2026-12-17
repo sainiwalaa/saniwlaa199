@@ -15,7 +15,9 @@ esbuild.buildSync({
     authHelpers: path.join(ROOT, 'src/utils/communityAuthHelpers.ts'),
     storageHelpers: path.join(ROOT, 'src/utils/communityStorage.ts'),
     safeUtils: path.join(ROOT, 'src/utils/communitySafeUtils.ts'),
-    urlUtils: path.join(ROOT, 'src/utils/urlUtils.ts')
+    urlUtils: path.join(ROOT, 'src/utils/urlUtils.ts'),
+    errorHelpers: path.join(ROOT, 'src/utils/communityErrorHelpers.ts'),
+    photoHelpers: path.join(ROOT, 'src/utils/profilePhotoHelpers.ts')
   },
   outdir: TMP_DIR,
   bundle: true,
@@ -30,6 +32,8 @@ const authHelpers = require(path.join(TMP_DIR, 'authHelpers.cjs'));
 const storageHelpers = require(path.join(TMP_DIR, 'storageHelpers.cjs'));
 const safeUtils = require(path.join(TMP_DIR, 'safeUtils.cjs'));
 const urlUtils = require(path.join(TMP_DIR, 'urlUtils.cjs'));
+const errorHelpers = require(path.join(TMP_DIR, 'errorHelpers.cjs'));
+const photoHelpers = require(path.join(TMP_DIR, 'photoHelpers.cjs'));
 
 test.after(() => {
   try {
@@ -361,3 +365,200 @@ test('Client 6. Footer Portals Navigation Buttons (Unique Anchors, Legal Links P
   assert.ok(cssSrc.includes('.footer-portal-btn:focus-visible'));
   assert.ok(cssSrc.includes('.footer-portals-buttons'));
 });
+
+test('Client 7. Username Validation Allows Dots Safely & Rejects Leading/Trailing/Double/Reserved/Dot-Impersonation', () => {
+  for (const good of ['rahul.jaipur', 'saini.deals_01', 'a.b.c', 'u_1', 'a'.repeat(30)]) {
+    const res = safeUtils.validateUsername(good);
+    assert.equal(res.valid, true, `Expected ${good} to be valid`);
+    assert.equal(safeUtils.isValidUsernameFormat(good), true);
+  }
+
+  for (const bad of [
+    '.rahul',
+    'rahul.',
+    'rahul..jaipur',
+    'rahul jaipur',
+    'ab',
+    'a'.repeat(31),
+    'admin',
+    'ad.min',
+    'saini.walaa',
+    'sainiwalaa',
+    'user$name'
+  ]) {
+    const res = safeUtils.validateUsername(bad);
+    assert.equal(res.valid, false, `Expected ${bad} to be invalid`);
+    assert.ok(res.error && res.error.length > 0);
+  }
+
+  // Routing & local sub-path restore accept dot usernames
+  assert.deepEqual(urlUtils.parseRouteFromPathname('/community/@rahul.jaipur'), {
+    type: 'community',
+    subRoute: { kind: 'profile', username: 'rahul.jaipur' }
+  });
+  assert.equal(storageHelpers.isValidCommunitySubPath('/community/@rahul.jaipur'), true);
+  assert.equal(storageHelpers.isValidCommunitySubPath('/community/@.rahul'), false);
+  assert.equal(storageHelpers.isValidCommunitySubPath('/community/@rahul..jaipur'), false);
+});
+
+test('Client 8. Optional Social Links (0, 1, or All 4) & Safe HTTPS Validation Never Block Profile Completion', () => {
+  const emptyRes = safeUtils.validateSocialLinks({});
+  assert.equal(emptyRes.valid, true);
+  assert.deepEqual(emptyRes.sanitized, { instagram: '', facebook: '', youtube: '', website: '' });
+  assert.deepEqual(emptyRes.fieldErrors, {});
+
+  const oneRes = safeUtils.validateSocialLinks({ instagram: 'https://instagram.com/rahul.jaipur' });
+  assert.equal(oneRes.valid, true);
+  assert.equal(oneRes.sanitized.instagram, 'https://instagram.com/rahul.jaipur');
+  assert.equal(oneRes.sanitized.website, '');
+
+  const badJs = safeUtils.validateSocialLinks({ instagram: 'javascript:alert(1)' });
+  assert.equal(badJs.valid, false);
+  assert.ok(badJs.error?.includes('Instagram लिंक'));
+  assert.ok(badJs.fieldErrors.instagram);
+
+  const badHttp = safeUtils.validateSocialLinks({ website: 'http://insecure.example.com' });
+  assert.equal(badHttp.valid, false);
+  assert.ok(badHttp.error?.includes('Website लिंक'));
+  assert.ok(badHttp.fieldErrors.website);
+
+  const badData = safeUtils.validateSocialLinks({ youtube: 'data:text/html,xss' });
+  assert.equal(badData.valid, false);
+  assert.ok(badData.fieldErrors.youtube);
+
+  // Profile without social links or avatar still counts as complete
+  assert.equal(
+    safeUtils.isProfileComplete({
+      uid: 'u1',
+      username: 'rahul.jaipur',
+      displayName: 'Rahul S',
+      bio: '',
+      city: '',
+      avatarUrl: '',
+      socialLinks: { instagram: '', facebook: '', youtube: '', website: '' },
+      createdAt: 1,
+      updatedAt: 1
+    }),
+    true
+  );
+  assert.equal(
+    safeUtils.isProfileComplete({
+      uid: 'u1',
+      username: '.bad',
+      displayName: 'Rahul S',
+      bio: '',
+      city: '',
+      avatarUrl: '',
+      socialLinks: { instagram: '', facebook: '', youtube: '', website: '' },
+      createdAt: 1,
+      updatedAt: 1
+    }),
+    false
+  );
+});
+
+test('Client 9. Profile Photo Metadata, Binary Magic Bytes & Fallback Avatar Resolution', () => {
+  assert.equal(
+    photoHelpers.validateProfilePhotoMetadata({
+      name: 'avatar.jpg',
+      type: 'image/jpeg',
+      size: 1024 * 500
+    }).valid,
+    true
+  );
+  assert.equal(
+    photoHelpers.validateProfilePhotoMetadata({
+      name: 'too-big.png',
+      type: 'image/png',
+      size: photoHelpers.PROFILE_PHOTO_MAX_BYTES + 1
+    }).valid,
+    false
+  );
+  assert.equal(
+    photoHelpers.validateProfilePhotoMetadata({
+      name: 'exploit.svg',
+      type: 'image/svg+xml',
+      size: 512
+    }).valid,
+    false
+  );
+
+  const validJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
+  const validPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+  const validWebp = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x24, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
+  const spoofedHtml = new TextEncoder().encode('<html><script>alert(1)</script></html>');
+
+  assert.equal(photoHelpers.validateProfilePhotoSignature(validJpeg, 'image/jpeg').valid, true);
+  assert.equal(photoHelpers.validateProfilePhotoSignature(validPng, 'image/png').valid, true);
+  assert.equal(photoHelpers.validateProfilePhotoSignature(validWebp, 'image/webp').valid, true);
+  assert.equal(photoHelpers.validateProfilePhotoSignature(spoofedHtml, 'image/png').valid, false);
+  assert.equal(photoHelpers.validateProfilePhotoSignature(validJpeg, 'image/png').valid, false);
+
+  assert.deepEqual(photoHelpers.resolveAvatarFallback(''), {
+    primarySrc: null,
+    fallbackLogoSrc: '/logo-512.png'
+  });
+  assert.deepEqual(photoHelpers.resolveAvatarFallback('https://lh3.googleusercontent.com/a/photo.jpg'), {
+    primarySrc: 'https://lh3.googleusercontent.com/a/photo.jpg',
+    fallbackLogoSrc: '/logo-512.png'
+  });
+  assert.deepEqual(photoHelpers.resolveAvatarFallback('javascript:alert(1)'), {
+    primarySrc: null,
+    fallbackLogoSrc: '/logo-512.png'
+  });
+});
+
+test('Client 10. Community Error Helpers Sanitize Raw Firestore Permissions & Map Context Cleanly', () => {
+  const permErr = Object.assign(new Error('FirebaseError: Missing or insufficient permissions.'), {
+    code: 'permission-denied'
+  });
+  const mappedPost = errorHelpers.formatCommunityActionError(permErr, 'create-post');
+  assert.equal(mappedPost.kind, 'permission-denied');
+  assert.equal(mappedPost.message.includes('Missing or insufficient permissions'), false);
+  assert.equal(mappedPost.message.includes('FirebaseError'), false);
+  assert.ok(mappedPost.message.includes('प्रोफ़ाइल'));
+
+  const tokenErr = Object.assign(new Error('auth/id-token-expired'), { code: 'unauthenticated' });
+  const mappedAuth = errorHelpers.formatCommunityActionError(tokenErr, 'comment');
+  assert.equal(mappedAuth.kind, 'auth-expired');
+  assert.ok(mappedAuth.message.includes('Google Sign-In'));
+
+  const netErr = Object.assign(new Error('client is offline'), { code: 'unavailable' });
+  const mappedNet = errorHelpers.formatCommunityActionError(netErr, 'load-feed');
+  assert.equal(mappedNet.kind, 'network-failure');
+
+  const cooldown = new errorHelpers.CommunityActionError('cooldown-active', 'कृपया 12 सेकंड प्रतीक्षा करें।', 12);
+  const preserved = errorHelpers.formatCommunityActionError(cooldown, 'create-post');
+  assert.equal(preserved.kind, 'cooldown-active');
+  assert.equal(preserved.waitSeconds, 12);
+});
+
+test('Client 11. UI Copy, Guidelines Card, Tabs Strip Accessibility & Zero Raw Technical Jargon', () => {
+  const workspaceSrc = fs.readFileSync(path.join(ROOT, 'src/components/community/CommunityWorkspace.tsx'), 'utf8');
+  const postModalSrc = fs.readFileSync(path.join(ROOT, 'src/components/community/CommunityPostModal.tsx'), 'utf8');
+  const profileModalSrc = fs.readFileSync(path.join(ROOT, 'src/components/community/CommunityProfileModal.tsx'), 'utf8');
+  const communityCss = fs.readFileSync(path.join(ROOT, 'src/styles/community.css'), 'utf8');
+
+  // No Direct Auto-Publish jargon in public Community UI
+  assert.equal(workspaceSrc.includes('Direct Auto-Publish'), false);
+  assert.equal(postModalSrc.includes('Direct Auto-Publish'), false);
+
+  // Exact Hindi empty state and profile setup copy
+  assert.ok(workspaceSrc.includes('इस श्रेणी में अभी कोई चर्चा उपलब्ध नहीं है।'));
+  assert.ok(workspaceSrc.includes('आप इस विषय पर पहली चर्चा शुरू कर सकते हैं।'));
+  assert.ok(workspaceSrc.includes('कम्युनिटी में भाग लेने के लिए पहले अपनी प्रोफ़ाइल पूरी करें।'));
+  assert.ok(workspaceSrc.includes('प्रोफ़ाइल पूरी करें'));
+
+  // Accessible tabs + guidelines card + profile photo box CSS
+  assert.ok(workspaceSrc.includes('role="tablist"'));
+  assert.ok(workspaceSrc.includes('role="tab"'));
+  assert.ok(workspaceSrc.includes('ArrowRight'));
+  assert.ok(workspaceSrc.includes('community-guidelines-card'));
+  assert.ok(profileModalSrc.includes('community-photo-box'));
+  assert.ok(communityCss.includes('.community-tabs-strip'));
+  assert.ok(communityCss.includes('gap: 10px'));
+  assert.ok(communityCss.includes('flex-wrap: wrap'));
+  assert.ok(communityCss.includes('.community-tab-pill:focus-visible'));
+  assert.ok(communityCss.includes('.community-guidelines-header'));
+});
+

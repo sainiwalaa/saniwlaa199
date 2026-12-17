@@ -46,6 +46,16 @@ export function getMissingFirebaseEnvKeys(): string[] {
   return REQUIRED_ENV_KEYS.filter(key => !readViteEnv(key));
 }
 
+export function getFirebaseStorageBucket(): string {
+  return readViteEnv('VITE_FIREBASE_STORAGE_BUCKET');
+}
+
+export function isFirebaseStorageConfigured(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (!isFirebaseConfigured()) return false;
+  return Boolean(getFirebaseStorageBucket());
+}
+
 export function isFirebaseConfigured(): boolean {
   if (typeof window === 'undefined') return false;
   return getMissingFirebaseEnvKeys().length === 0;

@@ -81,6 +81,31 @@ export function getCategoryMeta(id: CommunityCategoryId) {
   return COMMUNITY_CATEGORIES.find(c => c.id === id) || COMMUNITY_CATEGORIES[4];
 }
 
+export const USERNAME_REGEX = /^[a-z0-9._]{3,30}$/;
+
+export const RESERVED_USERNAMES = new Set([
+  'admin',
+  'administrator',
+  'sainiwalaa',
+  'support',
+  'moderator',
+  'mod',
+  'staff',
+  'official',
+  'post',
+  'posts',
+  'null',
+  'undefined',
+  'system',
+  'root',
+  'api',
+  'community',
+  'deals',
+  'blog',
+  'resources',
+  'sarkari_kaam'
+]);
+
 export function normalizeUsername(raw: string): string {
   return String(raw || '')
     .trim()
@@ -88,45 +113,53 @@ export function normalizeUsername(raw: string): string {
     .toLowerCase();
 }
 
+export function isValidUsernameFormat(raw: string): boolean {
+  const normalized = normalizeUsername(raw);
+  if (!USERNAME_REGEX.test(normalized)) return false;
+  if (normalized.startsWith('.') || normalized.endsWith('.')) return false;
+  if (normalized.includes('..')) return false;
+  return true;
+}
+
 export function validateUsername(raw: string): { valid: boolean; normalized: string; error?: string } {
   const normalized = normalizeUsername(raw);
-  if (normalized.length < 3 || normalized.length > 24) {
+  if (/\s/.test(normalized)) {
     return {
       valid: false,
       normalized,
-      error: 'Username 3 से 24 अक्षरों का होना चाहिए।'
+      error: 'Username में स्पेस (space) की अनुमति नहीं है।'
     };
   }
-  if (!/^[a-z0-9_]{3,24}$/.test(normalized)) {
+  if (normalized.length < 3 || normalized.length > 30) {
     return {
       valid: false,
       normalized,
-      error: 'Username में केवल lowercase letters (a-z), numbers (0-9) और underscore (_) उपयोग करें।'
+      error: 'Username 3 से 30 अक्षरों का होना चाहिए।'
     };
   }
-  const reserved = new Set([
-    'admin',
-    'administrator',
-    'sainiwalaa',
-    'support',
-    'moderator',
-    'mod',
-    'staff',
-    'official',
-    'post',
-    'posts',
-    'null',
-    'undefined',
-    'system',
-    'root',
-    'api',
-    'community',
-    'deals',
-    'blog',
-    'resources',
-    'sarkari_kaam'
-  ]);
-  if (reserved.has(normalized)) {
+  if (normalized.startsWith('.') || normalized.endsWith('.')) {
+    return {
+      valid: false,
+      normalized,
+      error: 'Username की शुरुआत या अंत में dot (.) नहीं हो सकता।'
+    };
+  }
+  if (normalized.includes('..')) {
+    return {
+      valid: false,
+      normalized,
+      error: 'Username में लगातार दो dots (..) की अनुमति नहीं है।'
+    };
+  }
+  if (!USERNAME_REGEX.test(normalized)) {
+    return {
+      valid: false,
+      normalized,
+      error: 'Username में केवल lowercase letters (a-z), numbers (0-9), underscore (_) और dot (.) उपयोग करें।'
+    };
+  }
+  const dotless = normalized.replace(/\./g, '');
+  if (RESERVED_USERNAMES.has(normalized) || RESERVED_USERNAMES.has(dotless)) {
     return {
       valid: false,
       normalized,
@@ -217,10 +250,18 @@ export function validateOptionalHttpsUrl(
   }
 }
 
+const SOCIAL_PLATFORM_LABELS: Record<keyof SocialLinks, string> = {
+  instagram: 'Instagram लिंक',
+  facebook: 'Facebook लिंक',
+  youtube: 'YouTube लिंक',
+  website: 'Website लिंक'
+};
+
 export function validateSocialLinks(links: Partial<SocialLinks>): {
   valid: boolean;
   sanitized: SocialLinks;
   error?: string;
+  fieldErrors: Partial<Record<keyof SocialLinks, string>>;
 } {
   const keys: Array<keyof SocialLinks> = ['instagram', 'facebook', 'youtube', 'website'];
   const sanitized: SocialLinks = {
@@ -229,20 +270,30 @@ export function validateSocialLinks(links: Partial<SocialLinks>): {
     youtube: '',
     website: ''
   };
+  const fieldErrors: Partial<Record<keyof SocialLinks, string>> = {};
+  let firstError: string | undefined;
 
   for (const key of keys) {
     const res = validateOptionalHttpsUrl(links[key] || '', 300);
     if (!res.valid) {
-      return {
-        valid: false,
-        sanitized,
-        error: `${key}: ${res.error}`
-      };
+      const msg = `${SOCIAL_PLATFORM_LABELS[key]}: ${res.error || 'कृपया मान्य https:// URL दर्ज करें।'}`;
+      fieldErrors[key] = res.error || 'कृपया मान्य https:// URL दर्ज करें।';
+      if (!firstError) {
+        firstError = msg;
+      }
+    } else {
+      sanitized[key] = res.url;
     }
-    sanitized[key] = res.url;
   }
 
-  return { valid: true, sanitized };
+  return { valid: !firstError, sanitized, error: firstError, fieldErrors };
+}
+
+export function isProfileComplete(profile?: CommunityUserProfile | null): boolean {
+  if (!profile) return false;
+  const unameOk = validateUsername(profile.username || '').valid;
+  const nameLen = String(profile.displayName || '').trim().length;
+  return unameOk && nameLen >= 2 && nameLen <= 50;
 }
 
 export function hasSocialLinks(profile?: CommunityUserProfile | null): boolean {

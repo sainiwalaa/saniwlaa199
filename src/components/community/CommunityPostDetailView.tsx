@@ -388,7 +388,7 @@ export const CommunityPostDetailView: React.FC<CommunityPostDetailViewProps> = (
 
             {post.status === 'approved' ? (
               currentProfile ? (
-                <form onSubmit={handleSubmitComment} style={{ marginBottom: '18px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <form onSubmit={handleSubmitComment} noValidate style={{ marginBottom: '18px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {replyTo && (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#eff6ff', padding: '7px 12px', borderRadius: '9px', fontSize: '0.8rem' }}>
                       <span>
@@ -459,10 +459,12 @@ export const CommunityPostDetailView: React.FC<CommunityPostDetailViewProps> = (
               ) : (
                 <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '14px', marginBottom: '16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
                   <span style={{ fontSize: '0.86rem', color: '#475569', fontWeight: 600 }}>
-                    कमेंट या Reply करने के लिए Google Sign-In आवश्यक है।
+                    {currentUid
+                      ? 'कम्युनिटी में भाग लेने के लिए पहले अपनी प्रोफ़ाइल पूरी करें।'
+                      : 'कमेंट या Reply करने के लिए Google Sign-In आवश्यक है।'}
                   </span>
                   <button type="button" onClick={onRequireLogin} className="community-primary-btn">
-                    Google Sign-In करें
+                    {currentUid ? 'प्रोफ़ाइल पूरी करें' : 'Google Sign-In करें'}
                   </button>
                 </div>
               )

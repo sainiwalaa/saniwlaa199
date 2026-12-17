@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { validateOptionalHttpsUrl } from '../../utils/communitySafeUtils';
+import React, { useEffect, useState } from 'react';
+import { resolveAvatarFallback } from '../../utils/profilePhotoHelpers';
 
 interface CommunityAvatarProps {
   name: string;
@@ -12,26 +12,37 @@ export const CommunityAvatar: React.FC<CommunityAvatarProps> = ({
   avatarUrl = '',
   size = 40
 }) => {
-  const [imgError, setImgError] = useState(false);
-  const validUrl = validateOptionalHttpsUrl(avatarUrl, 500);
-  const showImage = Boolean(validUrl.valid && validUrl.url && !imgError);
-  const initial = (name.trim().charAt(0) || 'S').toUpperCase();
+  const { primarySrc, fallbackLogoSrc } = resolveAvatarFallback(avatarUrl);
+  const [tier, setTier] = useState<'custom' | 'logo' | 'initial'>(() =>
+    primarySrc ? 'custom' : 'initial'
+  );
 
-  if (showImage) {
+  useEffect(() => {
+    setTier(primarySrc ? 'custom' : 'initial');
+  }, [primarySrc]);
+
+  const initial = (name.trim().charAt(0) || 'S').toUpperCase();
+  const imgSrc = tier === 'custom' ? primarySrc : tier === 'logo' ? fallbackLogoSrc : null;
+
+  if (imgSrc) {
     return (
       <img
-        src={validUrl.url}
+        src={imgSrc}
         alt={`${name} profile avatar`}
         width={size}
         height={size}
         loading="lazy"
-        onError={() => setImgError(true)}
+        referrerPolicy="no-referrer"
+        onError={() => {
+          setTier((prev) => (prev === 'custom' ? 'logo' : 'initial'));
+        }}
         style={{
           width: `${size}px`,
           height: `${size}px`,
           borderRadius: '50%',
           objectFit: 'cover',
           flexShrink: 0,
+          backgroundColor: '#0f172a',
           border: '2px solid #fde68a'
         }}
       />

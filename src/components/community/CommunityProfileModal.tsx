@@ -1,11 +1,28 @@
-import React, { useState } from 'react';
-import { X, Save } from 'lucide-react';
-import { CommunityUserProfile } from '../../types/community';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  CheckCircle2,
+  Loader2,
+  RotateCcw,
+  Save,
+  Upload,
+  X
+} from 'lucide-react';
+import { CommunityUserProfile, SocialLinks } from '../../types/community';
+import {
+  checkUsernameAvailability,
   createUserProfileAtomic,
-  updateMyUserProfile
+  updateMyUserProfile,
+  uploadMyProfilePhoto
 } from '../../services/communityService';
-import { normalizeUsername } from '../../utils/communitySafeUtils';
+import { isFirebaseStorageConfigured } from '../../services/firebaseClient';
+import {
+  normalizeUsername,
+  validateOptionalHttpsUrl,
+  validateSocialLinks,
+  validateUsername
+} from '../../utils/communitySafeUtils';
+import { OFFICIAL_FALLBACK_AVATAR_PATH } from '../../utils/profilePhotoHelpers';
+import { CommunityAvatar } from './CommunityAvatar';
 
 interface CommunityProfileModalProps {
   uid: string;
@@ -25,6 +42,18 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
   onSaved
 }) => {
   const isNew = !existingProfile;
+  const storageConfigured = isFirebaseStorageConfigured();
+
+  const safeGoogleAvatar = useMemo(() => {
+    const res = validateOptionalHttpsUrl(defaultAvatarUrl || '', 500);
+    return res.valid ? res.url : '';
+  }, [defaultAvatarUrl]);
+
+  const initialAvatar = useMemo(() => {
+    const existing = validateOptionalHttpsUrl(existingProfile?.avatarUrl || '', 500);
+    if (existing.valid && existing.url) return existing.url;
+    return isNew ? safeGoogleAvatar : '';
+  }, [existingProfile?.avatarUrl, isNew, safeGoogleAvatar]);
 
   const [username, setUsername] = useState(existingProfile?.username || '');
   const [displayName, setDisplayName] = useState(
@@ -32,28 +61,171 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
   );
   const [bio, setBio] = useState(existingProfile?.bio || '');
   const [city, setCity] = useState(existingProfile?.city || '');
-  const [avatarUrl, setAvatarUrl] = useState(
-    existingProfile?.avatarUrl || defaultAvatarUrl || ''
-  );
+  const [avatarUrl, setAvatarUrl] = useState(initialAvatar);
+
   const [instagram, setInstagram] = useState(existingProfile?.socialLinks.instagram || '');
   const [facebook, setFacebook] = useState(existingProfile?.socialLinks.facebook || '');
   const [youtube, setYoutube] = useState(existingProfile?.socialLinks.youtube || '');
   const [website, setWebsite] = useState(existingProfile?.socialLinks.website || '');
+
+  const [usernameCheckState, setUsernameCheckState] = useState<{
+    checking: boolean;
+    available: boolean | null;
+    message: string | null;
+  }>({ checking: false, available: null, message: null });
+
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [uploadPercent, setUploadPercent] = useState(0);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const uploadAbortRef = useRef<AbortController | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [isSaving, setIsSaving] = useState(false);
+  const [touchedSubmit, setTouchedSubmit] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      uploadAbortRef.current?.abort();
+    };
+  }, []);
+
+  const usernameValidation = useMemo(() => validateUsername(username), [username]);
+
+  const socialLinksObj: SocialLinks = useMemo(
+    () => ({
+      instagram: instagram.trim(),
+      facebook: facebook.trim(),
+      youtube: youtube.trim(),
+      website: website.trim()
+    }),
+    [instagram, facebook, youtube, website]
+  );
+
+  const socialValidation = useMemo(
+    () => validateSocialLinks(socialLinksObj),
+    [socialLinksObj]
+  );
+
+  const cleanDisplayNameLen = displayName.trim().length;
+  const displayNameError =
+    touchedSubmit && (cleanDisplayNameLen < 2 || cleanDisplayNameLen > 50)
+      ? 'Display Name 2 से 50 अक्षरों का होना चाहिए।'
+      : null;
+
+  // Debounced live username availability check during profile creation
+  useEffect(() => {
+    if (!isNew) return;
+    const raw = username.trim();
+    if (!raw) {
+      setUsernameCheckState({ checking: false, available: null, message: null });
+      return;
+    }
+    if (!usernameValidation.valid) {
+      setUsernameCheckState({
+        checking: false,
+        available: false,
+        message: usernameValidation.error || 'अमान्य Username'
+      });
+      return;
+    }
+
+    let cancelled = false;
+    setUsernameCheckState({ checking: true, available: null, message: null });
+
+    const timer = window.setTimeout(async () => {
+      const res = await checkUsernameAvailability(raw);
+      if (cancelled) return;
+      if (!res.valid) {
+        setUsernameCheckState({
+          checking: false,
+          available: false,
+          message: res.error || 'अमान्य Username'
+        });
+      } else if (res.available === true) {
+        setUsernameCheckState({
+          checking: false,
+          available: true,
+          message: `@${res.normalized} उपलब्ध है`
+        });
+      } else if (res.available === false) {
+        setUsernameCheckState({
+          checking: false,
+          available: false,
+          message: res.error || `@${res.normalized} पहले से उपयोग में है।`
+        });
+      } else {
+        setUsernameCheckState({
+          checking: false,
+          available: null,
+          message: null
+        });
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isNew, username, usernameValidation.valid, usernameValidation.error]);
+
+  const handlePhotoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setPhotoError(null);
+    setUploadingPhoto(true);
+    setUploadPercent(0);
+    uploadAbortRef.current?.abort();
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
+
+    try {
+      const downloadUrl = await uploadMyProfilePhoto(
+        uid,
+        file,
+        (pct) => setUploadPercent(pct),
+        controller.signal
+      );
+      setAvatarUrl(downloadUrl);
+    } catch (err) {
+      setPhotoError(
+        err instanceof Error
+          ? err.message
+          : 'फ़ोटो अपलोड नहीं हो सकी। कृपया बाद में पुनः प्रयास करें।'
+      );
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving || uploadingPhoto) return;
+
+    setTouchedSubmit(true);
     setError(null);
+
+    if (isNew && !usernameValidation.valid) {
+      setError(usernameValidation.error || 'कृपया मान्य @Username दर्ज करें।');
+      return;
+    }
+    if (isNew && usernameCheckState.available === false) {
+      setError(usernameCheckState.message || 'यह Username पहले से किसी सदस्य के पास है।');
+      return;
+    }
+    if (cleanDisplayNameLen < 2 || cleanDisplayNameLen > 50) {
+      setError('Display Name 2 से 50 अक्षरों का होना चाहिए।');
+      return;
+    }
+    if (!socialValidation.valid) {
+      setError(socialValidation.error || 'कृपया मान्य https:// Social Link दर्ज करें।');
+      return;
+    }
+
     setIsSaving(true);
     try {
-      const socialLinks = {
-        instagram: instagram.trim(),
-        facebook: facebook.trim(),
-        youtube: youtube.trim(),
-        website: website.trim()
-      };
-
       if (isNew) {
         const created = await createUserProfileAtomic({
           uid,
@@ -62,7 +234,7 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
           bio,
           city,
           avatarUrl,
-          socialLinks
+          socialLinks: socialValidation.sanitized
         });
         onSaved(created);
       } else {
@@ -71,7 +243,7 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
           bio,
           city,
           avatarUrl,
-          socialLinks
+          socialLinks: socialValidation.sanitized
         });
         onSaved({
           ...existingProfile,
@@ -94,42 +266,44 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
       aria-label={isNew ? 'Create community profile' : 'Edit community profile'}
     >
       <div className="community-modal-dialog">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: '12px'
+          }}
+        >
           <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
-            {isNew ? 'अपनी @Username प्रोफ़ाइल बनाएं' : 'प्रोफ़ाइल संपादित करें'}
+            {isNew ? 'अपनी @Username प्रोफ़ाइल पूरी करें' : 'प्रोफ़ाइल संपादित करें'}
           </h2>
-          {!isNew && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close profile editor"
-              className="community-touch-icon-btn"
-            >
-              <X size={20} />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close profile editor"
+            className="community-touch-icon-btn"
+          >
+            <X size={20} />
+          </button>
         </div>
 
         {error && (
-          <div
-            style={{
-              backgroundColor: '#fee2e2',
-              color: '#991b1b',
-              borderRadius: '10px',
-              padding: '9px 12px',
-              fontSize: '0.84rem',
-              fontWeight: 600,
-              marginBottom: '12px'
-            }}
-          >
+          <div className="community-composer-error" role="alert">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '11px' }}>
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+        >
           <div>
             <label htmlFor="comm-prof-username" className="community-field-label">
-              Unique @Username {isNew ? '(a-z, 0-9, _ — बाद में बदला नहीं जाएगा)' : '(स्थायी)'}
+              Unique @Username{' '}
+              {isNew
+                ? '(a-z, 0-9, _ और . — 3 से 30 अक्षर, बाद में बदला नहीं जाएगा)'
+                : '(स्थायी)'}
             </label>
             <input
               id="comm-prof-username"
@@ -137,10 +311,37 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
               required
               disabled={!isNew}
               className="community-input"
-              placeholder="rahul_jaipur"
+              placeholder="rahul.jaipur"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
             />
+            {isNew && username.trim() && (
+              <div
+                className={`community-inline-feedback ${
+                  usernameCheckState.checking
+                    ? 'neutral'
+                    : usernameCheckState.available === true
+                      ? 'success'
+                      : usernameCheckState.available === false
+                        ? 'error'
+                        : 'neutral'
+                }`}
+              >
+                {usernameCheckState.checking ? (
+                  <>
+                    <Loader2 size={13} className="comm-spin" />
+                    <span>उपलब्धता जाँची जा रही है...</span>
+                  </>
+                ) : usernameCheckState.available === true ? (
+                  <>
+                    <CheckCircle2 size={13} />
+                    <span>{usernameCheckState.message}</span>
+                  </>
+                ) : usernameCheckState.message ? (
+                  <span>{usernameCheckState.message}</span>
+                ) : null}
+              </div>
+            )}
           </div>
 
           <div>
@@ -154,92 +355,198 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
               minLength={2}
               maxLength={50}
               className="community-input"
+              placeholder="उदा: राहुल शर्मा"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
             />
+            {displayNameError && <p className="community-field-error">{displayNameError}</p>}
           </div>
 
-          <div>
-            <label htmlFor="comm-prof-city" className="community-field-label">
-              शहर / राज्य (City)
-            </label>
-            <input
-              id="comm-prof-city"
-              type="text"
-              maxLength={60}
-              className="community-input"
-              placeholder="उदा: Jaipur, Rajasthan"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-            />
+          <div className="community-composer-row-2">
+            <div>
+              <label htmlFor="comm-prof-city" className="community-field-label">
+                शहर / राज्य (वैकल्पिक)
+              </label>
+              <input
+                id="comm-prof-city"
+                type="text"
+                maxLength={60}
+                className="community-input"
+                placeholder="उदा: Jaipur, Rajasthan"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <span className="community-field-label">प्रोफ़ाइल फोटो (वैकल्पिक)</span>
+              <div className="community-photo-box">
+                <CommunityAvatar
+                  name={displayName || defaultDisplayName || 'S'}
+                  avatarUrl={avatarUrl || OFFICIAL_FALLBACK_AVATAR_PATH}
+                  size={48}
+                />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  {storageConfigured ? (
+                    <>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={handlePhotoFileChange}
+                        style={{ display: 'none' }}
+                      />
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                        <button
+                          type="button"
+                          disabled={uploadingPhoto}
+                          onClick={() => fileInputRef.current?.click()}
+                          className="community-secondary-btn"
+                          style={{ minHeight: '38px', padding: '6px 11px', fontSize: '0.78rem' }}
+                        >
+                          {uploadingPhoto ? (
+                            <Loader2 size={14} className="comm-spin" />
+                          ) : (
+                            <Upload size={14} />
+                          )}
+                          <span>
+                            {uploadingPhoto
+                              ? `अपलोड ${uploadPercent}%`
+                              : 'फ़ोटो अपलोड करें'}
+                          </span>
+                        </button>
+                        {avatarUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setAvatarUrl('')}
+                            className="community-secondary-btn"
+                            style={{ minHeight: '38px', padding: '6px 10px', fontSize: '0.76rem' }}
+                          >
+                            <RotateCcw size={13} />
+                            <span>डिफ़ॉल्ट रखें</span>
+                          </button>
+                        )}
+                      </div>
+                      <p style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '4px' }}>
+                        केवल JPG, PNG या WebP (अधिकतम 2 MB)
+                      </p>
+                    </>
+                  ) : (
+                    <div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '4px' }}>
+                        {safeGoogleAvatar && avatarUrl !== safeGoogleAvatar && (
+                          <button
+                            type="button"
+                            onClick={() => setAvatarUrl(safeGoogleAvatar)}
+                            className="community-secondary-btn"
+                            style={{ minHeight: '38px', padding: '5px 10px', fontSize: '0.76rem' }}
+                          >
+                            Google फ़ोटो उपयोग करें
+                          </button>
+                        )}
+                        {avatarUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setAvatarUrl('')}
+                            className="community-secondary-btn"
+                            style={{ minHeight: '38px', padding: '5px 10px', fontSize: '0.76rem' }}
+                          >
+                            डिफ़ॉल्ट अवतार रखें
+                          </button>
+                        )}
+                      </div>
+                      <p style={{ fontSize: '0.73rem', color: '#475569', lineHeight: 1.45 }}>
+                        फ़ोटो अपलोड अभी उपलब्ध नहीं है — Firebase Storage कॉन्फ़िगरेशन प्रतीक्षारत है। अभी सुरक्षित Google/डिफ़ॉल्ट अवतार लागू रहेगा।
+                      </p>
+                    </div>
+                  )}
+                  {photoError && <p className="community-field-error">{photoError}</p>}
+                </div>
+              </div>
+            </div>
           </div>
 
           <div>
             <label htmlFor="comm-prof-bio" className="community-field-label">
-              Bio (अधिकतम 280 अक्षर)
+              Bio (वैकल्पिक — अधिकतम 280 अक्षर)
             </label>
             <textarea
               id="comm-prof-bio"
               rows={3}
               maxLength={280}
               className="community-textarea"
-              placeholder="अपने बारे में या अपने विषय लिखें..."
+              placeholder="अपने बारे में या अपने पसंदीदा विषय लिखें..."
               value={bio}
               onChange={(e) => setBio(e.target.value)}
             />
           </div>
 
-          <div>
-            <label htmlFor="comm-prof-avatar" className="community-field-label">
-              Profile Photo URL (https:// वैकल्पिक)
-            </label>
-            <input
-              id="comm-prof-avatar"
-              type="url"
-              className="community-input"
-              placeholder="https://..."
-              value={avatarUrl}
-              onChange={(e) => setAvatarUrl(e.target.value)}
-            />
-          </div>
-
           <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '10px' }}>
-            <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', marginBottom: '8px' }}>
-              Social Links (केवल सुरक्षित https:// लिंक — वैकल्पिक)
+            <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', marginBottom: '4px' }}>
+              Social Links (वैकल्पिक — आप इन्हें खाली छोड़ सकते हैं या 1+ सुरक्षित https:// लिंक जोड़ सकते हैं)
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '9px' }}>
-              <input
-                type="url"
-                className="community-input"
-                placeholder="https://instagram.com/..."
-                aria-label="Instagram URL"
-                value={instagram}
-                onChange={(e) => setInstagram(e.target.value)}
-              />
-              <input
-                type="url"
-                className="community-input"
-                placeholder="https://facebook.com/..."
-                aria-label="Facebook URL"
-                value={facebook}
-                onChange={(e) => setFacebook(e.target.value)}
-              />
-              <input
-                type="url"
-                className="community-input"
-                placeholder="https://youtube.com/@..."
-                aria-label="YouTube URL"
-                value={youtube}
-                onChange={(e) => setYoutube(e.target.value)}
-              />
-              <input
-                type="url"
-                className="community-input"
-                placeholder="https://yourwebsite.com"
-                aria-label="Website URL"
-                value={website}
-                onChange={(e) => setWebsite(e.target.value)}
-              />
+            <p style={{ fontSize: '0.74rem', color: '#64748b', marginBottom: '8px' }}>
+              Social Links भरना आवश्यक नहीं है; जोड़ने पर केवल मान्य <code>https://</code> लिंक ही स्वीकार किए जाएंगे।
+            </p>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                gap: '9px'
+              }}
+            >
+              <div>
+                <input
+                  type="url"
+                  className="community-input"
+                  placeholder="Instagram: https://instagram.com/..."
+                  aria-label="Instagram URL"
+                  value={instagram}
+                  onChange={(e) => setInstagram(e.target.value)}
+                />
+                {socialValidation.fieldErrors.instagram && (
+                  <p className="community-field-error">{socialValidation.fieldErrors.instagram}</p>
+                )}
+              </div>
+              <div>
+                <input
+                  type="url"
+                  className="community-input"
+                  placeholder="Facebook: https://facebook.com/..."
+                  aria-label="Facebook URL"
+                  value={facebook}
+                  onChange={(e) => setFacebook(e.target.value)}
+                />
+                {socialValidation.fieldErrors.facebook && (
+                  <p className="community-field-error">{socialValidation.fieldErrors.facebook}</p>
+                )}
+              </div>
+              <div>
+                <input
+                  type="url"
+                  className="community-input"
+                  placeholder="YouTube: https://youtube.com/@..."
+                  aria-label="YouTube URL"
+                  value={youtube}
+                  onChange={(e) => setYoutube(e.target.value)}
+                />
+                {socialValidation.fieldErrors.youtube && (
+                  <p className="community-field-error">{socialValidation.fieldErrors.youtube}</p>
+                )}
+              </div>
+              <div>
+                <input
+                  type="url"
+                  className="community-input"
+                  placeholder="Website: https://yourwebsite.com"
+                  aria-label="Website URL"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                />
+                {socialValidation.fieldErrors.website && (
+                  <p className="community-field-error">{socialValidation.fieldErrors.website}</p>
+                )}
+              </div>
             </div>
           </div>
 
@@ -247,7 +554,11 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
             <button type="button" onClick={onClose} className="community-secondary-btn">
               बंद करें
             </button>
-            <button type="submit" disabled={isSaving} className="community-primary-btn">
+            <button
+              type="submit"
+              disabled={isSaving || uploadingPhoto}
+              className="community-primary-btn"
+            >
               <Save size={15} />
               <span>{isSaving ? 'सेव हो रहा है...' : 'प्रोफ़ाइल सेव करें'}</span>
             </button>

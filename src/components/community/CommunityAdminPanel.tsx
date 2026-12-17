@@ -81,21 +81,32 @@ export const CommunityAdminPanel: React.FC<CommunityAdminPanelProps> = ({
                   borderRadius: '10px'
                 }}
               >
-                <div>
+                <div style={{ minWidth: 0, flex: 1 }}>
                   <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a' }}>
                     {rep.targetType.toUpperCase()} &bull; {rep.targetId}
                   </div>
                   <div style={{ fontSize: '0.8rem', color: '#475569' }}>{rep.reason}</div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onResolveReport(rep.id)}
-                  className="community-icon-btn"
-                  style={{ backgroundColor: '#dcfce7', borderColor: '#86efac', color: '#166534' }}
-                >
-                  <CheckCircle2 size={14} />
-                  <span>Resolve</span>
-                </button>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                  {rep.targetType === 'post' && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenPost(rep.targetId)}
+                      className="community-icon-btn"
+                    >
+                      <span>पोस्ट खोलें</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onResolveReport(rep.id)}
+                    className="community-icon-btn"
+                    style={{ backgroundColor: '#dcfce7', borderColor: '#86efac', color: '#166534' }}
+                  >
+                    <CheckCircle2 size={14} />
+                    <span>Resolve</span>
+                  </button>
+                </div>
               </div>
             ))}
           </div>
