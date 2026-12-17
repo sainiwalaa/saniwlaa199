@@ -36,6 +36,7 @@ interface CommunityPostDetailViewProps {
   onRequireLogin: () => void;
   onEditPost?: (post: CommunityPost) => void;
   onReportItem: (targetType: 'post' | 'comment', targetId: string) => void;
+  refreshNonce?: number;
   onPostLoadedForSeo: (
     post: CommunityPost | null,
     isLoading: boolean,
@@ -53,6 +54,7 @@ export const CommunityPostDetailView: React.FC<CommunityPostDetailViewProps> = (
   onRequireLogin,
   onEditPost,
   onReportItem,
+  refreshNonce = 0,
   onPostLoadedForSeo
 }) => {
   const [post, setPost] = useState<CommunityPost | null>(null);
@@ -114,7 +116,7 @@ export const CommunityPostDetailView: React.FC<CommunityPostDetailViewProps> = (
   useEffect(() => {
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [postId, currentUid]);
+  }, [postId, currentUid, refreshNonce]);
 
   const handleLike = async () => {
     if (!currentUid) {

@@ -869,12 +869,14 @@ export const App: React.FC<AppProps> = ({
     initialPathname ?? (typeof window !== 'undefined' ? window.location.pathname : '/');
   const [route, setRoute] = useState<AppRoute>(() => parseRouteFromPathname(resolvedInitialPath));
 
-  // Track internal SPA navigation depth so Blog Back button uses browser history when prior page exists
+  // Track internal SPA navigation depth & popstate so browser Back never auto-redirects back forward
   const inAppHistoryRef = useRef<number>(0);
+  const wasPopStateRef = useRef<boolean>(false);
 
   useEffect(() => {
     const handlePopState = () => {
       inAppHistoryRef.current = Math.max(0, inAppHistoryRef.current - 1);
+      wasPopStateRef.current = true;
       setRoute(parseRouteFromPathname(window.location.pathname));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
@@ -937,6 +939,7 @@ export const App: React.FC<AppProps> = ({
   };
 
   const navigateToCommunityHub = () => {
+    wasPopStateRef.current = false;
     inAppHistoryRef.current += 1;
     navigateToPath(getCommunityPath());
     setRoute({ type: 'community', subRoute: { kind: 'hub' } });
@@ -944,6 +947,7 @@ export const App: React.FC<AppProps> = ({
   };
 
   const navigateToCommunityProfile = (username: string) => {
+    wasPopStateRef.current = false;
     const clean = username.trim().replace(/^@+/, '').toLowerCase();
     inAppHistoryRef.current += 1;
     navigateToPath(getCommunityProfilePath(clean));
@@ -952,10 +956,19 @@ export const App: React.FC<AppProps> = ({
   };
 
   const navigateToCommunityPost = (postId: string) => {
+    wasPopStateRef.current = false;
     inAppHistoryRef.current += 1;
     navigateToPath(getCommunityPostPath(postId));
     setRoute({ type: 'community', subRoute: { kind: 'post', postId } });
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleRestoreCommunitySubPath = (path: string) => {
+    const parsed = parseRouteFromPathname(path);
+    if (parsed.type === 'community' && parsed.subRoute.kind !== 'hub') {
+      navigateToPath(path, true);
+      setRoute(parsed);
+    }
   };
 
   const handleBlogBack = () => {
@@ -1045,6 +1058,8 @@ export const App: React.FC<AppProps> = ({
       <Suspense fallback={blogFallback}>
         <CommunityWorkspace
           subRoute={route.subRoute}
+          allowSubPathRestore={!wasPopStateRef.current && inAppHistoryRef.current > 0}
+          onRestoreSubPath={handleRestoreCommunitySubPath}
           onGoHomeDeals={navigateToDealsHome}
           onOpenResources={navigateToResources}
           onOpenSarkariKaam={navigateToSarkariKaam}

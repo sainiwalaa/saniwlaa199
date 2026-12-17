@@ -33,6 +33,7 @@ interface CommunityProfileViewProps {
   onEditOwnProfile: () => void;
   onEditPost?: (post: CommunityPost) => void;
   onRequireLogin: () => void;
+  refreshNonce?: number;
   onProfileLoadedForSeo: (
     profile: CommunityUserProfile | null,
     approvedPostsCount: number,
@@ -51,6 +52,7 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
   onEditOwnProfile,
   onEditPost,
   onRequireLogin,
+  refreshNonce = 0,
   onProfileLoadedForSeo
 }) => {
   const [profile, setProfile] = useState<CommunityUserProfile | null>(null);
@@ -114,7 +116,7 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [username, currentUid]);
+  }, [username, currentUid, refreshNonce]);
 
   const handleToggleFollow = async () => {
     if (!profile) return;

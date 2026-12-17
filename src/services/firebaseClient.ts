@@ -1,5 +1,15 @@
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
-import { getAuth, connectAuthEmulator, Auth } from 'firebase/auth';
+import {
+  Auth,
+  UserCredential,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  connectAuthEmulator,
+  getAuth,
+  getRedirectResult,
+  indexedDBLocalPersistence,
+  setPersistence
+} from 'firebase/auth';
 import { getFirestore, connectFirestoreEmulator, Firestore } from 'firebase/firestore';
 
 interface FirebaseEnvConfig {
@@ -73,6 +83,48 @@ let cachedApp: FirebaseApp | null = null;
 let cachedAuth: Auth | null = null;
 let cachedDb: Firestore | null = null;
 let emulatorConnected = false;
+let persistencePromise: Promise<void> | null = null;
+let redirectResultPromise: Promise<UserCredential | null> | null = null;
+
+export async function ensureFirebaseAuthPersistence(authInstance?: Auth | null): Promise<void> {
+  const auth = authInstance ?? getFirebaseAuthInstance();
+  if (!auth || typeof window === 'undefined') return;
+  if (persistencePromise) return persistencePromise;
+
+  persistencePromise = (async () => {
+    try {
+      await setPersistence(auth, browserLocalPersistence);
+    } catch {
+      try {
+        await setPersistence(auth, indexedDBLocalPersistence);
+      } catch {
+        try {
+          await setPersistence(auth, browserSessionPersistence);
+        } catch {
+          // Safe noop if browser privacy mode blocks all storage backends
+        }
+      }
+    }
+  })();
+
+  return persistencePromise;
+}
+
+export async function consumeGoogleRedirectResult(authInstance?: Auth | null): Promise<UserCredential | null> {
+  const auth = authInstance ?? getFirebaseAuthInstance();
+  if (!auth || typeof window === 'undefined') return null;
+  if (!redirectResultPromise) {
+    redirectResultPromise = (async () => {
+      await ensureFirebaseAuthPersistence(auth);
+      return getRedirectResult(auth);
+    })();
+  }
+  return redirectResultPromise;
+}
+
+export function resetGoogleRedirectResultCache(): void {
+  redirectResultPromise = null;
+}
 
 export function getFirebaseAppInstance(): FirebaseApp | null {
   if (typeof window === 'undefined') return null;
@@ -93,6 +145,7 @@ export function getFirebaseAuthInstance(): Auth | null {
     if (isFirebaseEmulatorMode() && !emulatorConnected) {
       connectAuthEmulator(cachedAuth, 'http://127.0.0.1:9099', { disableWarnings: true });
     }
+    void ensureFirebaseAuthPersistence(cachedAuth);
   }
   return cachedAuth;
 }

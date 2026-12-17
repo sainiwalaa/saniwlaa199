@@ -136,6 +136,39 @@ export function validateUsername(raw: string): { valid: boolean; normalized: str
   return { valid: true, normalized };
 }
 
+export function validateOptionalHttpsImageUrls(
+  rawUrls: string[],
+  maxItems = 2,
+  maxLength = 500
+): { valid: boolean; urls: string[]; error?: string } {
+  const cleaned = (Array.isArray(rawUrls) ? rawUrls : [])
+    .map(u => String(u || '').trim())
+    .filter(Boolean);
+
+  if (cleaned.length > maxItems) {
+    return {
+      valid: false,
+      urls: [],
+      error: `अधिकतम ${maxItems} सुरक्षित https:// इमेज URL की ही अनुमति है।`
+    };
+  }
+
+  const verified: string[] = [];
+  for (const item of cleaned) {
+    const res = validateOptionalHttpsUrl(item, maxLength);
+    if (!res.valid || !res.url) {
+      return {
+        valid: false,
+        urls: [],
+        error: `Image URL: ${res.error || 'अमान्य https:// URL'}`
+      };
+    }
+    verified.push(res.url);
+  }
+
+  return { valid: true, urls: verified };
+}
+
 export function validateOptionalHttpsUrl(
   raw: string,
   maxLength = 300

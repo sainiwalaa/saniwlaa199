@@ -21,6 +21,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   where,
   writeBatch
@@ -133,11 +134,13 @@ test('2. Unauthenticated Write Denied across all collections', async () => {
   await assertFails(setDoc(doc(guestDb, 'admins', 'guest1'), { role: 'admin' }));
 });
 
-test('3. Post Create: Pending + serverTimestamp allowed; direct Approved, future timestamp & bad tags denied', async () => {
+test('3. Direct Auto-Publish (Approved + userRateLimits batch allowed); Pending/Bypass/Unprofiled/Spam denied', async () => {
   await seedUser('user_a', 'rahul_s', 'Rahul S');
   const db = testEnv.authenticatedContext('user_a').firestore();
+  const guestDb = testEnv.unauthenticatedContext().firestore();
+  const noProfileDb = testEnv.authenticatedContext('user_noprofile').firestore();
 
-  const validPending = {
+  const validApproved = {
     authorUid: 'user_a',
     authorUsername: 'rahul_s',
     authorDisplayName: 'Rahul S',
@@ -149,18 +152,87 @@ test('3. Post Create: Pending + serverTimestamp allowed; direct Approved, future
     textColor: 'navy',
     externalLink: 'https://ssc.gov.in',
     externalLinkLabel: 'SSC Official',
+    imageUrls: ['https://example.com/ssc-guide.jpg'],
     tags: ['ssc', 'sarkari'],
     likesCount: 0,
-    status: 'pending',
+    status: 'approved',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp()
   };
 
-  await assertSucceeds(setDoc(doc(db, 'communityPosts', 'post_new_1'), validPending));
-  await assertFails(setDoc(doc(db, 'communityPosts', 'post_bypass'), { ...validPending, status: 'approved' }));
-  await assertFails(setDoc(doc(db, 'communityPosts', 'post_future_ts'), { ...validPending, createdAt: 9999999999999 }));
-  await assertFails(setDoc(doc(db, 'communityPosts', 'post_bad_likes'), { ...validPending, likesCount: 50 }));
-  await assertFails(setDoc(doc(db, 'communityPosts', 'post_bad_tags'), { ...validPending, tags: [12345] }));
+  // Creating without atomic userRateLimits/{uid} write MUST FAIL
+  await assertFails(setDoc(doc(db, 'communityPosts', 'post_no_ratelimit'), validApproved));
+
+  // Direct status: 'pending' or 'rejected' on create MUST FAIL even with batch
+  for (const badStatus of ['pending', 'rejected']) {
+    const bBadStatus = writeBatch(db);
+    bBadStatus.set(doc(db, 'userRateLimits', 'user_a'), {
+      uid: 'user_a',
+      lastPostAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+    bBadStatus.set(doc(db, 'communityPosts', `post_bad_${badStatus}`), {
+      ...validApproved,
+      status: badStatus
+    });
+    await assertFails(bBadStatus.commit());
+  }
+
+  // Guest & user without completed profile cannot create posts
+  await assertFails(setDoc(doc(guestDb, 'communityPosts', 'post_guest'), validApproved));
+  const noProfileBatch = writeBatch(noProfileDb);
+  noProfileBatch.set(doc(noProfileDb, 'userRateLimits', 'user_noprofile'), {
+    uid: 'user_noprofile',
+    lastPostAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  noProfileBatch.set(doc(noProfileDb, 'communityPosts', 'post_noprofile'), {
+    ...validApproved,
+    authorUid: 'user_noprofile'
+  });
+  await assertFails(noProfileBatch.commit());
+
+  // Impersonating another author or setting moderation metadata on create DENIED
+  const impBatch = writeBatch(db);
+  impBatch.set(doc(db, 'userRateLimits', 'user_a'), {
+    uid: 'user_a',
+    lastPostAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  impBatch.set(doc(db, 'communityPosts', 'post_imp'), {
+    ...validApproved,
+    authorDisplayName: 'Admin Fake'
+  });
+  await assertFails(impBatch.commit());
+
+  // Bad timestamps, likesCount != 0, bad tags DENIED even in batch
+  for (const [id, override] of [
+    ['post_future_ts', { createdAt: 9999999999999 }],
+    ['post_bad_likes', { likesCount: 50 }],
+    ['post_bad_tags', { tags: [12345] }]
+  ]) {
+    const bBad = writeBatch(db);
+    bBad.set(doc(db, 'userRateLimits', 'user_a'), {
+      uid: 'user_a',
+      lastPostAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+    bBad.set(doc(db, 'communityPosts', id), { ...validApproved, ...override });
+    await assertFails(bBad.commit());
+  }
+
+  // Valid member atomic batch (userRateLimits + approved post) SUCCEEDS and is immediately public
+  const okBatch = writeBatch(db);
+  okBatch.set(doc(db, 'userRateLimits', 'user_a'), {
+    uid: 'user_a',
+    lastPostAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  okBatch.set(doc(db, 'communityPosts', 'post_new_1'), validApproved);
+  await assertSucceeds(okBatch.commit());
+
+  const publicRead = await assertSucceeds(getDoc(doc(guestDb, 'communityPosts', 'post_new_1')));
+  assert.equal(publicRead.data()?.status, 'approved');
 });
 
 test('4 & 5. Pending Post Public Read Denied, Approved Post Public Read Allowed', async () => {
@@ -178,10 +250,15 @@ test('4 & 5. Pending Post Public Read Denied, Approved Post Public Read Allowed'
   await assertSucceeds(getDoc(doc(guestDb, 'communityPosts', 'post_approved')));
 });
 
-test('6. Unauthorized Edit/Delete Denied, Self-Approval Denied, & Post-Approval Tampering Forces Re-Pending', async () => {
+test('6. Unauthorized Edit/Delete Denied, Self-Approval Denied, & Author Edits Preserve Status', async () => {
   await seedUser('user_a', 'author_a', 'Author A');
   await seedUser('user_b', 'other_b', 'Other B');
   await seedPost('post_pending_edit', 'user_a', 'author_a', 'pending');
+  await seedPost('post_rejected_edit', 'user_a', 'author_a', 'rejected', {
+    moderatedBy: 'admin_1',
+    moderatedAt: 1500,
+    moderationNote: 'Off-topic'
+  });
   await seedPost('post_approved_edit', 'user_a', 'author_a', 'approved', {
     moderatedBy: 'admin_1',
     moderatedAt: 2000,
@@ -195,11 +272,22 @@ test('6. Unauthorized Edit/Delete Denied, Self-Approval Denied, & Post-Approval 
   await assertFails(updateDoc(doc(otherDb, 'communityPosts', 'post_pending_edit'), { title: 'Hacked Title', updatedAt: serverTimestamp() }));
   await assertFails(deleteDoc(doc(otherDb, 'communityPosts', 'post_pending_edit')));
 
-  // Author cannot self-approve or inject arbitrary extra field
-  await assertFails(updateDoc(doc(authorDb, 'communityPosts', 'post_pending_edit'), { status: 'approved', updatedAt: serverTimestamp() }));
+  // Author CANNOT self-approve a pending or rejected post, or inject arbitrary extra fields
+  await assertFails(updateDoc(doc(authorDb, 'communityPosts', 'post_pending_edit'), {
+    authorDisplayName: 'Author A',
+    authorAvatarUrl: 'https://example.com/avatar.png',
+    status: 'approved',
+    updatedAt: serverTimestamp()
+  }));
+  await assertFails(updateDoc(doc(authorDb, 'communityPosts', 'post_rejected_edit'), {
+    authorDisplayName: 'Author A',
+    authorAvatarUrl: 'https://example.com/avatar.png',
+    status: 'approved',
+    updatedAt: serverTimestamp()
+  }));
   await assertFails(updateDoc(doc(authorDb, 'communityPosts', 'post_pending_edit'), { injectedField: true, updatedAt: serverTimestamp() }));
 
-  // Author can edit pending post with serverTimestamp()
+  // Author can edit pending post while keeping status 'pending'
   await assertSucceeds(updateDoc(doc(authorDb, 'communityPosts', 'post_pending_edit'), {
     authorDisplayName: 'Author A',
     authorAvatarUrl: 'https://example.com/avatar.png',
@@ -207,19 +295,25 @@ test('6. Unauthorized Edit/Delete Denied, Self-Approval Denied, & Post-Approval 
     updatedAt: serverTimestamp()
   }));
 
-  // CRITICAL: Author editing an APPROVED post WITHOUT resetting status to pending MUST FAIL!
-  await assertFails(updateDoc(doc(authorDb, 'communityPosts', 'post_approved_edit'), {
-    authorDisplayName: 'Author A',
-    authorAvatarUrl: 'https://example.com/avatar.png',
-    title: 'Sneaky Phishing Update',
-    updatedAt: serverTimestamp()
-  }));
-
-  // Author editing an APPROVED post while explicitly resetting status to 'pending' and clearing moderation fields SUCCEEDS
+  // Author editing an APPROVED post WITHOUT altering moderation metadata keeps status 'approved' immediately
   await assertSucceeds(updateDoc(doc(authorDb, 'communityPosts', 'post_approved_edit'), {
     authorDisplayName: 'Author A',
     authorAvatarUrl: 'https://example.com/avatar.png',
-    title: 'Edited Legitimate Deal Title',
+    title: 'Updated Verified Deal Title',
+    imageUrls: ['https://example.com/deal-banner.png'],
+    updatedAt: serverTimestamp()
+  }));
+
+  // Author CANNOT tamper with moderationNote or change status during approved post edit
+  await assertFails(updateDoc(doc(authorDb, 'communityPosts', 'post_approved_edit'), {
+    authorDisplayName: 'Author A',
+    authorAvatarUrl: 'https://example.com/avatar.png',
+    moderationNote: 'Fake Note',
+    updatedAt: serverTimestamp()
+  }));
+  await assertFails(updateDoc(doc(authorDb, 'communityPosts', 'post_approved_edit'), {
+    authorDisplayName: 'Author A',
+    authorAvatarUrl: 'https://example.com/avatar.png',
     status: 'pending',
     moderatedBy: deleteField(),
     moderatedAt: deleteField(),
@@ -741,26 +835,58 @@ test('18. data: URL Denied across profile avatar, socialLinks, post externalLink
       updatedAt: serverTimestamp()
     })
   );
-  await assertFails(
-    setDoc(doc(dbA, 'communityPosts', 'post_data_uri'), {
-      authorUid: 'uid_a',
-      authorUsername: 'member_a',
-      authorDisplayName: 'Member A',
-      authorAvatarUrl: 'https://example.com/avatar.png',
-      title: 'Checking data URL block',
-      body: 'Attempting to attach a data URI external link in post.',
-      category: 'general',
-      rating: null,
-      textColor: 'default',
-      externalLink: 'data:text/html;base64,PHNjcmlwdD4=',
-      externalLinkLabel: 'Click',
-      tags: [],
-      likesCount: 0,
-      status: 'pending',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    })
-  );
+  const postBatch = writeBatch(dbA);
+  postBatch.set(doc(dbA, 'userRateLimits', 'uid_a'), {
+    uid: 'uid_a',
+    lastPostAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  postBatch.set(doc(dbA, 'communityPosts', 'post_data_uri'), {
+    authorUid: 'uid_a',
+    authorUsername: 'member_a',
+    authorDisplayName: 'Member A',
+    authorAvatarUrl: 'https://example.com/avatar.png',
+    title: 'Checking data URL block',
+    body: 'Attempting to attach a data URI external link in post.',
+    category: 'general',
+    rating: null,
+    textColor: 'default',
+    externalLink: 'data:text/html;base64,PHNjcmlwdD4=',
+    externalLinkLabel: 'Click',
+    tags: [],
+    likesCount: 0,
+    status: 'approved',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  await assertFails(postBatch.commit());
+
+  const imgBatch = writeBatch(dbA);
+  imgBatch.set(doc(dbA, 'userRateLimits', 'uid_a'), {
+    uid: 'uid_a',
+    lastPostAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  imgBatch.set(doc(dbA, 'communityPosts', 'post_data_img'), {
+    authorUid: 'uid_a',
+    authorUsername: 'member_a',
+    authorDisplayName: 'Member A',
+    authorAvatarUrl: 'https://example.com/avatar.png',
+    title: 'Checking data image URL block',
+    body: 'Attempting to attach a data URI inside imageUrls array.',
+    category: 'general',
+    rating: null,
+    textColor: 'default',
+    externalLink: '',
+    externalLinkLabel: '',
+    imageUrls: ['data:image/png;base64,AAAA'],
+    tags: [],
+    likesCount: 0,
+    status: 'approved',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  await assertFails(imgBatch.commit());
   await assertFails(
     setDoc(doc(dbA, 'comments', 'c_data_uri'), {
       postId: 'post_urls',
@@ -1081,49 +1207,59 @@ test('25. Canonical Author Profile Enforcement & Admin Moderation After Author R
   const dbA = testEnv.authenticatedContext('uid_a').firestore();
   const adminDb = testEnv.authenticatedContext('admin_1').firestore();
 
-  // Spoofed authorDisplayName or authorAvatarUrl on post create DENIED
-  await assertFails(
-    setDoc(doc(dbA, 'communityPosts', 'post_spoof_name'), {
-      authorUid: 'uid_a',
-      authorUsername: 'member_a',
-      authorDisplayName: 'Admin Imposter',
-      authorAvatarUrl: 'https://example.com/avatar.png',
-      title: 'Valid Looking Title',
-      body: 'Attempting to spoof authorDisplayName on creation.',
-      category: 'general',
-      rating: null,
-      textColor: 'default',
-      externalLink: '',
-      externalLinkLabel: '',
-      tags: [],
-      likesCount: 0,
-      status: 'pending',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    })
-  );
+  // Spoofed authorDisplayName on post create DENIED
+  const spoofBatch = writeBatch(dbA);
+  spoofBatch.set(doc(dbA, 'userRateLimits', 'uid_a'), {
+    uid: 'uid_a',
+    lastPostAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  spoofBatch.set(doc(dbA, 'communityPosts', 'post_spoof_name'), {
+    authorUid: 'uid_a',
+    authorUsername: 'member_a',
+    authorDisplayName: 'Admin Imposter',
+    authorAvatarUrl: 'https://example.com/avatar.png',
+    title: 'Valid Looking Title',
+    body: 'Attempting to spoof authorDisplayName on creation.',
+    category: 'general',
+    rating: null,
+    textColor: 'default',
+    externalLink: '',
+    externalLinkLabel: '',
+    tags: [],
+    likesCount: 0,
+    status: 'approved',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  await assertFails(spoofBatch.commit());
 
-  // Valid pending post SUCCEEDS
-  await assertSucceeds(
-    setDoc(doc(dbA, 'communityPosts', 'post_rename_compat'), {
-      authorUid: 'uid_a',
-      authorUsername: 'member_a',
-      authorDisplayName: 'Member A',
-      authorAvatarUrl: 'https://example.com/avatar.png',
-      title: 'Post Created Before Profile Rename',
-      body: 'Testing that admin moderation still works after user renames displayName.',
-      category: 'general',
-      rating: null,
-      textColor: 'default',
-      externalLink: '',
-      externalLinkLabel: '',
-      tags: [],
-      likesCount: 0,
-      status: 'pending',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    })
-  );
+  // Valid auto-published post SUCCEEDS
+  const validBatch = writeBatch(dbA);
+  validBatch.set(doc(dbA, 'userRateLimits', 'uid_a'), {
+    uid: 'uid_a',
+    lastPostAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  validBatch.set(doc(dbA, 'communityPosts', 'post_rename_compat'), {
+    authorUid: 'uid_a',
+    authorUsername: 'member_a',
+    authorDisplayName: 'Member A',
+    authorAvatarUrl: 'https://example.com/avatar.png',
+    title: 'Post Created Before Profile Rename',
+    body: 'Testing that admin moderation still works after user renames displayName.',
+    category: 'general',
+    rating: null,
+    textColor: 'default',
+    externalLink: '',
+    externalLinkLabel: '',
+    tags: [],
+    likesCount: 0,
+    status: 'approved',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  await assertSucceeds(validBatch.commit());
 
   // Author updates their profile displayName & avatarUrl
   await assertSucceeds(
@@ -1134,13 +1270,13 @@ test('25. Canonical Author Profile Enforcement & Admin Moderation After Author R
     })
   );
 
-  // Admin can STILL approve the older pending post without hitting author profile mismatch
+  // Admin can STILL moderate the post without hitting author profile mismatch
   await assertSucceeds(
     updateDoc(doc(adminDb, 'communityPosts', 'post_rename_compat'), {
-      status: 'approved',
+      status: 'rejected',
       moderatedBy: 'admin_1',
       moderatedAt: serverTimestamp(),
-      moderationNote: 'Verified after rename',
+      moderationNote: 'Moderated after rename',
       updatedAt: serverTimestamp()
     })
   );
@@ -1230,25 +1366,24 @@ test('26. Comments Privacy (Pending/Rejected), Update Rules & Atomic Post-Unappr
     })
   );
 
-  // Atomic batch where author unapproves post while adding a comment MUST FAIL (existsAfter/getAfter)
-  const raceBatch = writeBatch(dbA);
-  raceBatch.update(doc(dbA, 'communityPosts', 'post_app'), {
-    authorDisplayName: 'Member A',
-    authorAvatarUrl: 'https://example.com/avatar.png',
-    status: 'pending',
-    moderatedBy: deleteField(),
-    moderatedAt: deleteField(),
-    moderationNote: deleteField(),
+  // Atomic batch where admin rejects post while adding a comment MUST FAIL (existsAfter/getAfter)
+  await seedUser('admin_1', 'admin_handle', 'Admin User');
+  const raceBatch = writeBatch(adminDb);
+  raceBatch.update(doc(adminDb, 'communityPosts', 'post_app'), {
+    status: 'rejected',
+    moderatedBy: 'admin_1',
+    moderatedAt: serverTimestamp(),
+    moderationNote: 'Rejected in race batch',
     updatedAt: serverTimestamp()
   });
-  raceBatch.set(doc(dbA, 'comments', 'c_race'), {
+  raceBatch.set(doc(adminDb, 'comments', 'c_race'), {
     postId: 'post_app',
     parentId: null,
-    authorUid: 'uid_a',
-    authorUsername: 'member_a',
-    authorDisplayName: 'Member A',
+    authorUid: 'admin_1',
+    authorUsername: 'admin_handle',
+    authorDisplayName: 'Admin User',
     authorAvatarUrl: 'https://example.com/avatar.png',
-    body: 'Sneaky comment during unapprove',
+    body: 'Sneaky comment during post rejection',
     textColor: 'default',
     externalLink: '',
     rating: null,
@@ -1257,7 +1392,7 @@ test('26. Comments Privacy (Pending/Rejected), Update Rules & Atomic Post-Unappr
   });
   await assertFails(raceBatch.commit());
 
-  // Author self-like (+1) & full 5-tag author edit on approved post MUST NOT hit rule evaluation limits
+  // Author self-like (+1) & full 5-tag + imageUrls author edit preserving 'approved' status passes cleanly
   const selfLikeBatch = writeBatch(dbA);
   selfLikeBatch.set(doc(dbA, 'postLikes', 'post_app_uid_a'), {
     postId: 'post_app',
@@ -1274,17 +1409,14 @@ test('26. Comments Privacy (Pending/Rejected), Update Rules & Atomic Post-Unappr
       authorDisplayName: 'Member A',
       authorAvatarUrl: 'https://example.com/avatar.png',
       title: 'Full Five Tag Approved Post Edit Check',
-      body: 'Verifying author update with all optional fields and 5 tags passes cleanly.',
+      body: 'Verifying author update with all optional fields, imageUrls, and 5 tags passes cleanly.',
       category: 'shopping-deals',
       rating: 5,
       textColor: 'emerald',
       externalLink: 'https://example.com/verified-offer',
       externalLinkLabel: 'Check Offer',
+      imageUrls: ['https://example.com/offer1.jpg', 'https://example.com/offer2.jpg'],
       tags: ['deals', 'verified', 'tech', 'india', 'save'],
-      status: 'pending',
-      moderatedBy: deleteField(),
-      moderatedAt: deleteField(),
-      moderationNote: deleteField(),
       updatedAt: serverTimestamp()
     })
   );
@@ -1409,4 +1541,167 @@ test('28. All 20 Reserved Usernames Enforced in Firestore Rules', async () => {
     await assertFails(b.commit());
   }
 });
+
+test('29. Server-Enforced 30s Post Rate Limit (userRateLimits/{uid} Cooldown & Tamper Prevention)', async () => {
+  await seedUser('uid_a', 'member_a', 'Member A');
+  await seedUser('uid_b', 'member_b', 'Member B');
+  const dbA = testEnv.authenticatedContext('uid_a').firestore();
+  const dbB = testEnv.authenticatedContext('uid_b').firestore();
+
+  const makePost = (title) => ({
+    authorUid: 'uid_a',
+    authorUsername: 'member_a',
+    authorDisplayName: 'Member A',
+    authorAvatarUrl: 'https://example.com/avatar.png',
+    title,
+    body: 'Testing server-enforced rate limit cooldown in Firestore rules.',
+    category: 'general',
+    rating: null,
+    textColor: 'default',
+    externalLink: '',
+    externalLinkLabel: '',
+    imageUrls: [],
+    tags: [],
+    likesCount: 0,
+    status: 'approved',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+
+  // 1st post batch SUCCEEDS and writes userRateLimits/uid_a
+  const b1 = writeBatch(dbA);
+  b1.set(doc(dbA, 'userRateLimits', 'uid_a'), {
+    uid: 'uid_a',
+    lastPostAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  b1.set(doc(dbA, 'communityPosts', 'post_rl_1'), makePost('Rate Limit First Post'));
+  await assertSucceeds(b1.commit());
+
+  // Other user cannot read uid_a rate limit; uid_a can read own rate limit; neither can delete or backdate it
+  await assertSucceeds(getDoc(doc(dbA, 'userRateLimits', 'uid_a')));
+  await assertFails(getDoc(doc(dbB, 'userRateLimits', 'uid_a')));
+  await assertFails(deleteDoc(doc(dbA, 'userRateLimits', 'uid_a')));
+  await assertFails(
+    updateDoc(doc(dbA, 'userRateLimits', 'uid_a'), {
+      lastPostAt: Timestamp.fromMillis(Date.now() - 120_000),
+      updatedAt: serverTimestamp()
+    })
+  );
+
+  // Immediate 2nd post within 30s cooldown MUST FAIL
+  const b2 = writeBatch(dbA);
+  b2.set(doc(dbA, 'userRateLimits', 'uid_a'), {
+    uid: 'uid_a',
+    lastPostAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  b2.set(doc(dbA, 'communityPosts', 'post_rl_2'), makePost('Immediate Rapid Spam Post'));
+  await assertFails(b2.commit());
+
+  // Once >= 30s have elapsed since lastPostAt, 2nd post batch SUCCEEDS
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'userRateLimits', 'uid_a'), {
+      uid: 'uid_a',
+      lastPostAt: Timestamp.fromMillis(Date.now() - 35_000),
+      updatedAt: Timestamp.fromMillis(Date.now() - 35_000)
+    });
+  });
+  const b3 = writeBatch(dbA);
+  b3.set(doc(dbA, 'userRateLimits', 'uid_a'), {
+    uid: 'uid_a',
+    lastPostAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  b3.set(doc(dbA, 'communityPosts', 'post_rl_3'), makePost('Post After Cooldown Expired'));
+  await assertSucceeds(b3.commit());
+});
+
+test('30. Post imageUrls Validation (>2, non-HTTPS denied) & Title/Body Length Bounds', async () => {
+  await seedUser('uid_a', 'member_a', 'Member A');
+  const dbA = testEnv.authenticatedContext('uid_a').firestore();
+
+  const tryCreate = async (postId, override) => {
+    const b = writeBatch(dbA);
+    b.set(doc(dbA, 'userRateLimits', 'uid_a'), {
+      uid: 'uid_a',
+      lastPostAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+    b.set(doc(dbA, 'communityPosts', postId), {
+      authorUid: 'uid_a',
+      authorUsername: 'member_a',
+      authorDisplayName: 'Member A',
+      authorAvatarUrl: 'https://example.com/avatar.png',
+      title: 'Valid Post Title Length',
+      body: 'Valid post body content longer than minimum characters required.',
+      category: 'shopping-deals',
+      rating: null,
+      textColor: 'default',
+      externalLink: '',
+      externalLinkLabel: '',
+      imageUrls: ['https://example.com/1.jpg', 'https://example.com/2.jpg'],
+      tags: ['deals'],
+      likesCount: 0,
+      status: 'approved',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      ...override
+    });
+    return b.commit();
+  };
+
+  // >2 imageUrls, non-HTTPS URL, title > 140 chars, body > 3000 chars DENIED
+  await assertFails(
+    tryCreate('post_3_imgs', {
+      imageUrls: ['https://example.com/1.jpg', 'https://example.com/2.jpg', 'https://example.com/3.jpg']
+    })
+  );
+  await assertFails(tryCreate('post_http_img', { imageUrls: ['http://insecure.example.com/1.jpg'] }));
+  await assertFails(tryCreate('post_long_title', { title: 'A'.repeat(141) }));
+  await assertFails(tryCreate('post_long_body', { body: 'B'.repeat(3001) }));
+
+  // Valid 2 HTTPS imageUrls SUCCEEDS
+  await assertSucceeds(tryCreate('post_2_imgs', {}));
+  const saved = await getDoc(doc(dbA, 'communityPosts', 'post_2_imgs'));
+  assert.deepEqual(saved.data()?.imageUrls, ['https://example.com/1.jpg', 'https://example.com/2.jpg']);
+
+  // Maxed-out create (140-char title, 3000-char body, 5 tags, 2 imageUrls, externalLink) + full update SUCCEEDS
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'userRateLimits', 'uid_a'), {
+      uid: 'uid_a',
+      lastPostAt: Timestamp.fromMillis(Date.now() - 40_000),
+      updatedAt: Timestamp.fromMillis(Date.now() - 40_000)
+    });
+  });
+  await assertSucceeds(
+    tryCreate('post_max_fields', {
+      title: 'T'.repeat(140),
+      body: 'B'.repeat(3000),
+      rating: 5,
+      textColor: 'indigo',
+      externalLink: 'https://example.com/full-offer-details',
+      externalLinkLabel: 'Official Offer',
+      imageUrls: ['https://cdn.example.com/img1.webp', 'https://cdn.example.com/img2.png'],
+      tags: ['tag_one', 'tag_two', 'tag_three', 'tag_four', 'tag_five']
+    })
+  );
+  await assertSucceeds(
+    updateDoc(doc(dbA, 'communityPosts', 'post_max_fields'), {
+      authorDisplayName: 'Member A',
+      authorAvatarUrl: 'https://example.com/avatar.png',
+      title: 'U'.repeat(140),
+      body: 'C'.repeat(3000),
+      category: 'gyan-tech',
+      rating: 4,
+      textColor: 'rose',
+      externalLink: 'https://example.com/updated-offer',
+      externalLinkLabel: 'Updated Link',
+      imageUrls: ['https://cdn.example.com/u1.jpg', 'https://cdn.example.com/u2.jpg'],
+      tags: ['alpha', 'beta', 'gamma', 'delta', 'epsilon'],
+      updatedAt: serverTimestamp()
+    })
+  );
+});
+
 

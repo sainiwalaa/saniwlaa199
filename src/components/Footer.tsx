@@ -11,6 +11,8 @@ import {
 } from '../utils/urlUtils';
 import { SiteActivityStats } from '../services/activityService';
 import {
+  BookOpen,
+  Landmark,
   ShoppingBag,
   ShieldCheck,
   Zap,
@@ -79,6 +81,34 @@ const FOOTER_MARKETPLACES = [
   { id: 'Flipkart', label: 'Flipkart', dot: '#2563eb' },
   { id: 'Meesho', label: 'Meesho', dot: '#ec4899' },
   { id: 'AJIO', label: 'Ajio', dot: '#475569' }
+];
+
+export interface FooterPortalButtonMeta {
+  id: 'resources' | 'sarkari-kaam' | 'community';
+  label: string;
+  subtitle: string;
+  href: string;
+}
+
+export const FOOTER_PORTAL_BUTTONS: FooterPortalButtonMeta[] = [
+  {
+    id: 'resources',
+    label: 'हिंदी ब्लॉग',
+    subtitle: 'Shopping Guides & Tools',
+    href: getResourcesPath()
+  },
+  {
+    id: 'sarkari-kaam',
+    label: 'सरकारी काम',
+    subtitle: 'Forms, Yojana & Links',
+    href: getSarkariKaamPath()
+  },
+  {
+    id: 'community',
+    label: 'Community',
+    subtitle: 'Deals Forum & Q&A',
+    href: getCommunityPath()
+  }
 ];
 
 export const Footer: React.FC<FooterProps> = ({
@@ -368,67 +398,6 @@ export const Footer: React.FC<FooterProps> = ({
                 );
               })}
 
-              <a
-                href={getResourcesPath()}
-                className="footer-nav-link"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigateResources();
-                }}
-                style={{
-                  color: '#f59e0b',
-                  fontSize: '0.82rem',
-                  fontWeight: 700,
-                  transition: 'color 0.15s ease'
-                }}
-                onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = '#fde68a')}
-                onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = '#f59e0b')}
-              >
-                Blog &amp; Useful Websites
-              </a>
-
-              <a
-                href={getSarkariKaamPath()}
-                className="footer-nav-link"
-                onClick={(e) => {
-                  if (onNavigateSarkariKaam) {
-                    e.preventDefault();
-                    onNavigateSarkariKaam();
-                  }
-                }}
-                style={{
-                  color: '#f59e0b',
-                  fontSize: '0.82rem',
-                  fontWeight: 700,
-                  transition: 'color 0.15s ease'
-                }}
-                onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = '#fde68a')}
-                onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = '#f59e0b')}
-              >
-                Sarkari Kaam Portal
-              </a>
-
-              <a
-                href={getCommunityPath()}
-                className="footer-nav-link"
-                onClick={(e) => {
-                  if (onNavigateCommunity) {
-                    e.preventDefault();
-                    onNavigateCommunity();
-                  }
-                }}
-                style={{
-                  color: '#f59e0b',
-                  fontSize: '0.82rem',
-                  fontWeight: 700,
-                  transition: 'color 0.15s ease'
-                }}
-                onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.color = '#fde68a')}
-                onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.color = '#f59e0b')}
-              >
-                SAINIWALAA Community
-              </a>
-
               {extraSheetPages.map((page, idx) => (
                 <button
                   type="button"
@@ -472,6 +441,63 @@ export const Footer: React.FC<FooterProps> = ({
             </p>
           </div>
         </div>
+
+        {/* Dedicated Explore Portals Navigation Button Strip */}
+        <nav className="footer-portals-strip" aria-label="Explore SAINIWALAA portals">
+          <div className="footer-portals-heading">
+            EXPLORE SAINIWALAA PORTALS
+          </div>
+          <div className="footer-portals-buttons">
+            <a
+              href={getResourcesPath()}
+              className="footer-portal-btn footer-portal-btn--amber"
+              onClick={(e) => {
+                e.preventDefault();
+                onNavigateResources();
+              }}
+            >
+              <BookOpen size={17} aria-hidden="true" />
+              <span className="footer-portal-btn-text">
+                <strong>हिंदी ब्लॉग</strong>
+                <span>Guides &amp; Helpful Sites</span>
+              </span>
+            </a>
+
+            <a
+              href={getSarkariKaamPath()}
+              className="footer-portal-btn footer-portal-btn--teal"
+              onClick={(e) => {
+                if (onNavigateSarkariKaam) {
+                  e.preventDefault();
+                  onNavigateSarkariKaam();
+                }
+              }}
+            >
+              <Landmark size={17} aria-hidden="true" />
+              <span className="footer-portal-btn-text">
+                <strong>सरकारी काम</strong>
+                <span>Sarkari Yojana &amp; Forms</span>
+              </span>
+            </a>
+
+            <a
+              href={getCommunityPath()}
+              className="footer-portal-btn footer-portal-btn--gold"
+              onClick={(e) => {
+                if (onNavigateCommunity) {
+                  e.preventDefault();
+                  onNavigateCommunity();
+                }
+              }}
+            >
+              <Users size={17} aria-hidden="true" />
+              <span className="footer-portal-btn-text">
+                <strong>Community</strong>
+                <span>Member Forum &amp; Reviews</span>
+              </span>
+            </a>
+          </div>
+        </nav>
 
         {/* Row 3: Site Activity Strip */}
         <div

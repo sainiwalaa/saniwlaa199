@@ -3,6 +3,7 @@ import {
   User,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut
 } from 'firebase/auth';
 import {
@@ -11,7 +12,6 @@ import {
   addDoc,
   collection,
   deleteDoc,
-  deleteField,
   doc,
   getCountFromServer,
   getDoc,
@@ -45,14 +45,28 @@ import {
 import {
   checkClientActionCooldown,
   normalizeUsername,
+  validateOptionalHttpsImageUrls,
   validateOptionalHttpsUrl,
   validateSocialLinks,
   validateUsername
 } from '../utils/communitySafeUtils';
-import { getFirebaseAuthInstance, getFirestoreDbInstance } from './firebaseClient';
+import {
+  AdminSessionMemoryCache,
+  GoogleSignInOutcome,
+  formatFirebaseAuthError,
+  performGoogleSignInWithFallback
+} from '../utils/communityAuthHelpers';
+import {
+  consumeGoogleRedirectResult,
+  ensureFirebaseAuthPersistence,
+  getFirebaseAuthInstance,
+  getFirestoreDbInstance,
+  resetGoogleRedirectResultCache
+} from './firebaseClient';
 
 const CACHE_TTL_MS = 60_000;
 const PROFILE_CACHE_TTL_MS = 180_000;
+const SERVER_POST_COOLDOWN_SECONDS = 30;
 
 interface CacheEntry<T> {
   value: T;
@@ -63,6 +77,7 @@ const userProfileCache = new Map<string, CacheEntry<CommunityUserProfile | null>
 const usernameToUidCache = new Map<string, CacheEntry<string | null>>();
 const commentsCountCache = new Map<string, CacheEntry<number>>();
 const myLikedPostsCache = new Map<string, CacheEntry<Set<string>>>();
+const adminSessionCache = new AdminSessionMemoryCache(5 * 60_000);
 
 function isFresh<T>(entry: CacheEntry<T> | undefined, ttlMs: number): entry is CacheEntry<T> {
   return Boolean(entry && Date.now() - entry.ts < ttlMs);
@@ -153,9 +168,10 @@ function mapPostDoc(snap: DocumentSnapshot): CommunityPost | null {
     textColor: (d.textColor || 'default') as CommunityTextColor,
     externalLink: String(d.externalLink || ''),
     externalLinkLabel: String(d.externalLinkLabel || ''),
+    imageUrls: Array.isArray(d.imageUrls) ? d.imageUrls.map(String).slice(0, 2) : [],
     tags: Array.isArray(d.tags) ? d.tags.map(String) : [],
     likesCount: typeof d.likesCount === 'number' ? Math.max(0, d.likesCount) : 0,
-    status: (d.status || 'pending') as CommunityPostStatus,
+    status: (d.status || 'approved') as CommunityPostStatus,
     moderatedBy: d.moderatedBy ? String(d.moderatedBy) : undefined,
     moderatedAt: d.moderatedAt ? toMillis(d.moderatedAt) : null,
     moderationNote: d.moderationNote ? String(d.moderationNote) : undefined,
@@ -184,40 +200,109 @@ function mapCommentDoc(snap: DocumentSnapshot): CommunityComment | null {
   };
 }
 
-export function subscribeCommunityAuth(callback: (user: User | null) => void): () => void {
+export function getAuthSnapshotSync(): {
+  user: User | null;
+  cachedProfile: CommunityUserProfile | null;
+  cachedIsAdmin: boolean;
+} {
   const auth = getFirebaseAuthInstance();
-  if (!auth) {
-    callback(null);
-    return () => {};
+  const user = auth?.currentUser || null;
+  if (!user) {
+    return { user: null, cachedProfile: null, cachedIsAdmin: false };
   }
-  return onAuthStateChanged(auth, callback);
+  const prof = userProfileCache.get(user.uid)?.value ?? null;
+  const cachedIsAdmin = adminSessionCache.peek(user.uid);
+  return { user, cachedProfile: prof, cachedIsAdmin };
 }
 
-export async function signInWithGoogleCommunity(): Promise<User> {
+export function subscribeCommunityAuth(
+  callback: (user: User | null, redirectError?: string | null) => void
+): () => void {
+  const auth = getFirebaseAuthInstance();
+  if (!auth) {
+    callback(null, null);
+    return () => {};
+  }
+
+  let active = true;
+  let unsubscribe = () => {};
+
+  const bootstrap = async () => {
+    let redirectError: string | null = null;
+    try {
+      await ensureFirebaseAuthPersistence(auth);
+      await consumeGoogleRedirectResult(auth);
+    } catch (err) {
+      const formatted = formatFirebaseAuthError(err);
+      if (!formatted.isUserCancelled) {
+        redirectError = formatted.message;
+      }
+    }
+
+    if (!active) return;
+
+    let firstEmission = true;
+    unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (!active) return;
+      const errToDeliver = firstEmission ? redirectError : null;
+      firstEmission = false;
+      callback(user, errToDeliver);
+    });
+  };
+
+  void bootstrap();
+
+  return () => {
+    active = false;
+    unsubscribe();
+  };
+}
+
+export async function signInWithGoogleCommunity(): Promise<GoogleSignInOutcome> {
   const auth = requireAuth();
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  const cred = await signInWithPopup(auth, provider);
-  return cred.user;
+  resetGoogleRedirectResultCache();
+  return performGoogleSignInWithFallback({
+    auth,
+    provider,
+    ensurePersistence: ensureFirebaseAuthPersistence,
+    signInWithPopup,
+    signInWithRedirect
+  });
 }
 
 export async function signOutCommunity(): Promise<void> {
   const auth = getFirebaseAuthInstance();
   myLikedPostsCache.clear();
+  adminSessionCache.clear();
+  resetGoogleRedirectResultCache();
   if (auth) {
     await signOut(auth);
   }
 }
 
-export async function checkIsCommunityAdmin(uid: string): Promise<boolean> {
+export async function checkIsCommunityAdmin(uid: string, forceRefresh = false): Promise<boolean> {
   if (!uid) return false;
+  if (!forceRefresh) {
+    const fresh = adminSessionCache.getFresh(uid);
+    if (fresh !== null) return fresh;
+  }
+
   const db = getFirestoreDbInstance();
-  if (!db) return false;
+  if (!db) return adminSessionCache.peek(uid);
   try {
     const snap = await getDoc(doc(db, 'admins', uid));
-    return snap.exists();
-  } catch {
-    return false;
+    const verified = snap.exists();
+    adminSessionCache.set(uid, verified);
+    return verified;
+  } catch (err) {
+    if (isAuthOrPermissionError(err)) {
+      adminSessionCache.set(uid, false);
+      return false;
+    }
+    // Preserve verified in-memory admin session on transient offline/network error
+    return adminSessionCache.peek(uid);
   }
 }
 
@@ -438,6 +523,7 @@ function validatePostFields(input: {
   textColor: CommunityTextColor;
   externalLink: string;
   externalLinkLabel: string;
+  imageUrls?: string[];
   tags: string[];
 }) {
   const title = input.title.trim();
@@ -451,7 +537,12 @@ function validatePostFields(input: {
 
   const linkRes = validateOptionalHttpsUrl(input.externalLink, 400);
   if (!linkRes.valid) {
-    throw new Error(`External Link: ${linkRes.error}`);
+    throw new Error(`Reference Link: ${linkRes.error}`);
+  }
+
+  const imagesRes = validateOptionalHttpsImageUrls(input.imageUrls || [], 2, 500);
+  if (!imagesRes.valid) {
+    throw new Error(imagesRes.error || 'अमान्य इमेज URL');
   }
 
   const cleanTags = input.tags
@@ -472,6 +563,7 @@ function validatePostFields(input: {
     textColor: input.textColor || 'default',
     externalLink: linkRes.url,
     externalLinkLabel: linkRes.url ? input.externalLinkLabel.trim().slice(0, 60) : '',
+    imageUrls: imagesRes.urls,
     tags: cleanTags
   };
 }
@@ -486,39 +578,73 @@ export async function createCommunityPost(
     textColor: CommunityTextColor;
     externalLink: string;
     externalLinkLabel: string;
+    imageUrls?: string[];
     tags: string[];
   }
 ): Promise<CommunityPost> {
   const db = requireDb();
-  const cooldown = checkClientActionCooldown('create_post', 12000);
-  if (!cooldown.allowed) {
-    throw new Error(`कृपया अगली पोस्ट से पहले ${cooldown.waitSeconds} सेकंड प्रतीक्षा करें।`);
+  const auth = getFirebaseAuthInstance();
+  if (!auth?.currentUser?.uid || auth.currentUser.uid !== profile.uid) {
+    throw new Error('पोस्ट प्रकाशित करने के लिए कृपया Google Sign-In करें।');
   }
 
   const clean = validatePostFields(input);
   const localNow = Date.now();
+  const rateLimitRef = doc(db, 'userRateLimits', profile.uid);
+  const postRef = doc(collection(db, 'communityPosts'));
 
-  const docRef = await addDoc(collection(db, 'communityPosts'), {
-    authorUid: profile.uid,
-    authorUsername: profile.username,
-    authorDisplayName: profile.displayName,
-    authorAvatarUrl: profile.avatarUrl || '',
-    ...clean,
-    likesCount: 0,
-    status: 'pending',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp()
-  });
+  try {
+    await runTransaction(db, async (tx) => {
+      const rateSnap = await tx.get(rateLimitRef);
+      if (rateSnap.exists()) {
+        const prevMs = toMillis(rateSnap.data()?.lastPostAt);
+        const elapsedSec = prevMs > 0 ? Math.floor((Date.now() - prevMs) / 1000) : SERVER_POST_COOLDOWN_SECONDS;
+        if (elapsedSec >= 0 && elapsedSec < SERVER_POST_COOLDOWN_SECONDS) {
+          const waitSec = Math.max(1, SERVER_POST_COOLDOWN_SECONDS - elapsedSec);
+          throw new Error(`स्पैम सुरक्षा: कृपया अगली पोस्ट से पहले ${waitSec} सेकंड प्रतीक्षा करें।`);
+        }
+        tx.update(rateLimitRef, {
+          lastPostAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+      } else {
+        tx.set(rateLimitRef, {
+          uid: profile.uid,
+          lastPostAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+      }
+
+      tx.set(postRef, {
+        authorUid: profile.uid,
+        authorUsername: profile.username,
+        authorDisplayName: profile.displayName,
+        authorAvatarUrl: profile.avatarUrl || '',
+        ...clean,
+        likesCount: 0,
+        status: 'approved',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+    });
+  } catch (err) {
+    if (isAuthOrPermissionError(err)) {
+      throw new Error(
+        'पोस्ट प्रकाशित नहीं हो सकी: कृपया अपनी प्रोफ़ाइल पूर्ण होने की पुष्टि करें और अगली पोस्ट से पहले कम से कम 30 सेकंड प्रतीक्षा करें।'
+      );
+    }
+    throw err;
+  }
 
   return {
-    id: docRef.id,
+    id: postRef.id,
     authorUid: profile.uid,
     authorUsername: profile.username,
     authorDisplayName: profile.displayName,
     authorAvatarUrl: profile.avatarUrl || '',
     ...clean,
     likesCount: 0,
-    status: 'pending',
+    status: 'approved',
     createdAt: localNow,
     updatedAt: localNow
   };
@@ -535,23 +661,35 @@ export async function updateMyCommunityPost(
     textColor: CommunityTextColor;
     externalLink: string;
     externalLinkLabel: string;
+    imageUrls?: string[];
     tags: string[];
-  }
+  },
+  existingPost?: CommunityPost | null
 ): Promise<CommunityPost> {
   const db = requireDb();
-  const clean = validatePostFields(input);
+  const auth = getFirebaseAuthInstance();
+  if (!auth?.currentUser?.uid || auth.currentUser.uid !== profile.uid) {
+    throw new Error('पोस्ट संपादित करने के लिए कृपया Google Sign-In करें।');
+  }
 
-  // Security & moderation rule: ANY author edit resets status to 'pending' and clears prior approval metadata.
-  await updateDoc(doc(db, 'communityPosts', postId), {
-    authorDisplayName: profile.displayName,
-    authorAvatarUrl: profile.avatarUrl || '',
-    ...clean,
-    status: 'pending',
-    moderatedBy: deleteField(),
-    moderatedAt: deleteField(),
-    moderationNote: deleteField(),
-    updatedAt: serverTimestamp()
-  });
+  const clean = validatePostFields(input);
+  const preservedStatus: CommunityPostStatus = existingPost?.status || 'approved';
+
+  try {
+    // Preserve existing status & moderation metadata:
+    // approved stays approved immediately; pending/rejected remain unapproved for admin review.
+    await updateDoc(doc(db, 'communityPosts', postId), {
+      authorDisplayName: profile.displayName,
+      authorAvatarUrl: profile.avatarUrl || '',
+      ...clean,
+      updatedAt: serverTimestamp()
+    });
+  } catch (err) {
+    if (isAuthOrPermissionError(err)) {
+      throw new Error('आप केवल अपनी ही वैध पोस्ट को मान्य फ़ील्ड्स के साथ अपडेट कर सकते हैं।');
+    }
+    throw err;
+  }
 
   const localNow = Date.now();
   return {
@@ -561,8 +699,12 @@ export async function updateMyCommunityPost(
     authorDisplayName: profile.displayName,
     authorAvatarUrl: profile.avatarUrl || '',
     ...clean,
-    status: 'pending',
-    createdAt: localNow,
+    likesCount: existingPost?.likesCount ?? 0,
+    status: preservedStatus,
+    moderatedBy: existingPost?.moderatedBy,
+    moderatedAt: existingPost?.moderatedAt,
+    moderationNote: existingPost?.moderationNote,
+    createdAt: existingPost?.createdAt || localNow,
     updatedAt: localNow
   };
 }

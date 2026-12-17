@@ -15,6 +15,7 @@ import {
   formatRelativeDate,
   getCategoryMeta,
   getPlainExcerpt,
+  validateOptionalHttpsImageUrls,
   validateOptionalHttpsUrl
 } from '../../utils/communitySafeUtils';
 import { SITE_ORIGIN } from '../../utils/urlUtils';
@@ -60,6 +61,8 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
   const [showShare, setShowShare] = useState(false);
   const catMeta = getCategoryMeta(post.category);
   const extCheck = validateOptionalHttpsUrl(post.externalLink, 400);
+  const imgCheck = validateOptionalHttpsImageUrls(post.imageUrls || [], 2, 500);
+  const safeImages = imgCheck.valid ? imgCheck.urls : [];
   const isAuthor = Boolean(currentUid && currentUid === post.authorUid);
   const canDelete = Boolean(isAuthor || isAdmin);
   const postUrl = `${SITE_ORIGIN}/community/post/${post.id}`;
@@ -191,6 +194,30 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
       )}
 
       <SafeRichText text={previewText} color={post.textColor} />
+
+      {safeImages.length > 0 && (
+        <div
+          className={`community-post-images-grid ${safeImages.length === 1 ? 'single' : 'pair'}`}
+          aria-label="Post images"
+        >
+          {safeImages.map((imgUrl, idx) => (
+            <a
+              key={`${post.id}_img_${idx}`}
+              href={imgUrl}
+              target="_blank"
+              rel="noopener noreferrer ugc"
+              className="community-post-image-frame"
+            >
+              <img
+                src={imgUrl}
+                alt={`${post.title} attachment ${idx + 1}`}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+              />
+            </a>
+          ))}
+        </div>
+      )}
 
       {extCheck.valid && extCheck.url && (
         <div style={{ marginTop: '10px' }}>

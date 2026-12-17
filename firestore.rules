@@ -23,13 +23,16 @@ service cloud.firestore {
       return val is string && val.size() <= maxLen;
     }
 
+    function validHttpsUrl(val, maxLen) {
+      return val is string
+        && val.size() <= maxLen
+        && val.matches('^https://[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(/.*)?$');
+    }
+
     function validOptionalHttpsUrl(val, maxLen) {
       return val is string && (
         val == '' ||
-        (
-          val.size() <= maxLen &&
-          val.matches('^https://[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}(/.*)?$')
-        )
+        validHttpsUrl(val, maxLen)
       );
     }
 
@@ -88,6 +91,13 @@ service cloud.firestore {
         && (tags.size() < 5 || validText(tags[4], 1, 24));
     }
 
+    function validImageUrls(urls) {
+      return urls is list
+        && urls.size() <= 2
+        && (urls.size() < 1 || validHttpsUrl(urls[0], 500))
+        && (urls.size() < 2 || validHttpsUrl(urls[1], 500));
+    }
+
     function validSocialLinks(links) {
       return links is map
         && links.keys().hasOnly(['instagram', 'facebook', 'youtube', 'website'])
@@ -113,6 +123,30 @@ service cloud.firestore {
       allow get: if isOwner(adminUid);
       allow list: if false;
       allow create, update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // userRateLimits/{uid}
+    // Server-enforced per-user posting rate limit (1 post per 30 seconds)
+    // checked against Firestore server request.time.
+    // -------------------------------------------------------------------------
+    match /userRateLimits/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['uid', 'lastPostAt', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['uid', 'lastPostAt', 'updatedAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.lastPostAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['uid', 'lastPostAt', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['uid', 'lastPostAt', 'updatedAt'])
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.lastPostAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.time >= resource.data.lastPostAt + duration.value(30, 's');
+      allow delete: if false;
     }
 
     // -------------------------------------------------------------------------
@@ -198,10 +232,11 @@ service cloud.firestore {
 
     // -------------------------------------------------------------------------
     // communityPosts/{postId}
-    // New posts default to status == 'pending'.
-    // Any author edit MUST force status == 'pending' (re-moderation enforced).
-    // Author can NEVER set status == 'approved' or 'rejected'.
-    // Only admin can approve/reject without altering user post content.
+    // Eligible members with completed profiles publish directly as 'approved',
+    // gated by atomic server-enforced userRateLimits/{uid} (30s cooldown).
+    // Author edits preserve existing status (approved stays approved; pending/
+    // rejected stay pending/rejected) and cannot tamper moderation metadata.
+    // Only Admin can approve/reject/remove posts without altering content.
     // likesCount can ONLY change by +/-1 atomically with postLikes/{postId}_{uid}.
     // -------------------------------------------------------------------------
     match /communityPosts/{postId} {
@@ -223,6 +258,7 @@ service cloud.firestore {
           'textColor',
           'externalLink',
           'externalLinkLabel',
+          'imageUrls',
           'tags',
           'likesCount',
           'status',
@@ -242,6 +278,9 @@ service cloud.firestore {
         ])
         && request.resource.data.authorUid == request.auth.uid
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/userRateLimits/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/userRateLimits/$(request.auth.uid)).data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/userRateLimits/$(request.auth.uid)).data.lastPostAt == request.time
         && validUsername(request.resource.data.authorUsername)
         && request.resource.data.authorUsername == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
         && request.resource.data.authorDisplayName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName
@@ -258,15 +297,16 @@ service cloud.firestore {
         && validColorToken(request.resource.data.get('textColor', 'default'))
         && validOptionalHttpsUrl(request.resource.data.get('externalLink', ''), 400)
         && validOptionalText(request.resource.data.get('externalLinkLabel', ''), 60)
+        && validImageUrls(request.resource.data.get('imageUrls', []))
         && validTags(request.resource.data.get('tags', []))
         && request.resource.data.get('likesCount', 0) is int
         && request.resource.data.get('likesCount', 0) == 0
-        && request.resource.data.status == 'pending'
+        && request.resource.data.status == 'approved'
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
 
       allow update: if (
-          // Author edits own post: MUST remain or reset to status == 'pending' for Admin re-review
+          // Author edits own post: approved stays approved; pending/rejected stay pending/rejected
           isSignedIn()
           && resource.data.authorUid == request.auth.uid
           && request.resource.data.keys().hasOnly([
@@ -281,6 +321,7 @@ service cloud.firestore {
             'textColor',
             'externalLink',
             'externalLinkLabel',
+            'imageUrls',
             'tags',
             'likesCount',
             'status',
@@ -295,10 +336,11 @@ service cloud.firestore {
           && request.resource.data.createdAt == resource.data.createdAt
           && request.resource.data.updatedAt == request.time
           && request.resource.data.get('likesCount', 0) == resource.data.get('likesCount', 0)
-          && request.resource.data.status == 'pending'
-          && request.resource.data.get('moderatedBy', '') == ''
-          && request.resource.data.get('moderatedAt', null) == null
-          && request.resource.data.get('moderationNote', '') == ''
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.status in ['approved', 'pending', 'rejected']
+          && request.resource.data.get('moderatedBy', '') == resource.data.get('moderatedBy', '')
+          && request.resource.data.get('moderatedAt', null) == resource.data.get('moderatedAt', null)
+          && request.resource.data.get('moderationNote', '') == resource.data.get('moderationNote', '')
           && exists(/databases/$(database)/documents/users/$(request.auth.uid))
           && request.resource.data.authorDisplayName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName
           && request.resource.data.get('authorAvatarUrl', '') == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('avatarUrl', '')
@@ -314,6 +356,7 @@ service cloud.firestore {
           && validColorToken(request.resource.data.get('textColor', 'default'))
           && validOptionalHttpsUrl(request.resource.data.get('externalLink', ''), 400)
           && validOptionalText(request.resource.data.get('externalLinkLabel', ''), 60)
+          && validImageUrls(request.resource.data.get('imageUrls', []))
           && validTags(request.resource.data.get('tags', []))
         ) || (
           // Admin moderation approval/rejection ONLY (post content & counters stay immutable)
@@ -330,6 +373,7 @@ service cloud.firestore {
             'textColor',
             'externalLink',
             'externalLinkLabel',
+            'imageUrls',
             'tags',
             'likesCount',
             'status',
@@ -350,6 +394,7 @@ service cloud.firestore {
           && request.resource.data.get('textColor', 'default') == resource.data.get('textColor', 'default')
           && request.resource.data.get('externalLink', '') == resource.data.get('externalLink', '')
           && request.resource.data.get('externalLinkLabel', '') == resource.data.get('externalLinkLabel', '')
+          && request.resource.data.get('imageUrls', []) == resource.data.get('imageUrls', [])
           && request.resource.data.get('tags', []) == resource.data.get('tags', [])
           && request.resource.data.get('likesCount', 0) == resource.data.get('likesCount', 0)
           && request.resource.data.createdAt == resource.data.createdAt

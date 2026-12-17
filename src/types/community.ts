@@ -60,6 +60,7 @@ export interface CommunityPost {
   textColor: CommunityTextColor;
   externalLink: string;
   externalLinkLabel: string;
+  imageUrls?: string[];
   tags: string[];
   likesCount?: number;
   status: CommunityPostStatus;
