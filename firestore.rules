@@ -138,7 +138,8 @@ service cloud.firestore {
     // Public profile document (never stores private email/phone).
     // -------------------------------------------------------------------------
     match /users/{uid} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if request.query.limit != null && request.query.limit <= 100;
       allow create: if isOwner(uid)
         && request.resource.data.keys().hasOnly([
           'uid',
@@ -209,6 +210,7 @@ service cloud.firestore {
         || isAdmin();
 
       allow create: if isSignedIn()
+        && postId.matches('^[a-zA-Z0-9_-]{2,120}$')
         && request.resource.data.keys().hasOnly([
           'authorUid',
           'authorUsername',
@@ -242,6 +244,8 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && validUsername(request.resource.data.authorUsername)
         && request.resource.data.authorUsername == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+        && request.resource.data.authorDisplayName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName
+        && request.resource.data.get('authorAvatarUrl', '') == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('avatarUrl', '')
         && validText(request.resource.data.authorDisplayName, 2, 50)
         && validAvatarUrl(request.resource.data.get('authorAvatarUrl', ''))
         && validText(request.resource.data.title, 4, 140)
@@ -295,6 +299,9 @@ service cloud.firestore {
           && request.resource.data.get('moderatedBy', '') == ''
           && request.resource.data.get('moderatedAt', null) == null
           && request.resource.data.get('moderationNote', '') == ''
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && request.resource.data.authorDisplayName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName
+          && request.resource.data.get('authorAvatarUrl', '') == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('avatarUrl', '')
           && validText(request.resource.data.authorDisplayName, 2, 50)
           && validAvatarUrl(request.resource.data.get('authorAvatarUrl', ''))
           && validText(request.resource.data.title, 4, 140)
@@ -387,6 +394,7 @@ service cloud.firestore {
         );
 
       allow create: if isSignedIn()
+        && commentId.matches('^[a-zA-Z0-9_-]{2,120}$')
         && request.resource.data.keys().hasOnly([
           'postId',
           'parentId',
@@ -413,11 +421,14 @@ service cloud.firestore {
         && request.resource.data.authorUid == request.auth.uid
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && request.resource.data.authorUsername == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
+        && request.resource.data.authorDisplayName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName
+        && request.resource.data.get('authorAvatarUrl', '') == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('avatarUrl', '')
         && validText(request.resource.data.authorDisplayName, 2, 50)
         && validAvatarUrl(request.resource.data.get('authorAvatarUrl', ''))
         && request.resource.data.postId is string
-        && exists(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId))
-        && get(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId)).data.status == 'approved'
+        && request.resource.data.postId.matches('^[a-zA-Z0-9_-]{2,120}$')
+        && existsAfter(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId))
+        && getAfter(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId)).data.status == 'approved'
         && (
           request.resource.data.get('parentId', null) == null ||
           (
@@ -459,6 +470,11 @@ service cloud.firestore {
         && request.resource.data.authorUsername == resource.data.authorUsername
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/communityPosts/$(resource.data.postId))
+        && getAfter(/databases/$(database)/documents/communityPosts/$(resource.data.postId)).data.status == 'approved'
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && request.resource.data.authorDisplayName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName
+        && request.resource.data.get('authorAvatarUrl', '') == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('avatarUrl', '')
         && validText(request.resource.data.authorDisplayName, 2, 50)
         && validAvatarUrl(request.resource.data.get('authorAvatarUrl', ''))
         && validText(request.resource.data.body, 2, 1200)
@@ -474,11 +490,13 @@ service cloud.firestore {
 
     // -------------------------------------------------------------------------
     // follows/{followerUid_targetUid}
+    // Option B: Authenticated-only follow graph reads.
     // Deterministic ID prevents duplicate follows & enforces no self-follow.
-    // Verified denormalized handles against users/{uid} docs.
+    // Verified denormalized handles & display names against users/{uid} docs.
     // -------------------------------------------------------------------------
     match /follows/{followId} {
-      allow read: if true;
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
 
       allow create: if isSignedIn()
         && request.resource.data.keys().hasOnly([
@@ -507,6 +525,8 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/users/$(request.resource.data.targetUid))
         && request.resource.data.followerUsername == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username
         && request.resource.data.targetUsername == get(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.username
+        && request.resource.data.followerDisplayName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName
+        && request.resource.data.targetDisplayName == get(/databases/$(database)/documents/users/$(request.resource.data.targetUid)).data.displayName
         && validText(request.resource.data.followerDisplayName, 2, 50)
         && validText(request.resource.data.targetDisplayName, 2, 50)
         && request.resource.data.createdAt == request.time;
@@ -518,32 +538,68 @@ service cloud.firestore {
 
     // -------------------------------------------------------------------------
     // postLikes/{postId_uid}
-    // Deterministic ID prevents duplicate likes.
+    // Owner-only read privacy + atomic likesCount coupling on create & delete.
     // -------------------------------------------------------------------------
     match /postLikes/{likeId} {
-      allow read: if true;
+      allow get: if isSignedIn() && (
+        (resource != null && resource.data.uid == request.auth.uid) ||
+        (
+          resource == null &&
+          likeId.size() > request.auth.uid.size() + 1 &&
+          likeId[likeId.size() - request.auth.uid.size() - 1 : likeId.size()] == ('_' + request.auth.uid)
+        )
+      );
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
 
       allow create: if isSignedIn()
         && request.resource.data.keys().hasOnly(['postId', 'uid', 'createdAt'])
         && request.resource.data.keys().hasAll(['postId', 'uid', 'createdAt'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.postId is string
+        && request.resource.data.postId.matches('^[a-zA-Z0-9_-]{2,120}$')
         && likeId == (request.resource.data.postId + '_' + request.auth.uid)
         && request.resource.data.createdAt == request.time
         && exists(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId))
-        && get(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId)).data.status == 'approved';
+        && get(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId)).data.status == 'approved'
+        && existsAfter(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId))
+        && getAfter(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId)).data.status == 'approved'
+        && getAfter(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId)).data.get('likesCount', -1)
+           == get(/databases/$(database)/documents/communityPosts/$(request.resource.data.postId)).data.get('likesCount', 0) + 1;
 
       allow update: if false;
 
-      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow delete: if isSignedIn()
+        && resource.data.uid == request.auth.uid
+        && (
+          !existsAfter(/databases/$(database)/documents/communityPosts/$(resource.data.postId))
+          || (
+            exists(/databases/$(database)/documents/communityPosts/$(resource.data.postId))
+            && get(/databases/$(database)/documents/communityPosts/$(resource.data.postId)).data.status == 'approved'
+            && getAfter(/databases/$(database)/documents/communityPosts/$(resource.data.postId)).data.status == 'approved'
+            && getAfter(/databases/$(database)/documents/communityPosts/$(resource.data.postId)).data.get('likesCount', -1) >= 0
+            && getAfter(/databases/$(database)/documents/communityPosts/$(resource.data.postId)).data.get('likesCount', -1)
+               == get(/databases/$(database)/documents/communityPosts/$(resource.data.postId)).data.get('likesCount', 0) - 1
+          )
+        );
     }
 
     // -------------------------------------------------------------------------
     // reports/{reportId}
-    // Abuse & spam reporting by signed-in users; reviewed by admin.
+    // Deterministic reportId ({targetType}_{targetId}_{uid}) prevents spam duplicates.
+    // Verified target existence & valid targetId format.
     // -------------------------------------------------------------------------
     match /reports/{reportId} {
-      allow read: if isAdmin() || (isSignedIn() && resource.data.reporterUid == request.auth.uid);
+      allow get: if isAdmin() || (
+        isSignedIn() && (
+          (resource != null && resource.data.reporterUid == request.auth.uid) ||
+          (
+            resource == null &&
+            reportId.size() > request.auth.uid.size() + 1 &&
+            reportId[reportId.size() - request.auth.uid.size() - 1 : reportId.size()] == ('_' + request.auth.uid)
+          )
+        )
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.reporterUid == request.auth.uid);
 
       allow create: if isSignedIn()
         && request.resource.data.keys().hasOnly([
@@ -564,7 +620,24 @@ service cloud.firestore {
         ])
         && request.resource.data.reporterUid == request.auth.uid
         && request.resource.data.targetType in ['post', 'comment', 'user']
-        && validText(request.resource.data.targetId, 2, 120)
+        && request.resource.data.targetId is string
+        && request.resource.data.targetId.matches('^[a-zA-Z0-9_-]{2,120}$')
+        && reportId == (request.resource.data.targetType + '_' + request.resource.data.targetId + '_' + request.auth.uid)
+        && (
+          (
+            request.resource.data.targetType == 'post'
+            && exists(/databases/$(database)/documents/communityPosts/$(request.resource.data.targetId))
+            && get(/databases/$(database)/documents/communityPosts/$(request.resource.data.targetId)).data.status == 'approved'
+          ) || (
+            request.resource.data.targetType == 'comment'
+            && exists(/databases/$(database)/documents/comments/$(request.resource.data.targetId))
+            && exists(/databases/$(database)/documents/communityPosts/$(get(/databases/$(database)/documents/comments/$(request.resource.data.targetId)).data.postId))
+            && get(/databases/$(database)/documents/communityPosts/$(get(/databases/$(database)/documents/comments/$(request.resource.data.targetId)).data.postId)).data.status == 'approved'
+          ) || (
+            request.resource.data.targetType == 'user'
+            && exists(/databases/$(database)/documents/users/$(request.resource.data.targetId))
+          )
+        )
         && validText(request.resource.data.reason, 4, 400)
         && request.resource.data.status == 'open'
         && request.resource.data.createdAt == request.time;

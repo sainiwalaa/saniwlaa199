@@ -32,6 +32,7 @@ import {
   CommunityCategoryId,
   CommunityComment,
   CommunityFollow,
+  CommunityFollowListResult,
   CommunityPost,
   CommunityPostStats,
   CommunityPostStatus,
@@ -94,6 +95,25 @@ function requireAuth() {
     throw new Error('Firebase Auth कॉन्फ़िगर नहीं है। कृपया VITE_FIREBASE_* सेटिंग्स जोड़ें।');
   }
   return auth;
+}
+
+function getFirestoreErrorCode(err: unknown): string {
+  if (err && typeof err === 'object' && 'code' in err) {
+    return String((err as { code?: unknown }).code || '').toLowerCase();
+  }
+  return '';
+}
+
+function isAuthOrPermissionError(err: unknown): boolean {
+  const code = getFirestoreErrorCode(err);
+  const msg = err instanceof Error ? err.message.toLowerCase() : '';
+  return (
+    code.includes('permission-denied') ||
+    code.includes('unauthenticated') ||
+    msg.includes('insufficient permissions') ||
+    msg.includes('permission-denied') ||
+    msg.includes('unauthenticated')
+  );
 }
 
 function mapUserDoc(snap: DocumentSnapshot): CommunityUserProfile | null {
@@ -351,7 +371,13 @@ export async function updateMyUserProfile(
     avatarUrl: string;
     socialLinks: SocialLinks;
   }
-): Promise<void> {
+): Promise<{
+  displayName: string;
+  bio: string;
+  city: string;
+  avatarUrl: string;
+  socialLinks: SocialLinks;
+}> {
   const db = requireDb();
   const cleanDisplayName = updates.displayName.trim();
   if (cleanDisplayName.length < 2 || cleanDisplayName.length > 50) {
@@ -368,15 +394,26 @@ export async function updateMyUserProfile(
     throw new Error(socialRes.error || 'अमान्य Social Link');
   }
 
+  const cleanBio = updates.bio.trim().slice(0, 280);
+  const cleanCity = updates.city.trim().slice(0, 60);
+
   await updateDoc(doc(db, 'users', uid), {
     displayName: cleanDisplayName,
-    bio: updates.bio.trim().slice(0, 280),
-    city: updates.city.trim().slice(0, 60),
+    bio: cleanBio,
+    city: cleanCity,
     avatarUrl: avatarRes.url,
     socialLinks: socialRes.sanitized,
     updatedAt: serverTimestamp()
   });
   userProfileCache.delete(uid);
+
+  return {
+    displayName: cleanDisplayName,
+    bio: cleanBio,
+    city: cleanCity,
+    avatarUrl: avatarRes.url,
+    socialLinks: socialRes.sanitized
+  };
 }
 
 export async function fetchCommunityMembers(limitCount = 30): Promise<CommunityUserProfile[]> {
@@ -930,23 +967,45 @@ export async function fetchUserFollowStats(
   currentUid: string | null
 ): Promise<CommunityUserFollowStats> {
   const db = getFirestoreDbInstance();
-  if (!db || !targetUid) {
-    return { followersCount: 0, followingCount: 0, isFollowing: false };
+  const auth = getFirebaseAuthInstance();
+  const signedInUid = auth?.currentUser?.uid || null;
+
+  // Option B: Guest visitors MUST NOT issue any Firestore follows query or count call.
+  if (!db || !targetUid || !currentUid || !signedInUid) {
+    return {
+      followersCount: 0,
+      followingCount: 0,
+      isFollowing: false,
+      requiresAuth: !currentUid || !signedInUid
+    };
   }
 
-  const [followersAgg, followingAgg, followSnap] = await Promise.all([
-    getCountFromServer(query(collection(db, 'follows'), where('targetUid', '==', targetUid))),
-    getCountFromServer(query(collection(db, 'follows'), where('followerUid', '==', targetUid))),
-    currentUid && currentUid !== targetUid
-      ? getDoc(doc(db, 'follows', `${currentUid}_${targetUid}`))
-      : Promise.resolve(null)
-  ]);
+  try {
+    const [followersAgg, followingAgg, followSnap] = await Promise.all([
+      getCountFromServer(query(collection(db, 'follows'), where('targetUid', '==', targetUid))),
+      getCountFromServer(query(collection(db, 'follows'), where('followerUid', '==', targetUid))),
+      signedInUid !== targetUid
+        ? getDoc(doc(db, 'follows', `${signedInUid}_${targetUid}`))
+        : Promise.resolve(null)
+    ]);
 
-  return {
-    followersCount: followersAgg.data().count,
-    followingCount: followingAgg.data().count,
-    isFollowing: Boolean(followSnap && followSnap.exists())
-  };
+    return {
+      followersCount: followersAgg.data().count,
+      followingCount: followingAgg.data().count,
+      isFollowing: Boolean(followSnap && followSnap.exists()),
+      requiresAuth: false
+    };
+  } catch (err) {
+    if (isAuthOrPermissionError(err)) {
+      return {
+        followersCount: 0,
+        followingCount: 0,
+        isFollowing: false,
+        requiresAuth: true
+      };
+    }
+    throw err;
+  }
 }
 
 export async function toggleFollowUser(
@@ -957,72 +1016,157 @@ export async function toggleFollowUser(
     throw new Error('आप स्वयं को Follow नहीं कर सकते।');
   }
   const db = requireDb();
-  const followRef = doc(db, 'follows', `${follower.uid}_${target.uid}`);
-  const existing = await getDoc(followRef);
-  if (existing.exists()) {
-    await deleteDoc(followRef);
-    return false;
+  const auth = getFirebaseAuthInstance();
+  if (!auth?.currentUser?.uid || auth.currentUser.uid !== follower.uid) {
+    throw new Error('Follow करने के लिए कृपया Google Sign-In करें।');
   }
-  await setDoc(followRef, {
-    followerUid: follower.uid,
-    followerUsername: follower.username,
-    followerDisplayName: follower.displayName,
-    targetUid: target.uid,
-    targetUsername: target.username,
-    targetDisplayName: target.displayName,
-    createdAt: serverTimestamp()
-  });
-  return true;
+
+  const followRef = doc(db, 'follows', `${follower.uid}_${target.uid}`);
+  try {
+    const existing = await getDoc(followRef);
+    if (existing.exists()) {
+      await deleteDoc(followRef);
+      return false;
+    }
+
+    // Fetch fresh canonical user docs directly from Firestore (bypassing 3-min cache)
+    // so followerDisplayName / targetDisplayName match strict security rules.
+    const [freshFollowerSnap, freshTargetSnap] = await Promise.all([
+      getDoc(doc(db, 'users', follower.uid)),
+      getDoc(doc(db, 'users', target.uid))
+    ]);
+    const freshFollower = mapUserDoc(freshFollowerSnap);
+    const freshTarget = mapUserDoc(freshTargetSnap);
+
+    if (!freshFollower) {
+      throw new Error('कृपया Follow करने से पहले अपनी कम्युनिटी प्रोफ़ाइल सेव करें।');
+    }
+    if (!freshTarget) {
+      throw new Error('लक्ष्य सदस्य प्रोफ़ाइल उपलब्ध नहीं है।');
+    }
+
+    const now = Date.now();
+    userProfileCache.set(freshFollower.uid, { value: freshFollower, ts: now });
+    userProfileCache.set(freshTarget.uid, { value: freshTarget, ts: now });
+
+    await setDoc(followRef, {
+      followerUid: freshFollower.uid,
+      followerUsername: freshFollower.username,
+      followerDisplayName: freshFollower.displayName,
+      targetUid: freshTarget.uid,
+      targetUsername: freshTarget.username,
+      targetDisplayName: freshTarget.displayName,
+      createdAt: serverTimestamp()
+    });
+    return true;
+  } catch (err) {
+    if (isAuthOrPermissionError(err)) {
+      throw new Error('Follow अपडेट करने के लिए Google Sign-In और मान्य प्रोफ़ाइल आवश्यक है।');
+    }
+    throw err;
+  }
 }
 
-export async function fetchFollowers(targetUid: string, limitCount = 40): Promise<CommunityFollow[]> {
+export async function fetchFollowers(
+  targetUid: string,
+  limitCount = 40
+): Promise<CommunityFollowListResult> {
   const db = getFirestoreDbInstance();
-  if (!db || !targetUid) return [];
-  const q = query(
-    collection(db, 'follows'),
-    where('targetUid', '==', targetUid),
-    orderBy('createdAt', 'desc'),
-    limit(limitCount)
-  );
-  const snap = await getDocs(q);
-  return snap.docs.map(d => {
-    const data = d.data();
+  const auth = getFirebaseAuthInstance();
+  if (!auth?.currentUser?.uid) {
     return {
-      id: d.id,
-      followerUid: String(data.followerUid || ''),
-      followerUsername: String(data.followerUsername || ''),
-      followerDisplayName: String(data.followerDisplayName || ''),
-      targetUid: String(data.targetUid || ''),
-      targetUsername: String(data.targetUsername || ''),
-      targetDisplayName: String(data.targetDisplayName || ''),
-      createdAt: toMillis(data.createdAt)
+      items: [],
+      requiresAuth: true,
+      error: 'Followers सूची देखने के लिए Google Sign-In आवश्यक है।'
     };
-  });
+  }
+  if (!db || !targetUid) {
+    return { items: [], requiresAuth: false };
+  }
+
+  try {
+    const q = query(
+      collection(db, 'follows'),
+      where('targetUid', '==', targetUid),
+      orderBy('createdAt', 'desc'),
+      limit(limitCount)
+    );
+    const snap = await getDocs(q);
+    const items = snap.docs.map(d => {
+      const data = d.data();
+      return {
+        id: d.id,
+        followerUid: String(data.followerUid || ''),
+        followerUsername: String(data.followerUsername || ''),
+        followerDisplayName: String(data.followerDisplayName || ''),
+        targetUid: String(data.targetUid || ''),
+        targetUsername: String(data.targetUsername || ''),
+        targetDisplayName: String(data.targetDisplayName || ''),
+        createdAt: toMillis(data.createdAt)
+      };
+    });
+    return { items, requiresAuth: false };
+  } catch (err) {
+    if (isAuthOrPermissionError(err)) {
+      return {
+        items: [],
+        requiresAuth: true,
+        error: 'Followers सूची देखने के लिए कृपया Google Sign-In करें।'
+      };
+    }
+    throw err;
+  }
 }
 
-export async function fetchFollowing(followerUid: string, limitCount = 40): Promise<CommunityFollow[]> {
+export async function fetchFollowing(
+  followerUid: string,
+  limitCount = 40
+): Promise<CommunityFollowListResult> {
   const db = getFirestoreDbInstance();
-  if (!db || !followerUid) return [];
-  const q = query(
-    collection(db, 'follows'),
-    where('followerUid', '==', followerUid),
-    orderBy('createdAt', 'desc'),
-    limit(limitCount)
-  );
-  const snap = await getDocs(q);
-  return snap.docs.map(d => {
-    const data = d.data();
+  const auth = getFirebaseAuthInstance();
+  if (!auth?.currentUser?.uid) {
     return {
-      id: d.id,
-      followerUid: String(data.followerUid || ''),
-      followerUsername: String(data.followerUsername || ''),
-      followerDisplayName: String(data.followerDisplayName || ''),
-      targetUid: String(data.targetUid || ''),
-      targetUsername: String(data.targetUsername || ''),
-      targetDisplayName: String(data.targetDisplayName || ''),
-      createdAt: toMillis(data.createdAt)
+      items: [],
+      requiresAuth: true,
+      error: 'Following सूची देखने के लिए Google Sign-In आवश्यक है।'
     };
-  });
+  }
+  if (!db || !followerUid) {
+    return { items: [], requiresAuth: false };
+  }
+
+  try {
+    const q = query(
+      collection(db, 'follows'),
+      where('followerUid', '==', followerUid),
+      orderBy('createdAt', 'desc'),
+      limit(limitCount)
+    );
+    const snap = await getDocs(q);
+    const items = snap.docs.map(d => {
+      const data = d.data();
+      return {
+        id: d.id,
+        followerUid: String(data.followerUid || ''),
+        followerUsername: String(data.followerUsername || ''),
+        followerDisplayName: String(data.followerDisplayName || ''),
+        targetUid: String(data.targetUid || ''),
+        targetUsername: String(data.targetUsername || ''),
+        targetDisplayName: String(data.targetDisplayName || ''),
+        createdAt: toMillis(data.createdAt)
+      };
+    });
+    return { items, requiresAuth: false };
+  } catch (err) {
+    if (isAuthOrPermissionError(err)) {
+      return {
+        items: [],
+        requiresAuth: true,
+        error: 'Following सूची देखने के लिए कृपया Google Sign-In करें।'
+      };
+    }
+    throw err;
+  }
 }
 
 export async function submitCommunityReport(input: {
@@ -1032,22 +1176,56 @@ export async function submitCommunityReport(input: {
   reason: string;
 }): Promise<void> {
   const db = requireDb();
-  const cooldown = checkClientActionCooldown('submit_report', 8000);
-  if (!cooldown.allowed) {
-    throw new Error(`कृपया अगली रिपोर्ट से पहले ${cooldown.waitSeconds} सेकंड प्रतीक्षा करें।`);
+  const auth = getFirebaseAuthInstance();
+  if (!auth?.currentUser?.uid || auth.currentUser.uid !== input.reporterUid) {
+    throw new Error('रिपोर्ट सबमिट करने के लिए Google Sign-In आवश्यक है।');
+  }
+  const cleanTargetId = String(input.targetId || '').trim();
+  if (!/^[a-zA-Z0-9_-]{2,120}$/.test(cleanTargetId)) {
+    throw new Error('अमान्य सामग्री ID।');
   }
   const cleanReason = input.reason.trim();
   if (cleanReason.length < 4 || cleanReason.length > 400) {
     throw new Error('कृपया 4 से 400 अक्षरों के बीच रिपोर्ट का कारण लिखें।');
   }
-  await addDoc(collection(db, 'reports'), {
-    targetType: input.targetType,
-    targetId: input.targetId,
-    reporterUid: input.reporterUid,
-    reason: cleanReason,
-    status: 'open',
-    createdAt: serverTimestamp()
-  });
+
+  const reportId = `${input.targetType}_${cleanTargetId}_${input.reporterUid}`;
+  const reportRef = doc(db, 'reports', reportId);
+
+  try {
+    const existing = await getDoc(reportRef);
+    if (existing.exists()) {
+      throw new Error('आप इस सामग्री की रिपोर्ट पहले ही सबमिट कर चुके हैं। हमारी टीम इसकी समीक्षा कर रही है।');
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('पहले ही सबमिट')) {
+      throw err;
+    }
+    if (!isAuthOrPermissionError(err)) {
+      throw err;
+    }
+  }
+
+  const cooldown = checkClientActionCooldown('submit_report', 8000);
+  if (!cooldown.allowed) {
+    throw new Error(`कृपया अगली रिपोर्ट से पहले ${cooldown.waitSeconds} सेकंड प्रतीक्षा करें।`);
+  }
+
+  try {
+    await setDoc(reportRef, {
+      targetType: input.targetType,
+      targetId: cleanTargetId,
+      reporterUid: input.reporterUid,
+      reason: cleanReason,
+      status: 'open',
+      createdAt: serverTimestamp()
+    });
+  } catch (err) {
+    if (isAuthOrPermissionError(err)) {
+      throw new Error('आप पहले ही इस सामग्री की रिपोर्ट कर चुके हैं या यह सामग्री उपलब्ध नहीं है।');
+    }
+    throw err;
+  }
 }
 
 export async function fetchOpenReportsForAdmin(limitCount = 30): Promise<CommunityReport[]> {

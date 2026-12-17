@@ -65,6 +65,7 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
   const [followingList, setFollowingList] = useState<CommunityFollow[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [followBusy, setFollowBusy] = useState(false);
+  const [followAuthNotice, setFollowAuthNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -72,6 +73,7 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
     (async () => {
       setLoading(true);
       setError(null);
+      setFollowAuthNotice(null);
       setFollowersList(null);
       setFollowingList(null);
       onProfileLoadedForSeo(null, 0, true);
@@ -116,12 +118,14 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
 
   const handleToggleFollow = async () => {
     if (!profile) return;
-    if (!currentProfile) {
+    if (!currentUid || !currentProfile) {
+      setFollowAuthNotice('सदस्यों को Follow करने और Follow सूची देखने के लिए Google Sign-In आवश्यक है।');
       onRequireLogin();
       return;
     }
     setFollowBusy(true);
     setError(null);
+    setFollowAuthNotice(null);
     try {
       const nowFollowing = await toggleFollowUser(currentProfile, profile);
       setFollowStats(prev => ({
@@ -161,14 +165,27 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
 
   const handleShowFollowers = async () => {
     if (!profile) return;
+    if (!currentUid) {
+      setFollowersList(null);
+      setFollowingList(null);
+      setFollowAuthNotice('Followers संख्या और सूची देखने के लिए कृपया Google Sign-In करें।');
+      onRequireLogin();
+      return;
+    }
     if (followersList) {
       setFollowersList(null);
       return;
     }
     try {
-      const rows = await fetchFollowers(profile.uid, 40);
+      const res = await fetchFollowers(profile.uid, 40);
+      if (res.requiresAuth) {
+        setFollowAuthNotice(res.error || 'Followers सूची देखने के लिए Google Sign-In आवश्यक है।');
+        onRequireLogin();
+        return;
+      }
+      setFollowAuthNotice(null);
       setFollowingList(null);
-      setFollowersList(rows);
+      setFollowersList(res.items);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Followers सूची लोड नहीं हो सकी।');
     }
@@ -176,20 +193,34 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
 
   const handleShowFollowing = async () => {
     if (!profile) return;
+    if (!currentUid) {
+      setFollowersList(null);
+      setFollowingList(null);
+      setFollowAuthNotice('Following संख्या और सूची देखने के लिए कृपया Google Sign-In करें।');
+      onRequireLogin();
+      return;
+    }
     if (followingList) {
       setFollowingList(null);
       return;
     }
     try {
-      const rows = await fetchFollowing(profile.uid, 40);
+      const res = await fetchFollowing(profile.uid, 40);
+      if (res.requiresAuth) {
+        setFollowAuthNotice(res.error || 'Following सूची देखने के लिए Google Sign-In आवश्यक है।');
+        onRequireLogin();
+        return;
+      }
+      setFollowAuthNotice(null);
       setFollowersList(null);
-      setFollowingList(rows);
+      setFollowingList(res.items);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Following सूची लोड नहीं हो सकी।');
     }
   };
 
   const isOwnProfile = Boolean(currentUid && profile && currentUid === profile.uid);
+  const showFollowSignInState = !currentUid || Boolean(followStats.requiresAuth);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -277,15 +308,51 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '14px' }}>
               <button type="button" onClick={handleShowFollowers} className="community-icon-btn">
                 <Users size={14} />
-                <span><strong>{followStats.followersCount}</strong> Followers</span>
+                <span>
+                  {showFollowSignInState ? (
+                    'Followers (Sign-In आवश्यक)'
+                  ) : (
+                    <><strong>{followStats.followersCount}</strong> Followers</>
+                  )}
+                </span>
               </button>
               <button type="button" onClick={handleShowFollowing} className="community-icon-btn">
-                <span><strong>{followStats.followingCount}</strong> Following</span>
+                <span>
+                  {showFollowSignInState ? (
+                    'Following (Sign-In आवश्यक)'
+                  ) : (
+                    <><strong>{followStats.followingCount}</strong> Following</>
+                  )}
+                </span>
               </button>
               <span className="community-icon-btn">
                 <span><strong>{posts.length}</strong> Approved Posts</span>
               </span>
             </div>
+
+            {(showFollowSignInState || followAuthNotice) && (
+              <div
+                style={{
+                  marginTop: '12px',
+                  padding: '10px 12px',
+                  backgroundColor: '#f8fafc',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: '10px',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px'
+                }}
+              >
+                <span style={{ fontSize: '0.82rem', color: '#334155', fontWeight: 600 }}>
+                  {followAuthNotice || 'Followers/Following संख्या और सूची देखने के लिए Google Sign-In आवश्यक है।'}
+                </span>
+                <button type="button" onClick={onRequireLogin} className="community-secondary-btn">
+                  Google Sign-In करें
+                </button>
+              </div>
+            )}
 
             <div style={{ marginTop: '12px' }}>
               <CommunityShareBar

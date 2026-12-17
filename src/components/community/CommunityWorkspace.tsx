@@ -137,6 +137,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
   } | null>(null);
   const [reportReason, setReportReason] = useState('');
   const [reportBusy, setReportBusy] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
 
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -197,7 +198,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
         return;
       }
       try {
-        const [prof, adminFlag, myFollowing] = await Promise.all([
+        const [prof, adminFlag, myFollowingRes] = await Promise.all([
           fetchUserProfileByUid(user.uid),
           checkIsCommunityAdmin(user.uid),
           fetchFollowing(user.uid, 60)
@@ -205,7 +206,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
         if (!isMountedRef.current || seq !== authSeqRef.current) return;
         setMyProfile(prof);
         setIsAdmin(adminFlag);
-        setFollowingUids(new Set(myFollowing.map(f => f.targetUid)));
+        setFollowingUids(new Set(myFollowingRes.items.map(f => f.targetUid)));
         if (!prof) {
           setShowProfileModal(true);
         }
@@ -430,6 +431,16 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
     }
   };
 
+  const handleRequireAuthOrProfile = () => {
+    if (!authUser) {
+      handleLogin();
+      return;
+    }
+    if (!myProfile) {
+      setShowProfileModal(true);
+    }
+  };
+
   const handleOpenComposer = () => {
     if (!authUser) {
       handleLogin();
@@ -482,8 +493,13 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
   };
 
   const handleToggleFollowAuthor = async (authorUid: string) => {
-    if (!authUser || !myProfile) {
+    if (!authUser) {
+      setBannerMessage('सदस्यों को Follow करने के लिए Google Sign-In आवश्यक है।');
       handleLogin();
+      return;
+    }
+    if (!myProfile) {
+      setShowProfileModal(true);
       return;
     }
     const target =
@@ -527,12 +543,14 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
     }
     setReportTarget({ targetType, targetId });
     setReportReason('');
+    setReportError(null);
   };
 
   const handleSubmitReport = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!authUser || !reportTarget) return;
     setReportBusy(true);
+    setReportError(null);
     setErrorMessage(null);
     try {
       await submitCommunityReport({
@@ -543,9 +561,12 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
       });
       setReportTarget(null);
       setReportReason('');
+      setReportError(null);
       setBannerMessage('आपकी रिपोर्ट Moderation टीम को भेज दी गई है। धन्यवाद!');
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'रिपोर्ट सबमिट नहीं हो सकी।');
+      const msg = err instanceof Error ? err.message : 'रिपोर्ट सबमिट नहीं हो सकी।';
+      setReportError(msg);
+      setErrorMessage(msg);
     } finally {
       setReportBusy(false);
     }
@@ -825,7 +846,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
               isAdmin={isAdmin}
               onBackToCommunity={onNavigateCommunityHub}
               onOpenProfile={onNavigateProfile}
-              onRequireLogin={handleLogin}
+              onRequireLogin={handleRequireAuthOrProfile}
               onEditPost={handleOpenEditPost}
               onReportItem={handleOpenReportModal}
               onPostLoadedForSeo={updateCommunityPostSeo}
@@ -843,7 +864,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
               onOpenProfile={onNavigateProfile}
               onEditOwnProfile={() => setShowProfileModal(true)}
               onEditPost={handleOpenEditPost}
-              onRequireLogin={handleLogin}
+              onRequireLogin={handleRequireAuthOrProfile}
               onProfileLoadedForSeo={updateCommunityProfileSeo}
             />
           </div>
@@ -1217,6 +1238,20 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
               </button>
             </div>
             <form onSubmit={handleSubmitReport} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {reportError && (
+                <div
+                  style={{
+                    backgroundColor: '#fee2e2',
+                    color: '#991b1b',
+                    borderRadius: '10px',
+                    padding: '9px 12px',
+                    fontSize: '0.84rem',
+                    fontWeight: 600
+                  }}
+                >
+                  {reportError}
+                </div>
+              )}
               <div>
                 <label htmlFor="comm-report-reason" className="community-field-label">
                   रिपोर्ट करने का कारण (4 से 400 अक्षर)

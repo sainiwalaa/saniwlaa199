@@ -66,7 +66,7 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
         });
         onSaved(created);
       } else {
-        await updateMyUserProfile(uid, {
+        const sanitized = await updateMyUserProfile(uid, {
           displayName,
           bio,
           city,
@@ -75,11 +75,7 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
         });
         onSaved({
           ...existingProfile,
-          displayName: displayName.trim(),
-          bio: bio.trim(),
-          city: city.trim(),
-          avatarUrl: avatarUrl.trim(),
-          socialLinks,
+          ...sanitized,
           updatedAt: Date.now()
         });
       }

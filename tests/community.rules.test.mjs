@@ -8,15 +8,21 @@ import {
   initializeTestEnvironment
 } from '@firebase/rules-unit-testing';
 import {
+  collection,
   deleteDoc,
   deleteField,
   doc,
+  getCountFromServer,
   getDoc,
+  getDocs,
   increment,
-  runTransaction,
+  limit,
+  orderBy,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   writeBatch
 } from 'firebase/firestore';
 
@@ -135,7 +141,7 @@ test('3. Post Create: Pending + serverTimestamp allowed; direct Approved, future
     authorUid: 'user_a',
     authorUsername: 'rahul_s',
     authorDisplayName: 'Rahul S',
-    authorAvatarUrl: '',
+    authorAvatarUrl: 'https://example.com/avatar.png',
     title: 'SSC CGL Form Correction Date Guide',
     body: 'Friends, please check official portal before submitting correction form.',
     category: 'sarkari-naukri',
@@ -195,18 +201,24 @@ test('6. Unauthorized Edit/Delete Denied, Self-Approval Denied, & Post-Approval 
 
   // Author can edit pending post with serverTimestamp()
   await assertSucceeds(updateDoc(doc(authorDb, 'communityPosts', 'post_pending_edit'), {
+    authorDisplayName: 'Author A',
+    authorAvatarUrl: 'https://example.com/avatar.png',
     title: 'Updated Helpful Deal Title',
     updatedAt: serverTimestamp()
   }));
 
   // CRITICAL: Author editing an APPROVED post WITHOUT resetting status to pending MUST FAIL!
   await assertFails(updateDoc(doc(authorDb, 'communityPosts', 'post_approved_edit'), {
+    authorDisplayName: 'Author A',
+    authorAvatarUrl: 'https://example.com/avatar.png',
     title: 'Sneaky Phishing Update',
     updatedAt: serverTimestamp()
   }));
 
   // Author editing an APPROVED post while explicitly resetting status to 'pending' and clearing moderation fields SUCCEEDS
   await assertSucceeds(updateDoc(doc(authorDb, 'communityPosts', 'post_approved_edit'), {
+    authorDisplayName: 'Author A',
+    authorAvatarUrl: 'https://example.com/avatar.png',
     title: 'Edited Legitimate Deal Title',
     status: 'pending',
     moderatedBy: deleteField(),
@@ -383,7 +395,7 @@ test('11. Comment Depth-1 Reply Allowed, Depth-2 Reply Denied, Pending Post Deni
       authorUid: 'uid_b',
       authorUsername: 'member_b',
       authorDisplayName: 'Member B',
-      authorAvatarUrl: '',
+      authorAvatarUrl: 'https://example.com/avatar.png',
       body: 'Trying to comment on pending post',
       textColor: 'default',
       externalLink: '',
@@ -401,7 +413,7 @@ test('11. Comment Depth-1 Reply Allowed, Depth-2 Reply Denied, Pending Post Deni
       authorUid: 'uid_b',
       authorUsername: 'member_b',
       authorDisplayName: 'Member B',
-      authorAvatarUrl: '',
+      authorAvatarUrl: 'https://example.com/avatar.png',
       body: 'Very useful deal information!',
       textColor: 'emerald',
       externalLink: 'https://example.com',
@@ -419,7 +431,7 @@ test('11. Comment Depth-1 Reply Allowed, Depth-2 Reply Denied, Pending Post Deni
       authorUid: 'uid_a',
       authorUsername: 'member_a',
       authorDisplayName: 'Member A',
-      authorAvatarUrl: '',
+      authorAvatarUrl: 'https://example.com/avatar.png',
       body: 'Thank you for reading!',
       textColor: 'default',
       externalLink: '',
@@ -437,7 +449,7 @@ test('11. Comment Depth-1 Reply Allowed, Depth-2 Reply Denied, Pending Post Deni
       authorUid: 'uid_b',
       authorUsername: 'member_b',
       authorDisplayName: 'Member B',
-      authorAvatarUrl: '',
+      authorAvatarUrl: 'https://example.com/avatar.png',
       body: 'Nested level 2 reply',
       textColor: 'default',
       externalLink: '',
@@ -484,9 +496,10 @@ test('12. Zero-Trust Atomic likesCount Sync & Report Admin Resolution', async ()
   });
   await assertSucceeds(unlikeBatch.commit());
 
-  // Reports: user creates open report; cannot self-resolve; admin resolves cleanly
+  // Reports: user creates deterministic open report; cannot self-resolve; admin resolves cleanly
+  const deterministicRepId = 'post_post_app_uid_b';
   await assertSucceeds(
-    setDoc(doc(dbB, 'reports', 'rep_1'), {
+    setDoc(doc(dbB, 'reports', deterministicRepId), {
       targetType: 'post',
       targetId: 'post_app',
       reporterUid: 'uid_b',
@@ -495,9 +508,9 @@ test('12. Zero-Trust Atomic likesCount Sync & Report Admin Resolution', async ()
       createdAt: serverTimestamp()
     })
   );
-  await assertFails(updateDoc(doc(dbB, 'reports', 'rep_1'), { status: 'resolved' }));
+  await assertFails(updateDoc(doc(dbB, 'reports', deterministicRepId), { status: 'resolved' }));
   await assertSucceeds(
-    updateDoc(doc(adminDb, 'reports', 'rep_1'), {
+    updateDoc(doc(adminDb, 'reports', deterministicRepId), {
       status: 'resolved',
       resolvedBy: 'admin_1',
       resolvedAt: serverTimestamp()
@@ -733,7 +746,7 @@ test('18. data: URL Denied across profile avatar, socialLinks, post externalLink
       authorUid: 'uid_a',
       authorUsername: 'member_a',
       authorDisplayName: 'Member A',
-      authorAvatarUrl: '',
+      authorAvatarUrl: 'https://example.com/avatar.png',
       title: 'Checking data URL block',
       body: 'Attempting to attach a data URI external link in post.',
       category: 'general',
@@ -755,7 +768,7 @@ test('18. data: URL Denied across profile avatar, socialLinks, post externalLink
       authorUid: 'uid_a',
       authorUsername: 'member_a',
       authorDisplayName: 'Member A',
-      authorAvatarUrl: '',
+      authorAvatarUrl: 'https://example.com/avatar.png',
       body: 'Comment with data URI link',
       textColor: 'default',
       externalLink: 'data:application/javascript,alert(1)',
@@ -824,7 +837,7 @@ test('20. Fake Timestamp Denied across all collections', async () => {
       authorUid: 'uid_b',
       authorUsername: 'member_b',
       authorDisplayName: 'Member B',
-      authorAvatarUrl: '',
+      authorAvatarUrl: 'https://example.com/avatar.png',
       body: 'Comment with spoofed timestamp',
       textColor: 'default',
       externalLink: '',
@@ -852,7 +865,7 @@ test('20. Fake Timestamp Denied across all collections', async () => {
     })
   );
   await assertFails(
-    setDoc(doc(dbB, 'reports', 'rep_fake_ts'), {
+    setDoc(doc(dbB, 'reports', 'post_post_ts_app_uid_b'), {
       targetType: 'post',
       targetId: 'post_ts_app',
       reporterUid: 'uid_b',
@@ -861,5 +874,539 @@ test('20. Fake Timestamp Denied across all collections', async () => {
       createdAt: 1000
     })
   );
+});
+
+test('21. postLikes Standalone Create/Delete, Mismatched Delta & Counter Inflation Blocked; Parent Delete Cleanup Allowed', async () => {
+  await seedUser('uid_a', 'member_a', 'Member A');
+  await seedUser('uid_b', 'member_b', 'Member B');
+  await seedUser('uid_c', 'member_c', 'Member C');
+  await seedPost('post_inf', 'uid_a', 'member_a', 'approved', { likesCount: 2 });
+
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const adminCtxDb = ctx.firestore();
+    await setDoc(doc(adminCtxDb, 'postLikes', 'post_inf_uid_b'), {
+      postId: 'post_inf',
+      uid: 'uid_b',
+      createdAt: 1000
+    });
+    await setDoc(doc(adminCtxDb, 'postLikes', 'post_inf_deleted_post_uid_b'), {
+      postId: 'non_existent_post',
+      uid: 'uid_b',
+      createdAt: 1000
+    });
+  });
+
+  const dbA = testEnv.authenticatedContext('uid_a').firestore();
+  const dbB = testEnv.authenticatedContext('uid_b').firestore();
+  const dbC = testEnv.authenticatedContext('uid_c').firestore();
+
+  // Standalone postLikes delete without atomic -1 decrement MUST FAIL (blocks likesCount inflation)
+  await assertFails(deleteDoc(doc(dbB, 'postLikes', 'post_inf_uid_b')));
+
+  // Batch deleting postLikes while modifying title or keeping/deflating -2 MUST FAIL
+  const badUnlikeTwo = writeBatch(dbB);
+  badUnlikeTwo.delete(doc(dbB, 'postLikes', 'post_inf_uid_b'));
+  badUnlikeTwo.update(doc(dbB, 'communityPosts', 'post_inf'), { likesCount: 0 });
+  await assertFails(badUnlikeTwo.commit());
+
+  const badUnlikeTitle = writeBatch(dbB);
+  badUnlikeTitle.delete(doc(dbB, 'postLikes', 'post_inf_uid_b'));
+  badUnlikeTitle.update(doc(dbB, 'communityPosts', 'post_inf'), { likesCount: 1, title: 'Hijacked' });
+  await assertFails(badUnlikeTitle.commit());
+
+  // Standalone postLikes create without atomic +1 increment MUST FAIL (blocks deflation cycles)
+  await assertFails(
+    setDoc(doc(dbC, 'postLikes', 'post_inf_uid_c'), {
+      postId: 'post_inf',
+      uid: 'uid_c',
+      createdAt: serverTimestamp()
+    })
+  );
+
+  // Other user cannot delete uid_b's postLike even in a batch
+  const otherUnlike = writeBatch(dbC);
+  otherUnlike.delete(doc(dbC, 'postLikes', 'post_inf_uid_b'));
+  otherUnlike.update(doc(dbC, 'communityPosts', 'post_inf'), { likesCount: increment(-1) });
+  await assertFails(otherUnlike.commit());
+
+  // Valid atomic unlike (-1) SUCCEEDS and decrements likesCount by 1
+  const validUnlike = writeBatch(dbB);
+  validUnlike.delete(doc(dbB, 'postLikes', 'post_inf_uid_b'));
+  validUnlike.update(doc(dbB, 'communityPosts', 'post_inf'), { likesCount: increment(-1) });
+  await assertSucceeds(validUnlike.commit());
+  const postSnap = await getDoc(doc(dbA, 'communityPosts', 'post_inf'));
+  assert.equal(postSnap.data()?.likesCount, 1);
+
+  // Re-like atomically (+1) SUCCEEDS
+  const reLike = writeBatch(dbB);
+  reLike.set(doc(dbB, 'postLikes', 'post_inf_uid_b'), {
+    postId: 'post_inf',
+    uid: 'uid_b',
+    createdAt: serverTimestamp()
+  });
+  reLike.update(doc(dbB, 'communityPosts', 'post_inf'), { likesCount: increment(1) });
+  await assertSucceeds(reLike.commit());
+
+  // Orphaned postLikes cleanup when parent post is already deleted SUCCEEDS
+  await assertSucceeds(deleteDoc(doc(dbB, 'postLikes', 'post_inf_deleted_post_uid_b')));
+
+  // Atomic batch where author deletes parent post + postLikes doc cleanup SUCCEEDS
+  await assertSucceeds(deleteDoc(doc(dbA, 'communityPosts', 'post_inf')));
+  await assertSucceeds(deleteDoc(doc(dbB, 'postLikes', 'post_inf_uid_b')));
+});
+
+test('22. postLikes Owner-Only Privacy + First-Time getDoc on Non-Existent Doc', async () => {
+  await seedUser('uid_a', 'member_a', 'Member A');
+  await seedUser('uid_b', 'member_b', 'Member B');
+  await seedUser('uid_c', 'member_c', 'Member C');
+  await seedPost('post_priv', 'uid_a', 'member_a', 'approved', { likesCount: 1 });
+
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'postLikes', 'post_priv_uid_b'), {
+      postId: 'post_priv',
+      uid: 'uid_b',
+      createdAt: 1000
+    });
+  });
+
+  const guestDb = testEnv.unauthenticatedContext().firestore();
+  const dbB = testEnv.authenticatedContext('uid_b').firestore();
+  const dbC = testEnv.authenticatedContext('uid_c').firestore();
+
+  // Owner CAN get existing own like, first-time non-existent own like, and list own likes
+  await assertSucceeds(getDoc(doc(dbB, 'postLikes', 'post_priv_uid_b')));
+  await assertSucceeds(getDoc(doc(dbB, 'postLikes', 'post_other_uid_b')));
+  await assertSucceeds(getDocs(query(collection(dbB, 'postLikes'), where('uid', '==', 'uid_b'), limit(200))));
+
+  // Owner CANNOT get malformed empty-postId doc '_uid_b'
+  await assertFails(getDoc(doc(dbB, 'postLikes', '_uid_b')));
+
+  // Guest and another user CANNOT read existing or non-existent postLikes of uid_b, nor enumerate
+  await assertFails(getDoc(doc(guestDb, 'postLikes', 'post_priv_uid_b')));
+  await assertFails(getDoc(doc(guestDb, 'postLikes', 'post_other_uid_b')));
+  await assertFails(getDocs(collection(guestDb, 'postLikes')));
+
+  await assertFails(getDoc(doc(dbC, 'postLikes', 'post_priv_uid_b')));
+  await assertFails(getDoc(doc(dbC, 'postLikes', 'post_other_uid_b')));
+  await assertFails(getDocs(collection(dbC, 'postLikes')));
+  await assertFails(getDocs(query(collection(dbC, 'postLikes'), where('uid', '==', 'uid_b'), limit(50))));
+});
+
+test('23. Option B follows Privacy (Guests Denied, Signed-In Allowed) & Canonical DisplayName Enforcement', async () => {
+  await seedUser('uid_a', 'member_a', 'Member A');
+  await seedUser('uid_b', 'member_b', 'Member B');
+  await seedUser('uid_c', 'member_c', 'Member C');
+
+  const guestDb = testEnv.unauthenticatedContext().firestore();
+  const dbA = testEnv.authenticatedContext('uid_a').firestore();
+  const dbC = testEnv.authenticatedContext('uid_c').firestore();
+
+  // Spoofed displayName on follow create MUST FAIL
+  await assertFails(
+    setDoc(doc(dbA, 'follows', 'uid_a_uid_b'), {
+      followerUid: 'uid_a',
+      followerUsername: 'member_a',
+      followerDisplayName: 'Fake Name',
+      targetUid: 'uid_b',
+      targetUsername: 'member_b',
+      targetDisplayName: 'Member B',
+      createdAt: serverTimestamp()
+    })
+  );
+  await assertFails(
+    setDoc(doc(dbA, 'follows', 'uid_a_uid_b'), {
+      followerUid: 'uid_a',
+      followerUsername: 'member_a',
+      followerDisplayName: 'Member A',
+      targetUid: 'uid_b',
+      targetUsername: 'member_b',
+      targetDisplayName: 'Imposter Target',
+      createdAt: serverTimestamp()
+    })
+  );
+
+  // Valid canonical follow SUCCEEDS
+  await assertSucceeds(
+    setDoc(doc(dbA, 'follows', 'uid_a_uid_b'), {
+      followerUid: 'uid_a',
+      followerUsername: 'member_a',
+      followerDisplayName: 'Member A',
+      targetUid: 'uid_b',
+      targetUsername: 'member_b',
+      targetDisplayName: 'Member B',
+      createdAt: serverTimestamp()
+    })
+  );
+
+  // Option B: Guest CANNOT get, list, or count follows
+  await assertFails(getDoc(doc(guestDb, 'follows', 'uid_a_uid_b')));
+  await assertFails(getDocs(collection(guestDb, 'follows')));
+  await assertFails(getDocs(query(collection(guestDb, 'follows'), where('targetUid', '==', 'uid_b'), orderBy('createdAt', 'desc'), limit(40))));
+  await assertFails(getCountFromServer(query(collection(guestDb, 'follows'), where('targetUid', '==', 'uid_b'))));
+
+  // Signed-in users CAN read follows, list followers/following, and aggregate counts
+  await assertSucceeds(getDoc(doc(dbC, 'follows', 'uid_a_uid_b')));
+  await assertSucceeds(getDocs(query(collection(dbC, 'follows'), where('targetUid', '==', 'uid_b'), orderBy('createdAt', 'desc'), limit(40))));
+  await assertSucceeds(getCountFromServer(query(collection(dbC, 'follows'), where('targetUid', '==', 'uid_b'))));
+
+  // Other user cannot delete uid_a's follow; owner uid_a can delete
+  await assertFails(deleteDoc(doc(dbC, 'follows', 'uid_a_uid_b')));
+  await assertSucceeds(deleteDoc(doc(dbA, 'follows', 'uid_a_uid_b')));
+});
+
+test('24. users Public Get + Bounded List (<= 100) + Unbounded/Over-Limit List Denied', async () => {
+  await seedUser('uid_a', 'member_a', 'Member A');
+  await seedUser('uid_b', 'member_b', 'Member B');
+
+  const guestDb = testEnv.unauthenticatedContext().firestore();
+  const dbA = testEnv.authenticatedContext('uid_a').firestore();
+
+  // Public single-doc get and bounded list (36 / 100) SUCCEED
+  await assertSucceeds(getDoc(doc(guestDb, 'users', 'uid_a')));
+  await assertSucceeds(getDocs(query(collection(guestDb, 'users'), orderBy('createdAt', 'desc'), limit(36))));
+  await assertSucceeds(getDocs(query(collection(guestDb, 'users'), limit(100))));
+
+  // Unbounded or over-100 list queries DENIED
+  await assertFails(getDocs(collection(guestDb, 'users')));
+  await assertFails(getDocs(query(collection(guestDb, 'users'), limit(101))));
+
+  // Unauthorized user modification / deletion DENIED
+  await assertFails(updateDoc(doc(dbA, 'users', 'uid_b'), { bio: 'Hacked', updatedAt: serverTimestamp() }));
+  await assertFails(deleteDoc(doc(dbA, 'users', 'uid_a')));
+});
+
+test('25. Canonical Author Profile Enforcement & Admin Moderation After Author Rename', async () => {
+  await seedAdmin('admin_1');
+  await seedUser('uid_a', 'member_a', 'Member A');
+  const dbA = testEnv.authenticatedContext('uid_a').firestore();
+  const adminDb = testEnv.authenticatedContext('admin_1').firestore();
+
+  // Spoofed authorDisplayName or authorAvatarUrl on post create DENIED
+  await assertFails(
+    setDoc(doc(dbA, 'communityPosts', 'post_spoof_name'), {
+      authorUid: 'uid_a',
+      authorUsername: 'member_a',
+      authorDisplayName: 'Admin Imposter',
+      authorAvatarUrl: 'https://example.com/avatar.png',
+      title: 'Valid Looking Title',
+      body: 'Attempting to spoof authorDisplayName on creation.',
+      category: 'general',
+      rating: null,
+      textColor: 'default',
+      externalLink: '',
+      externalLinkLabel: '',
+      tags: [],
+      likesCount: 0,
+      status: 'pending',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    })
+  );
+
+  // Valid pending post SUCCEEDS
+  await assertSucceeds(
+    setDoc(doc(dbA, 'communityPosts', 'post_rename_compat'), {
+      authorUid: 'uid_a',
+      authorUsername: 'member_a',
+      authorDisplayName: 'Member A',
+      authorAvatarUrl: 'https://example.com/avatar.png',
+      title: 'Post Created Before Profile Rename',
+      body: 'Testing that admin moderation still works after user renames displayName.',
+      category: 'general',
+      rating: null,
+      textColor: 'default',
+      externalLink: '',
+      externalLinkLabel: '',
+      tags: [],
+      likesCount: 0,
+      status: 'pending',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    })
+  );
+
+  // Author updates their profile displayName & avatarUrl
+  await assertSucceeds(
+    updateDoc(doc(dbA, 'users', 'uid_a'), {
+      displayName: 'Member A Renamed',
+      avatarUrl: 'https://example.com/new-avatar.png',
+      updatedAt: serverTimestamp()
+    })
+  );
+
+  // Admin can STILL approve the older pending post without hitting author profile mismatch
+  await assertSucceeds(
+    updateDoc(doc(adminDb, 'communityPosts', 'post_rename_compat'), {
+      status: 'approved',
+      moderatedBy: 'admin_1',
+      moderatedAt: serverTimestamp(),
+      moderationNote: 'Verified after rename',
+      updatedAt: serverTimestamp()
+    })
+  );
+});
+
+test('26. Comments Privacy (Pending/Rejected), Update Rules & Atomic Post-Unapproval Batch Protection', async () => {
+  await seedAdmin('admin_1');
+  await seedUser('uid_a', 'member_a', 'Member A');
+  await seedUser('uid_b', 'member_b', 'Member B');
+  await seedUser('uid_c', 'member_c', 'Member C');
+  await seedPost('post_app', 'uid_a', 'member_a', 'approved');
+  await seedPost('post_pend', 'uid_a', 'member_a', 'pending');
+  await seedPost('post_rej', 'uid_a', 'member_a', 'rejected');
+
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const adminCtxDb = ctx.firestore();
+    await setDoc(doc(adminCtxDb, 'comments', 'c_on_pend'), {
+      postId: 'post_pend',
+      parentId: null,
+      authorUid: 'uid_b',
+      authorUsername: 'member_b',
+      authorDisplayName: 'Member B',
+      authorAvatarUrl: 'https://example.com/avatar.png',
+      body: 'Comment left before unapproval',
+      textColor: 'default',
+      externalLink: '',
+      rating: null,
+      createdAt: 1000,
+      updatedAt: 1000
+    });
+    await setDoc(doc(adminCtxDb, 'comments', 'c_on_rej'), {
+      postId: 'post_rej',
+      parentId: null,
+      authorUid: 'uid_b',
+      authorUsername: 'member_b',
+      authorDisplayName: 'Member B',
+      authorAvatarUrl: 'https://example.com/avatar.png',
+      body: 'Comment on rejected post',
+      textColor: 'default',
+      externalLink: '',
+      rating: null,
+      createdAt: 1000,
+      updatedAt: 1000
+    });
+  });
+
+  const guestDb = testEnv.unauthenticatedContext().firestore();
+  const dbA = testEnv.authenticatedContext('uid_a').firestore();
+  const dbB = testEnv.authenticatedContext('uid_b').firestore();
+  const dbC = testEnv.authenticatedContext('uid_c').firestore();
+  const adminDb = testEnv.authenticatedContext('admin_1').firestore();
+
+  // Guest & third user CANNOT read pending/rejected posts OR their comments
+  await assertFails(getDocs(query(collection(guestDb, 'communityPosts'), orderBy('createdAt', 'desc'), limit(15))));
+  await assertFails(getDoc(doc(guestDb, 'comments', 'c_on_pend')));
+  await assertFails(getDoc(doc(dbC, 'comments', 'c_on_pend')));
+  await assertFails(getDoc(doc(guestDb, 'comments', 'c_on_rej')));
+  await assertFails(getDocs(query(collection(guestDb, 'comments'), where('postId', '==', 'post_pend'))));
+  await assertFails(getDocs(query(collection(dbC, 'comments'), where('postId', '==', 'post_pend'))));
+  await assertSucceeds(getDoc(doc(adminDb, 'comments', 'c_on_pend')));
+
+  // Author CANNOT update own comment when parent post is pending or rejected
+  await assertFails(updateDoc(doc(dbB, 'comments', 'c_on_pend'), { body: 'Edited on pending', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(dbB, 'comments', 'c_on_rej'), { body: 'Edited on rejected', updatedAt: serverTimestamp() }));
+
+  // Author CAN create & update own comment on approved post with canonical author fields
+  await assertSucceeds(
+    setDoc(doc(dbB, 'comments', 'c_on_app'), {
+      postId: 'post_app',
+      parentId: null,
+      authorUid: 'uid_b',
+      authorUsername: 'member_b',
+      authorDisplayName: 'Member B',
+      authorAvatarUrl: 'https://example.com/avatar.png',
+      body: 'Initial valid comment',
+      textColor: 'default',
+      externalLink: '',
+      rating: null,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    })
+  );
+  await assertSucceeds(
+    updateDoc(doc(dbB, 'comments', 'c_on_app'), {
+      body: 'Updated valid comment body',
+      updatedAt: serverTimestamp()
+    })
+  );
+
+  // Atomic batch where author unapproves post while adding a comment MUST FAIL (existsAfter/getAfter)
+  const raceBatch = writeBatch(dbA);
+  raceBatch.update(doc(dbA, 'communityPosts', 'post_app'), {
+    authorDisplayName: 'Member A',
+    authorAvatarUrl: 'https://example.com/avatar.png',
+    status: 'pending',
+    moderatedBy: deleteField(),
+    moderatedAt: deleteField(),
+    moderationNote: deleteField(),
+    updatedAt: serverTimestamp()
+  });
+  raceBatch.set(doc(dbA, 'comments', 'c_race'), {
+    postId: 'post_app',
+    parentId: null,
+    authorUid: 'uid_a',
+    authorUsername: 'member_a',
+    authorDisplayName: 'Member A',
+    authorAvatarUrl: 'https://example.com/avatar.png',
+    body: 'Sneaky comment during unapprove',
+    textColor: 'default',
+    externalLink: '',
+    rating: null,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  await assertFails(raceBatch.commit());
+
+  // Author self-like (+1) & full 5-tag author edit on approved post MUST NOT hit rule evaluation limits
+  const selfLikeBatch = writeBatch(dbA);
+  selfLikeBatch.set(doc(dbA, 'postLikes', 'post_app_uid_a'), {
+    postId: 'post_app',
+    uid: 'uid_a',
+    createdAt: serverTimestamp()
+  });
+  selfLikeBatch.update(doc(dbA, 'communityPosts', 'post_app'), {
+    likesCount: increment(1)
+  });
+  await assertSucceeds(selfLikeBatch.commit());
+
+  await assertSucceeds(
+    updateDoc(doc(dbA, 'communityPosts', 'post_app'), {
+      authorDisplayName: 'Member A',
+      authorAvatarUrl: 'https://example.com/avatar.png',
+      title: 'Full Five Tag Approved Post Edit Check',
+      body: 'Verifying author update with all optional fields and 5 tags passes cleanly.',
+      category: 'shopping-deals',
+      rating: 5,
+      textColor: 'emerald',
+      externalLink: 'https://example.com/verified-offer',
+      externalLinkLabel: 'Check Offer',
+      tags: ['deals', 'verified', 'tech', 'india', 'save'],
+      status: 'pending',
+      moderatedBy: deleteField(),
+      moderatedAt: deleteField(),
+      moderationNote: deleteField(),
+      updatedAt: serverTimestamp()
+    })
+  );
+});
+
+test('27. Deterministic Reports Anti-Spam, Target Validation & Duplicate Prevention', async () => {
+  await seedUser('uid_a', 'member_a', 'Member A');
+  await seedUser('uid_b', 'member_b', 'Member B');
+  await seedUser('uid_c', 'member_c', 'Member C');
+  await seedPost('post_app', 'uid_a', 'member_a', 'approved');
+  await seedPost('post_pend', 'uid_a', 'member_a', 'pending');
+
+  const dbB = testEnv.authenticatedContext('uid_b').firestore();
+  const dbC = testEnv.authenticatedContext('uid_c').firestore();
+
+  // Owner CAN check existence of deterministic non-existent reportId (resource == null)
+  await assertSucceeds(getDoc(doc(dbB, 'reports', 'post_post_app_uid_b')));
+  // Another user CANNOT probe uid_b's reportId
+  await assertFails(getDoc(doc(dbC, 'reports', 'post_post_app_uid_b')));
+
+  // Random non-deterministic reportId DENIED
+  await assertFails(
+    setDoc(doc(dbB, 'reports', 'random_report_id'), {
+      targetType: 'post',
+      targetId: 'post_app',
+      reporterUid: 'uid_b',
+      reason: 'Random doc ID spam test',
+      status: 'open',
+      createdAt: serverTimestamp()
+    })
+  );
+
+  // Invalid targetId characters (dots/traversal) or pending/non-existent target DENIED
+  await assertFails(
+    setDoc(doc(dbB, 'reports', 'post_..evil_uid_b'), {
+      targetType: 'post',
+      targetId: '..evil',
+      reporterUid: 'uid_b',
+      reason: 'Traversal characters test',
+      status: 'open',
+      createdAt: serverTimestamp()
+    })
+  );
+  await assertFails(
+    setDoc(doc(dbB, 'reports', 'post_badtarget_uid_b'), {
+      targetType: 'post',
+      targetId: '../evil',
+      reporterUid: 'uid_b',
+      reason: 'Traversal slash targetId test',
+      status: 'open',
+      createdAt: serverTimestamp()
+    })
+  );
+  await assertFails(
+    setDoc(doc(dbB, 'reports', 'post_post_pend_uid_b'), {
+      targetType: 'post',
+      targetId: 'post_pend',
+      reporterUid: 'uid_b',
+      reason: 'Reporting pending post',
+      status: 'open',
+      createdAt: serverTimestamp()
+    })
+  );
+
+  // Valid approved post report & existing user report SUCCEED
+  await assertSucceeds(
+    setDoc(doc(dbB, 'reports', 'post_post_app_uid_b'), {
+      targetType: 'post',
+      targetId: 'post_app',
+      reporterUid: 'uid_b',
+      reason: 'Potential spam link check',
+      status: 'open',
+      createdAt: serverTimestamp()
+    })
+  );
+  await assertSucceeds(
+    setDoc(doc(dbB, 'reports', 'user_uid_a_uid_b'), {
+      targetType: 'user',
+      targetId: 'uid_a',
+      reporterUid: 'uid_b',
+      reason: 'Suspicious profile claim check',
+      status: 'open',
+      createdAt: serverTimestamp()
+    })
+  );
+
+  // Duplicate report by same user for same target DENIED
+  await assertFails(
+    setDoc(doc(dbB, 'reports', 'post_post_app_uid_b'), {
+      targetType: 'post',
+      targetId: 'post_app',
+      reporterUid: 'uid_b',
+      reason: 'Duplicate spam report',
+      status: 'open',
+      createdAt: serverTimestamp()
+    })
+  );
+});
+
+test('28. All 20 Reserved Usernames Enforced in Firestore Rules', async () => {
+  const reservedList = [
+    'admin', 'administrator', 'sainiwalaa', 'support', 'moderator',
+    'mod', 'staff', 'official', 'post', 'posts',
+    'null', 'undefined', 'system', 'root', 'api',
+    'community', 'deals', 'blog', 'resources', 'sarkari_kaam'
+  ];
+  const dbB = testEnv.authenticatedContext('uid_b').firestore();
+  for (const name of reservedList) {
+    const b = writeBatch(dbB);
+    b.set(doc(dbB, 'usernames', name), { uid: 'uid_b', username: name, createdAt: serverTimestamp() });
+    b.set(doc(dbB, 'users', 'uid_b'), {
+      uid: 'uid_b',
+      username: name,
+      displayName: 'Test Member',
+      bio: '',
+      city: '',
+      avatarUrl: '',
+      socialLinks: { instagram: '', facebook: '', youtube: '', website: '' },
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+    await assertFails(b.commit());
+  }
 });
 

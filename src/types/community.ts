@@ -117,6 +117,13 @@ export interface CommunityUserFollowStats {
   followersCount: number;
   followingCount: number;
   isFollowing: boolean;
+  requiresAuth?: boolean;
+}
+
+export interface CommunityFollowListResult {
+  items: CommunityFollow[];
+  requiresAuth: boolean;
+  error?: string;
 }
 
 export type CommunitySubRoute =

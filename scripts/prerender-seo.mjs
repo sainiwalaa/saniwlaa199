@@ -378,7 +378,7 @@ async function runPrerender() {
 
       if (postShell) {
         for (const p of approvedPosts) {
-          if (!p.id || !p.title) continue;
+          if (!p.id || !p.title || !/^[a-zA-Z0-9_-]{2,120}$/.test(p.id)) continue;
           const postUrl = `${SITE_ORIGIN}/community/post/${encodeURIComponent(p.id)}`;
           const plainBody = String(p.body || '').replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
           const desc = plainBody.length > 158 ? `${plainBody.slice(0, 155).trim()}...` : plainBody;
@@ -425,7 +425,7 @@ async function runPrerender() {
           postCountByUid.set(p.authorUid, (postCountByUid.get(p.authorUid) || 0) + 1);
         });
         for (const prof of publicProfiles) {
-          if (!prof.username) continue;
+          if (!prof.username || !/^[a-z0-9_]{3,24}$/.test(prof.username)) continue;
           const count = postCountByUid.get(prof.uid) || 0;
           const bio = String(prof.bio || '').trim();
           const isThin = count === 0 && !bio;
