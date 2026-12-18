@@ -660,3 +660,105 @@ test('Client 13. Social UI Redesign: Quick Composer, 3-Column Desktop Layout, Tr
   assert.ok(communityCss.includes('overflow-x: clip'));
   assert.ok(communityCss.includes('min-height: 44px'));
 });
+
+test('Client 14. Sitemap Audit Recognizes Pre-Rendered Community Profile/Post HTML & Flags True Orphans', async () => {
+  const { classifyCommunitySnapshotPath, validateCommunitySnapshotHtml } = await import(
+    '../scripts/audit-sitemap.mjs'
+  );
+  const fakeDist = path.join(TMP_DIR, 'dist-fixture');
+
+  const profileRes = classifyCommunitySnapshotPath({
+    filePath: path.join(fakeDist, 'community', '@sainiwalaa.in.html'),
+    distDir: fakeDist,
+    urlUtils
+  });
+  assert.equal(profileRes.isCommunitySnapshot, true);
+  assert.equal(profileRes.kind, 'profile');
+  assert.equal(profileRes.routePath, '/community/@sainiwalaa.in');
+  assert.equal(profileRes.canonicalPath, '/community/@sainiwalaa.in');
+  assert.deepEqual(profileRes.allowedRobots, ['index, follow', 'noindex, follow']);
+
+  const postRes = classifyCommunitySnapshotPath({
+    filePath: path.join(fakeDist, 'community', 'post', 'HmjW9bHJ7b7jUGQx60Tw.html'),
+    distDir: fakeDist,
+    urlUtils
+  });
+  assert.equal(postRes.isCommunitySnapshot, true);
+  assert.equal(postRes.kind, 'post');
+  assert.equal(postRes.routePath, '/community/post/HmjW9bHJ7b7jUGQx60Tw');
+  assert.equal(postRes.canonicalPath, '/community/post/HmjW9bHJ7b7jUGQx60Tw');
+  assert.deepEqual(postRes.allowedRobots, ['index, follow']);
+
+  // Validate HTML matching prerender-seo.mjs output passes cleanly
+  const validProfileHtml = `<!doctype html><html lang="hi"><head>
+    <title>SAINIWALAA (@sainiwalaa.in) – SAINIWALAA</title>
+    <meta name="description" content="Official SAINIWALAA Community profile" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://sainiwalaa-deals-27762.web.app/community/@sainiwalaa.in" />
+    <script id="sainiwalaa-ld-json" type="application/ld+json">{"@graph":[{"@type":"Organization"}]}</script>
+    <link rel="stylesheet" href="/assets/index-abc123.css" />
+    <link rel="stylesheet" href="/assets/CommunityWorkspace-def456.css" />
+  </head><body>
+    <div id="root" data-ssr-path="/community/@sainiwalaa.in"><div>Profile Shell</div></div>
+    <script type="module" src="/assets/index-abc123.js"></script>
+  </body></html>`;
+  assert.deepEqual(
+    validateCommunitySnapshotHtml({ html: validProfileHtml, snapshotRoute: profileRes }),
+    []
+  );
+
+  // Thin profile with noindex, follow is also allowed
+  assert.deepEqual(
+    validateCommunitySnapshotHtml({
+      html: validProfileHtml.replace('content="index, follow"', 'content="noindex, follow"'),
+      snapshotRoute: profileRes
+    }),
+    []
+  );
+
+  const validPostHtml = `<!doctype html><html lang="hi"><head>
+    <title>Best Deal Alert – SAINIWALAA</title>
+    <meta name="description" content="Verified post discussion summary on SAINIWALAA." />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://sainiwalaa-deals-27762.web.app/community/post/HmjW9bHJ7b7jUGQx60Tw" />
+    <script id="sainiwalaa-ld-json" type="application/ld+json">{"@graph":[{"@type":"WebSite"}]}</script>
+    <link rel="stylesheet" href="/assets/index-abc123.css" />
+    <link rel="stylesheet" href="/assets/CommunityWorkspace-def456.css" />
+  </head><body>
+    <div id="root" data-ssr-path="/community/post/HmjW9bHJ7b7jUGQx60Tw"><div>Post Shell</div></div>
+    <script type="module" src="/assets/index-abc123.js"></script>
+  </body></html>`;
+  assert.deepEqual(
+    validateCommunitySnapshotHtml({ html: validPostHtml, snapshotRoute: postRes }),
+    []
+  );
+
+  // Tampered canonical or robots on post HTML must be caught
+  assert.ok(
+    validateCommunitySnapshotHtml({
+      html: validPostHtml.replace('content="index, follow"', 'content="noindex, follow"'),
+      snapshotRoute: postRes
+    }).length > 0
+  );
+
+  // Genuinely invalid / orphaned HTML files (including inside dist/community/) must NOT be bypassed
+  for (const orphanRel of [
+    'community/orphan.html',
+    'community/index.html',
+    'community/@.sainiwalaa.html',
+    'community/@saini..walaa.html',
+    'community/@UpperCase.html',
+    'community/post/a.html',
+    'community/post/nested/HmjW9bHJ7b7jUGQx60Tw.html',
+    'community/post/bad$id.html',
+    'fake-page.html'
+  ]) {
+    const res = classifyCommunitySnapshotPath({
+      filePath: path.join(fakeDist, orphanRel),
+      distDir: fakeDist,
+      urlUtils
+    });
+    assert.equal(res.isCommunitySnapshot, false, `Expected ${orphanRel} to be flagged as orphan`);
+  }
+});
+

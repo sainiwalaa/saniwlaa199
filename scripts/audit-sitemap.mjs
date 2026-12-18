@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import {
   createAtomicSnapshot,
   readSnapshot,
@@ -259,6 +260,150 @@ function isBlockedByRobots(pathnameWithQuery, disallows) {
     const regex = new RegExp(`^${escaped}`);
     return regex.test(pathnameWithQuery);
   });
+}
+
+function decodeEntitiesSimple(val) {
+  return String(val || '')
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+const COMMUNITY_POST_ID_REGEX = /^[a-zA-Z0-9_-]{2,120}$/;
+
+export function classifyCommunitySnapshotPath({ filePath, distDir, urlUtils }) {
+  const resolvedDist = path.resolve(distDir);
+  const resolvedFile = path.resolve(filePath);
+  const rel = path.relative(resolvedDist, resolvedFile).replace(/\\/g, '/');
+
+  if (!rel.endsWith('.html') || rel.startsWith('..') || path.isAbsolute(rel)) {
+    return { isCommunitySnapshot: false };
+  }
+  if (!rel.startsWith('community/@') && !rel.startsWith('community/post/')) {
+    return { isCommunitySnapshot: false };
+  }
+
+  const candidatePath = `/${rel.slice(0, -'.html'.length)}`;
+  const parsed = urlUtils.parseRouteFromPathname(candidatePath);
+  if (!parsed || parsed.type !== 'community') {
+    return { isCommunitySnapshot: false };
+  }
+
+  if (parsed.subRoute.kind === 'profile') {
+    const username = parsed.subRoute.username;
+    const expectedRel = `community/@${username}.html`;
+    if (rel !== expectedRel) {
+      return { isCommunitySnapshot: false };
+    }
+    const routePath = urlUtils.getCommunityProfilePath(username);
+    return {
+      isCommunitySnapshot: true,
+      kind: 'profile',
+      relativePath: rel,
+      routePath,
+      canonicalPath: routePath,
+      allowedRobots: ['index, follow', 'noindex, follow']
+    };
+  }
+
+  if (parsed.subRoute.kind === 'post') {
+    const postId = parsed.subRoute.postId;
+    const expectedRel = `community/post/${postId}.html`;
+    if (!COMMUNITY_POST_ID_REGEX.test(postId) || rel !== expectedRel) {
+      return { isCommunitySnapshot: false };
+    }
+    return {
+      isCommunitySnapshot: true,
+      kind: 'post',
+      relativePath: rel,
+      routePath: `/community/post/${postId}`,
+      canonicalPath: urlUtils.getCommunityPostPath(postId),
+      allowedRobots: ['index, follow']
+    };
+  }
+
+  return { isCommunitySnapshot: false };
+}
+
+export function validateCommunitySnapshotHtml({ html, snapshotRoute, siteOrigin = SITE_ORIGIN }) {
+  const fullUrl = `${siteOrigin}${snapshotRoute.canonicalPath}`;
+  const errors = [];
+
+  if (!html || !String(html).trim()) {
+    errors.push({ fullUrl, error: `Empty pre-rendered Community snapshot HTML: ${snapshotRoute.relativePath}` });
+    return errors;
+  }
+
+  if (/\b_ROW\b/.test(html)) {
+    errors.push({ fullUrl, error: 'Raw _ROW identifier leaked into pre-rendered Community snapshot HTML' });
+  }
+  if (!/<link\b[^>]*rel=["']stylesheet["'][^>]*href=["']\/assets\/index-[^"']+\.css["'][^>]*>/i.test(html)) {
+    errors.push({ fullUrl, error: 'Missing main /assets/index-*.css stylesheet <link> in Community snapshot HTML' });
+  }
+  if (!/<link\b[^>]*rel=["']stylesheet["'][^>]*href=["']\/assets\/CommunityWorkspace-[^"']+\.css["'][^>]*>/i.test(html)) {
+    errors.push({ fullUrl, error: 'Missing /assets/CommunityWorkspace-*.css stylesheet <link> in Community snapshot HTML' });
+  }
+  if (!/<script\b[^>]*type=["']module["'][^>]*src=["']\/assets\/index-[^"']+\.js["'][^>]*>/i.test(html)) {
+    errors.push({ fullUrl, error: 'Missing main /assets/index-*.js module <script> in Community snapshot HTML' });
+  }
+
+  const rootMatch = /<div\s+id="root"\s+data-ssr-path="([^"]*)"[^>]*>([\s\S]*?)<\/div>\s*(?:<script|<\/body>)/i.exec(
+    html
+  );
+  if (!rootMatch || rootMatch[1] !== snapshotRoute.routePath || !rootMatch[2].trim()) {
+    errors.push({ fullUrl, error: 'Empty #root or mismatched data-ssr-path in Community snapshot HTML' });
+  }
+
+  const titleMatch = /<title>([\s\S]*?)<\/title>/i.exec(html);
+  const htmlTitle = titleMatch ? decodeEntitiesSimple(titleMatch[1]).trim() : '';
+  if (!htmlTitle) {
+    errors.push({ fullUrl, error: 'Missing <title> in Community snapshot HTML' });
+  } else if (htmlTitle.length > 70) {
+    errors.push({ fullUrl, error: `Community snapshot <title> exceeds 70 chars (${htmlTitle.length})` });
+  }
+
+  const descMatch = /<meta\s+name="description"\s+content="([^"]*)"/i.exec(html);
+  if (!descMatch) {
+    errors.push({ fullUrl, error: 'Missing meta description in Community snapshot HTML' });
+  } else {
+    const htmlDesc = decodeEntitiesSimple(descMatch[1]).trim();
+    if (htmlDesc.length > 160) {
+      errors.push({ fullUrl, error: `Community snapshot meta description exceeds 160 chars (${htmlDesc.length})` });
+    }
+  }
+
+  const robotsMatch = /<meta\s+name="robots"\s+content="([^"]*)"/i.exec(html);
+  const htmlRobots = robotsMatch ? robotsMatch[1].trim() : '';
+  if (!snapshotRoute.allowedRobots.includes(htmlRobots)) {
+    errors.push({ fullUrl, error: `Unexpected robots meta in Community snapshot HTML: ${htmlRobots}` });
+  }
+
+  const canonicalMatch = /<link\s+rel="canonical"\s+href="([^"]*)"/i.exec(html);
+  const htmlCanonical = canonicalMatch ? canonicalMatch[1].trim() : '';
+  if (htmlCanonical !== fullUrl) {
+    errors.push({ fullUrl, error: `Canonical mismatch in Community snapshot HTML: ${htmlCanonical}` });
+  }
+
+  const jsonLdMatch = /<script\s+id="sainiwalaa-ld-json"\s+type="application\/ld\+json">([\s\S]*?)<\/script>/i.exec(
+    html
+  );
+  if (!jsonLdMatch) {
+    errors.push({ fullUrl, error: 'Missing JSON-LD script in Community snapshot HTML' });
+  } else {
+    try {
+      const parsedLd = JSON.parse(jsonLdMatch[1]);
+      const graph = Array.isArray(parsedLd?.['@graph']) ? parsedLd['@graph'] : [];
+      if (graph.length === 0) {
+        errors.push({ fullUrl, error: 'Empty JSON-LD @graph in Community snapshot HTML' });
+      }
+    } catch {
+      errors.push({ fullUrl, error: 'Malformed JSON-LD in Community snapshot HTML' });
+    }
+  }
+
+  return errors;
 }
 
 async function runAudit() {
@@ -878,15 +1023,6 @@ async function runAudit() {
   ]);
   const bingTargetUrlsCheck = [];
 
-  function decodeEntitiesSimple(val) {
-    return String(val || '')
-      .replace(/&quot;/g, '"')
-      .replace(/&#x27;|&#39;/g, "'")
-      .replace(/&lt;/g, '<')
-      .replace(/&gt;/g, '>')
-      .replace(/&amp;/g, '&');
-  }
-
   for (const [fullUrl, meta] of discoveredUrls.entries()) {
     const htmlFile =
       meta.path === '/'
@@ -1196,6 +1332,7 @@ async function runAudit() {
     .filter(([, urls]) => urls.length > 1)
     .map(([d, urls]) => ({ description: d, urls }));
 
+  const communitySnapshotHtmlFiles = [];
   const orphanHtmlFiles = [];
   const walkHtml = (dir) => {
     if (!fs.existsSync(dir)) return;
@@ -1203,7 +1340,24 @@ async function runAudit() {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) walkHtml(full);
       else if (entry.isFile() && entry.name.endsWith('.html')) {
-        if (!expectedHtmlPaths.has(path.resolve(full))) {
+        if (expectedHtmlPaths.has(path.resolve(full))) {
+          continue;
+        }
+        const classified = classifyCommunitySnapshotPath({
+          filePath: full,
+          distDir: DIST_DIR,
+          urlUtils
+        });
+        if (classified.isCommunitySnapshot) {
+          communitySnapshotHtmlFiles.push(classified.relativePath);
+          const snapshotHtml = fs.readFileSync(full, 'utf8');
+          const snapshotErrors = validateCommunitySnapshotHtml({
+            html: snapshotHtml,
+            snapshotRoute: classified,
+            siteOrigin: SITE_ORIGIN
+          });
+          prerenderErrors.push(...snapshotErrors);
+        } else {
           orphanHtmlFiles.push(full);
         }
       }
@@ -1340,6 +1494,7 @@ async function runAudit() {
     missingBrandAssets,
     nonBlogEntriesWithLastmodCount: nonBlogEntriesWithLastmod.length,
     prerenderHtmlChecked: expectedHtmlPaths.size,
+    communityPrerenderHtmlChecked: communitySnapshotHtmlFiles.length,
     maxProductHtmlBytes,
     prerenderErrorCount: prerenderErrors.length,
     prerenderErrors,
@@ -1377,7 +1532,14 @@ async function runAudit() {
   }
 }
 
-runAudit().catch(err => {
-  console.error('Sitemap audit failed:', err);
-  process.exit(1);
-});
+const isDirectExecution = Boolean(
+  process.argv[1] &&
+    import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
+);
+
+if (isDirectExecution) {
+  runAudit().catch(err => {
+    console.error('Sitemap audit failed:', err);
+    process.exit(1);
+  });
+}
