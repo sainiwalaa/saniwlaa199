@@ -41,6 +41,7 @@ import {
   createCommunityPost,
   updateMyCommunityPost
 } from '../../services/communityService';
+import { CommunityAvatar } from './CommunityAvatar';
 
 interface CommunityPostModalProps {
   profile: CommunityUserProfile;
@@ -88,7 +89,7 @@ const POST_TYPE_CARDS: Array<{
 ];
 
 function renderPostTypeIcon(icon: 'deals' | 'sarkari' | 'tech' | 'qa', active: boolean, accent: string) {
-  const color = active ? '#fbbf24' : accent;
+  const color = active ? '#101D35' : accent;
   if (icon === 'deals') return <ShoppingBag size={17} color={color} />;
   if (icon === 'sarkari') return <Landmark size={17} color={color} />;
   if (icon === 'tech') return <Cpu size={17} color={color} />;
@@ -356,27 +357,34 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
     >
       <div className="community-modal-dialog community-composer-dialog">
         <div className="community-composer-header">
-          <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <h2 style={{ fontSize: '1.16rem', fontWeight: 800, color: '#ffffff' }}>
-                {isEdit ? 'चर्चा संपादित करें (Edit Post)' : 'नई चर्चा / पोस्ट लिखें'}
-              </h2>
-              {draftStatus === 'saving' && (
-                <span className="community-draft-badge saving">
-                  <Loader2 size={12} className="comm-spin" />
-                  <span>Saving…</span>
-                </span>
-              )}
-              {draftStatus === 'saved' && (
-                <span className="community-draft-badge saved">
-                  <CheckCircle2 size={12} />
-                  <span>Draft saved</span>
-                </span>
-              )}
+          <div className="community-composer-identity">
+            <CommunityAvatar
+              name={profile.displayName}
+              avatarUrl={profile.avatarUrl}
+              size={40}
+            />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <h2 style={{ fontSize: '1.14rem', fontWeight: 800, color: '#ffffff' }}>
+                  {isEdit ? 'चर्चा संपादित करें (Edit Post)' : 'नई चर्चा / पोस्ट लिखें'}
+                </h2>
+                {draftStatus === 'saving' && (
+                  <span className="community-draft-badge saving">
+                    <Loader2 size={12} className="comm-spin" />
+                    <span>Saving…</span>
+                  </span>
+                )}
+                {draftStatus === 'saved' && (
+                  <span className="community-draft-badge saved">
+                    <CheckCircle2 size={12} />
+                    <span>Draft saved</span>
+                  </span>
+                )}
+              </div>
+              <p style={{ fontSize: '0.78rem', color: '#cbd5e1', marginTop: '3px' }}>
+                {profile.displayName} (@{profile.username}) &bull; SAINIWALAA Community
+              </p>
             </div>
-            <p style={{ fontSize: '0.78rem', color: '#cbd5e1', marginTop: '3px' }}>
-              @{profile.username} &bull; SAINIWALAA Community
-            </p>
           </div>
 
           <button
@@ -391,7 +399,7 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
 
         <div className="community-composer-body">
           <div className="community-publish-notice">
-            <Sparkles size={16} color="#0f766e" style={{ flexShrink: 0, marginTop: '1px' }} />
+            <Sparkles size={16} color="#101D35" style={{ flexShrink: 0, marginTop: '2px' }} />
             <span>
               {isEdit
                 ? editingPost?.status === 'approved'
@@ -772,13 +780,13 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
                       >
                         <Star
                           size={19}
-                          color="#f59e0b"
-                          fill={rating !== null && star <= rating ? '#f59e0b' : 'none'}
+                          color="#F4B942"
+                          fill={rating !== null && star <= rating ? '#F4B942' : 'none'}
                         />
                       </button>
                     ))}
                     {rating !== null && (
-                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#92400e', marginLeft: '6px' }}>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#101D35', marginLeft: '6px' }}>
                         {rating}/5
                       </span>
                     )}

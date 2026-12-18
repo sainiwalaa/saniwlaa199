@@ -281,7 +281,7 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
             marginBottom: '12px'
           }}
         >
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a', minWidth: 0 }}>
+          <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#172033', minWidth: 0 }}>
             {isNew ? 'अपनी कम्युनिटी प्रोफ़ाइल पूरी करें' : 'प्रोफ़ाइल संपादित करें'}
           </h2>
           <button
@@ -510,11 +510,11 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
           </div>
 
           {/* 6. Social Links (optional) */}
-          <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
-            <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#0f172a', marginBottom: '4px' }}>
+          <div style={{ borderTop: '1px solid #E5EAF1', paddingTop: '12px' }}>
+            <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#172033', marginBottom: '4px' }}>
               Social Links (पूरी तरह वैकल्पिक — Username से अलग)
             </div>
-            <p style={{ fontSize: '0.75rem', color: '#64748b', marginBottom: '10px', lineHeight: 1.5 }}>
+            <p style={{ fontSize: '0.75rem', color: '#64748B', marginBottom: '10px', lineHeight: 1.5 }}>
               Social Links भरना ज़रूरी नहीं है; इन्हें खाली छोड़ने पर भी आपकी प्रोफ़ाइल पूरी हो जाएगी। जोड़ने पर केवल मान्य <code>https://</code> लिंक दर्ज करें।
             </p>
             <div className="community-social-grid">

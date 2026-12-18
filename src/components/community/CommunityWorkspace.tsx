@@ -1060,12 +1060,12 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigateProfile(myProfile.username)}
-                    className="community-nav-btn"
+                    className="community-nav-btn community-profile-chip-btn"
                   >
                     <CommunityAvatar
                       name={myProfile.displayName}
                       avatarUrl={myProfile.avatarUrl}
-                      size={22}
+                      size={24}
                     />
                     <span>@{myProfile.username}</span>
                   </button>
@@ -1073,16 +1073,6 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                 <button type="button" onClick={handleOpenComposer} className="community-primary-btn">
                   <MessageSquarePlus size={15} />
                   <span>नई पोस्ट</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={authBusy}
-                  onClick={() => void handleLogout()}
-                  className="community-nav-btn community-logout-nav-btn"
-                  aria-label="लॉगआउट करें"
-                >
-                  {authBusy ? <Loader2 size={15} className="comm-spin" /> : <LogOut size={15} />}
-                  <span>लॉगआउट</span>
                 </button>
               </>
             ) : (
@@ -1102,18 +1092,18 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
 
       <section className="community-hero-band">
         <div className="community-container community-hero-flex">
-          <div style={{ maxWidth: '640px', minWidth: 0 }}>
+          <div className="community-hero-copy">
             <div className="community-hero-kicker">
-              <Sparkles size={13} color="#fbbf24" />
+              <Sparkles size={13} color="#F4B942" />
               <span>SAINIWALAA SOCIAL COMMUNITY &bull; {emulatorActive ? 'LOCAL EMULATOR' : 'INDIA'}</span>
             </div>
-            <h1 style={{ fontSize: 'clamp(1.42rem, 3.1vw, 2.08rem)', fontWeight: 800, lineHeight: 1.24, marginBottom: '8px' }}>
+            <h1 className="community-hero-title">
               SAINIWALAA Community — Deals, Sarkari Kaam &amp; Tech Forum
             </h1>
-            <p style={{ fontSize: '0.94rem', color: '#cbd5e1', lineHeight: 1.6 }}>
+            <p className="community-hero-subtitle">
               सदस्यों के साथ सत्यापित डील्स, सरकारी नौकरी अपडेट, टेक टिप्स और सवाल-जवाब साझा करें। सभी चर्चाएँ पढ़ें और जुड़कर अपनी आवाज़ साझा करें।
             </p>
-            <div className="community-hero-cta-row" style={{ marginTop: '14px' }}>
+            <div className="community-hero-cta-row">
               {!authUser ? (
                 <button
                   type="button"
@@ -1151,7 +1141,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                 }}
                 className="community-hero-ghost-btn"
               >
-                <Award size={15} color="#fbbf24" />
+                <Award size={15} color="#F4B942" />
                 <span>Top Contributors</span>
               </button>
             </div>
@@ -1159,7 +1149,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
 
           <div className="community-hero-actions">
             <div className="community-search-box">
-              <Search size={18} color="#64748b" />
+              <Search size={18} color="#64748B" />
               <input
                 type="search"
                 className="community-search-input"
@@ -1179,17 +1169,17 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
             className="community-card"
             style={{
               marginTop: '18px',
-              borderColor: '#f59e0b',
-              backgroundColor: '#fffbeb'
+              borderColor: '#F4B942',
+              backgroundColor: '#fef6e2'
             }}
           >
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-              <AlertTriangle size={20} color="#b45309" style={{ flexShrink: 0, marginTop: '2px' }} />
+              <AlertTriangle size={20} color="#101D35" style={{ flexShrink: 0, marginTop: '2px' }} />
               <div>
-                <h2 style={{ fontSize: '1rem', fontWeight: 800, color: '#92400e', marginBottom: '4px' }}>
+                <h2 style={{ fontSize: '1rem', fontWeight: 800, color: '#101D35', marginBottom: '4px' }}>
                   Firebase Web Configuration प्रतीक्षारत है
                 </h2>
-                <p style={{ fontSize: '0.86rem', color: '#78350f', lineHeight: 1.55 }}>
+                <p style={{ fontSize: '0.86rem', color: '#172033', lineHeight: 1.55 }}>
                   Community डेटा और Google Sign-In को सक्रिय करने के लिए वास्तविक Firebase Web App Config (
                   <code>{missingEnvKeys.join(', ')}</code>) को <code>.env.local</code> या Build Secrets में सेट करना आवश्यक है।
                 </p>
@@ -1346,7 +1336,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
             <div className="community-layout-grid">
               <aside className="community-left-rail" aria-label="Category navigation">
                 <div className="community-card" style={{ padding: '14px' }}>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                  <div className="community-left-nav-heading">
                     कम्युनिटी श्रेणियाँ
                   </div>
                   <div
@@ -1380,12 +1370,12 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                   </div>
                 </div>
 
-                <div className="community-card" style={{ padding: '15px', background: 'linear-gradient(160deg, #0f172a 0%, #172554 100%)', color: '#ffffff', borderColor: '#1e293b' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '0.88rem', fontWeight: 800, color: '#fbbf24', marginBottom: '6px' }}>
+                <div className="community-card community-hub-promo-card">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '0.88rem', fontWeight: 800, color: '#F4B942', marginBottom: '6px' }}>
                     <Sparkles size={15} />
                     <span>SAINIWALAA Hub</span>
                   </div>
-                  <p style={{ fontSize: '0.78rem', color: '#cbd5e1', lineHeight: 1.5, marginBottom: '12px' }}>
+                  <p style={{ fontSize: '0.8rem', color: '#cbd5e1', lineHeight: 1.55, marginBottom: '12px' }}>
                     {authUser && myProfile
                       ? `@${myProfile.username} के रूप में जुड़े हुए हैं। नई डील या गाइड साझा करें!`
                       : 'अच्छी डील्स, सरकारी फॉर्म टिप्स और टेक सवाल साझा करने के लिए जुड़ें।'}
@@ -1557,16 +1547,16 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                               size={44}
                             />
                             <div style={{ minWidth: 0 }}>
-                              <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#0f172a' }}>
+                              <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#172033' }}>
                                 {member.displayName}
                               </div>
-                              <div style={{ fontSize: '0.76rem', color: '#64748b' }}>
+                              <div style={{ fontSize: '0.76rem', color: '#64748B' }}>
                                 @{member.username}{member.city ? ` • ${member.city}` : ''}
                               </div>
                             </div>
                           </a>
                           {member.bio && (
-                            <p style={{ fontSize: '0.8rem', color: '#475569', lineHeight: 1.48 }}>
+                            <p style={{ fontSize: '0.82rem', color: '#64748B', lineHeight: 1.52 }}>
                               {member.bio.slice(0, 100)}
                             </p>
                           )}
@@ -1585,7 +1575,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                 ) : activeTab === 'contributors' ? (
                   auxLoading && contributorRanking.length === 0 ? (
                     <div className="community-card" style={{ textAlign: 'center', padding: '32px' }}>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#475569' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#64748B' }}>
                         <Loader2 size={18} className="comm-spin" />
                         <span>योगदानकर्ता डेटा लोड हो रहा है...</span>
                       </div>
@@ -1599,14 +1589,14 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                     </div>
                   ) : (
                     <div className="community-card">
-                      <h2 style={{ fontSize: '1.05rem', fontWeight: 800, marginBottom: '4px' }}>
+                      <h2 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#172033', marginBottom: '4px' }}>
                         Top Community Contributors
                       </h2>
-                      <p style={{ fontSize: '0.76rem', color: '#64748b', marginBottom: '12px' }}>
+                      <p style={{ fontSize: '0.78rem', color: '#64748B', marginBottom: '14px' }}>
                         हाल की प्रकाशित चर्चाओं के आधार पर सक्रिय सदस्य
                       </p>
                       {contributorRanking.length === 0 ? (
-                        <p style={{ color: '#64748b', fontSize: '0.88rem' }}>
+                        <p style={{ color: '#64748B', fontSize: '0.88rem' }}>
                           प्रकाशित चर्चाएँ आने पर Top Contributors यहाँ दिखेंगे।
                         </p>
                       ) : (
@@ -1621,16 +1611,18 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                                 }}
                                 style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}
                               >
-                                <strong style={{ color: '#b45309', minWidth: '24px' }}>#{idx + 1}</strong>
-                                <CommunityAvatar name={c.displayName} avatarUrl={c.avatarUrl} size={34} />
+                                <span className={`community-rank-badge ${idx < 3 ? 'top' : ''}`}>
+                                  #{idx + 1}
+                                </span>
+                                <CommunityAvatar name={c.displayName} avatarUrl={c.avatarUrl} size={36} />
                                 <div style={{ minWidth: 0 }}>
-                                  <div style={{ fontWeight: 800, fontSize: '0.88rem', color: '#0f172a' }}>
+                                  <div style={{ fontWeight: 800, fontSize: '0.88rem', color: '#172033' }}>
                                     {c.displayName}
                                   </div>
-                                  <div style={{ fontSize: '0.75rem', color: '#64748b' }}>@{c.username}</div>
+                                  <div style={{ fontSize: '0.75rem', color: '#64748B' }}>@{c.username}</div>
                                 </div>
                               </a>
-                              <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0f172a', flexShrink: 0 }}>
+                              <span className="community-count-pill">
                                 {c.posts} Posts
                               </span>
                             </div>
@@ -1836,28 +1828,28 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
 
               <aside className="community-right-rail" aria-label="Account, trending and guidelines">
                 <div className="community-card community-account-card">
-                  <h2 style={{ fontSize: '0.98rem', fontWeight: 800, marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '7px' }}>
-                    <UserCircle2 size={18} color="#f59e0b" />
+                  <h2 className="community-account-card-header">
+                    <UserCircle2 size={18} color="#101D35" />
                     <span>मेरा कम्युनिटी अकाउंट</span>
                   </h2>
                   {!authResolved ? (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', color: '#475569', padding: '6px 0' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', color: '#64748B', padding: '6px 0' }}>
                       <Loader2 size={16} className="comm-spin" />
                       <span>अकाउंट सेशन बहाल हो रहा है...</span>
                     </div>
                   ) : authUser && myProfile ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '11px' }}>
                         <CommunityAvatar
                           name={myProfile.displayName}
                           avatarUrl={myProfile.avatarUrl}
-                          size={40}
+                          size={44}
                         />
                         <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#0f172a' }}>
+                          <div style={{ fontWeight: 800, fontSize: '0.94rem', color: '#172033' }}>
                             {myProfile.displayName}
                           </div>
-                          <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                          <div style={{ fontSize: '0.78rem', color: '#64748B', fontWeight: 600 }}>
                             @{myProfile.username}
                           </div>
                         </div>
@@ -1900,18 +1892,18 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                         <CommunityAvatar
                           name={authUser.displayName || 'Member'}
                           avatarUrl={authUser.photoURL || ''}
-                          size={38}
+                          size={40}
                         />
                         <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a', overflowWrap: 'anywhere' }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#172033', overflowWrap: 'anywhere' }}>
                             {authUser.displayName || 'Google अकाउंट'}
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                          <div style={{ fontSize: '0.75rem', color: '#64748B' }}>
                             साइन-इन सक्रिय
                           </div>
                         </div>
                       </div>
-                      <p style={{ fontSize: '0.84rem', color: '#334155', lineHeight: 1.55, fontWeight: 600 }}>
+                      <p style={{ fontSize: '0.84rem', color: '#172033', lineHeight: 1.55, fontWeight: 600 }}>
                         कम्युनिटी में भाग लेने के लिए पहले अपनी प्रोफ़ाइल पूरी करें।
                       </p>
                       <div className="community-account-actions">
@@ -1936,7 +1928,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                     </div>
                   ) : (
                     <>
-                      <p style={{ fontSize: '0.82rem', color: '#475569', marginBottom: '12px', lineHeight: 1.55 }}>
+                      <p style={{ fontSize: '0.84rem', color: '#64748B', marginBottom: '12px', lineHeight: 1.55 }}>
                         चर्चा में भाग लेने, पोस्ट लिखने और सदस्यों को Follow करने के लिए Google से साइन-इन करें।
                       </p>
                       <button
@@ -1953,20 +1945,16 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                   )}
                 </div>
 
-                {/* Trending Discussions Widget */}
-                <div className="community-card community-trending-widget">
-                  <div className="community-sidebar-heading">
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
-                      <TrendingUp size={17} color="#f59e0b" />
-                      <span>Trending Discussions</span>
-                    </span>
-                    <Flame size={15} color="#ea580c" />
-                  </div>
-                  {trendingDiscussions.length === 0 ? (
-                    <p style={{ fontSize: '0.8rem', color: '#64748b', lineHeight: 1.45 }}>
-                      लोकप्रिय चर्चाएँ लोड होने पर यहाँ दिखाई देंगी।
-                    </p>
-                  ) : (
+                {/* Trending Discussions Widget — shown only when real discussions are loaded */}
+                {trendingDiscussions.length > 0 && (
+                  <div className="community-card community-trending-widget">
+                    <div className="community-sidebar-heading">
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                        <TrendingUp size={17} color="#101D35" />
+                        <span>Trending Discussions</span>
+                      </span>
+                      <Flame size={15} color="#d97706" />
+                    </div>
                     <div className="community-trending-list">
                       {trendingDiscussions.map(item => {
                         const likes = postStatsMap[item.id]?.likesCount ?? item.likesCount ?? 0;
@@ -1990,30 +1978,26 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                         );
                       })}
                     </div>
-                  )}
-                </div>
-
-                {/* Top Contributors Widget */}
-                <div className="community-card">
-                  <div className="community-sidebar-heading">
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
-                      <Award size={17} color="#b45309" />
-                      <span>Top Contributors</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('contributors')}
-                      style={{ fontSize: '0.75rem', fontWeight: 700, color: '#1d4ed8', minHeight: '44px', padding: '0 6px' }}
-                    >
-                      सभी देखें
-                    </button>
                   </div>
-                  {contributorRanking.length === 0 ? (
-                    <p style={{ fontSize: '0.8rem', color: '#64748b', lineHeight: 1.45 }}>
-                      सक्रिय सदस्यों की रैंकिंग यहाँ दिखेगी।
-                    </p>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                )}
+
+                {/* Top Contributors Widget — hidden when viewing the full Top Contributors tab or when empty */}
+                {activeTab !== 'contributors' && contributorRanking.length > 0 && (
+                  <div className="community-card">
+                    <div className="community-sidebar-heading">
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                        <Award size={17} color="#101D35" />
+                        <span>Top Contributors</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('contributors')}
+                        style={{ fontSize: '0.76rem', fontWeight: 700, color: '#1B2B49', minHeight: '44px', padding: '0 8px' }}
+                      >
+                        सभी देखें
+                      </button>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       {contributorRanking.slice(0, 5).map((c, idx) => (
                         <a
                           key={`side_contrib_${c.uid}`}
@@ -2025,43 +2009,53 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                           className="community-sidebar-contributor"
                         >
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                            <strong style={{ fontSize: '0.78rem', color: '#b45309', minWidth: '20px' }}>#{idx + 1}</strong>
-                            <CommunityAvatar name={c.displayName} avatarUrl={c.avatarUrl} size={28} />
-                            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <span className={`community-rank-badge ${idx === 0 ? 'top' : ''}`}>
+                              #{idx + 1}
+                            </span>
+                            <CommunityAvatar name={c.displayName} avatarUrl={c.avatarUrl} size={30} />
+                            <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#172033', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               @{c.username}
                             </span>
                           </span>
-                          <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#475569', flexShrink: 0 }}>
+                          <span className="community-count-pill">
                             {c.posts}
                           </span>
                         </a>
                       ))}
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
 
                 <div className="community-card community-guidelines-card">
                   <div className="community-guidelines-header">
-                    <ShieldCheck size={18} color="#fbbf24" />
+                    <ShieldCheck size={18} color="#F4B942" />
                     <h3 style={{ fontSize: '0.96rem', fontWeight: 800, color: '#ffffff' }}>
                       कम्युनिटी दिशानिर्देश
                     </h3>
                   </div>
                   <ul className="community-guidelines-list">
                     <li>
-                      <CheckCircle2 size={15} color="#0f766e" style={{ flexShrink: 0, marginTop: '2px' }} />
+                      <span className="community-guideline-icon-badge" aria-hidden="true">
+                        <CheckCircle2 size={14} color="#0f766e" />
+                      </span>
                       <span>सभी सदस्यों के साथ सम्मानजनक और सकारात्मक भाषा में संवाद करें।</span>
                     </li>
                     <li>
-                      <CheckCircle2 size={15} color="#b45309" style={{ flexShrink: 0, marginTop: '2px' }} />
+                      <span className="community-guideline-icon-badge" aria-hidden="true">
+                        <CheckCircle2 size={14} color="#b45309" />
+                      </span>
                       <span>सत्यापित डील, उपयोगी अनुभव और सही सरकारी जानकारी ही साझा करें।</span>
                     </li>
                     <li>
-                      <AlertTriangle size={15} color="#b91c1c" style={{ flexShrink: 0, marginTop: '2px' }} />
+                      <span className="community-guideline-icon-badge" aria-hidden="true">
+                        <AlertTriangle size={14} color="#b91c1c" />
+                      </span>
                       <span>स्पैम, फर्जी लिंक या भ्रामक प्रचार साझा करने की अनुमति नहीं है।</span>
                     </li>
                     <li>
-                      <Lock size={15} color="#1d4ed8" style={{ flexShrink: 0, marginTop: '2px' }} />
+                      <span className="community-guideline-icon-badge" aria-hidden="true">
+                        <Lock size={14} color="#1B2B49" />
+                      </span>
                       <span>केवल सुरक्षित <code>https://</code> लिंक जोड़ें और निजी जानकारी सार्वजनिक न करें।</span>
                     </li>
                   </ul>

@@ -762,3 +762,31 @@ test('Client 14. Sitemap Audit Recognizes Pre-Rendered Community Profile/Post HT
   }
 });
 
+test('Client 15. Premium Visual Redesign: SAINIWALAA Navy/Amber Theme, Tablet 2-Col Grid, Single Logout & Non-Duplicated Sidebar Widgets', () => {
+  const workspaceSrc = fs.readFileSync(path.join(ROOT, 'src/components/community/CommunityWorkspace.tsx'), 'utf8');
+  const postModalSrc = fs.readFileSync(path.join(ROOT, 'src/components/community/CommunityPostModal.tsx'), 'utf8');
+  const communityCss = fs.readFileSync(path.join(ROOT, 'src/styles/community.css'), 'utf8');
+
+  // Exact SAINIWALAA Navy & Amber theme palette tokens in community.css
+  for (const token of ['#101D35', '#1B2B49', '#F4B942', '#F5F7FB', '#FFFFFF', '#172033', '#64748B', '#E5EAF1']) {
+    assert.ok(communityCss.includes(token), `Expected theme token ${token} in community.css`);
+  }
+
+  // Tablet 2-column breakpoint between 768px and 1023px
+  assert.ok(communityCss.includes('@media (min-width: 768px) and (max-width: 1023px)'));
+
+  // Zero duplicate Logout control in topbar (Logout lives cleanly inside Account Card)
+  assert.equal(workspaceSrc.includes('community-logout-nav-btn'), false);
+  assert.ok(workspaceSrc.includes('community-logout-card-btn'));
+
+  // Empty Trending Discussions placeholder removed; rendered only when trendingDiscussions.length > 0
+  assert.ok(workspaceSrc.includes('trendingDiscussions.length > 0'));
+  assert.equal(workspaceSrc.includes('लोकप्रिय चर्चाएँ लोड होने पर यहाँ दिखाई देंगी।'), false);
+
+  // Sidebar Top Contributors hidden when activeTab === 'contributors' to prevent duplication
+  assert.ok(workspaceSrc.includes("activeTab !== 'contributors' && contributorRanking.length > 0"));
+
+  // Post Composer Modal renders author avatar cleanly in header
+  assert.ok(postModalSrc.includes('<CommunityAvatar'));
+  assert.ok(postModalSrc.includes('community-composer-identity'));
+});

@@ -105,10 +105,10 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
               size={40}
             />
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#0f172a', lineHeight: 1.25 }}>
+              <div style={{ fontWeight: 800, fontSize: '0.94rem', color: '#172033', lineHeight: 1.25 }}>
                 {post.authorDisplayName}
               </div>
-              <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '1px' }}>
+              <div style={{ fontSize: '0.76rem', color: '#64748B', marginTop: '2px' }}>
                 @{post.authorUsername} &bull; {formatRelativeDate(post.createdAt)}
               </div>
             </div>
@@ -120,9 +120,9 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
               onClick={() => onToggleFollowAuthor(post.authorUid)}
               className="community-icon-btn"
               style={{
-                backgroundColor: isFollowingAuthor ? '#eff6ff' : '#fffbeb',
-                borderColor: isFollowingAuthor ? '#93c5fd' : '#fde68a',
-                color: isFollowingAuthor ? '#1d4ed8' : '#92400e'
+                backgroundColor: isFollowingAuthor ? '#F5F7FB' : '#fef6e2',
+                borderColor: isFollowingAuthor ? '#E5EAF1' : '#F4B942',
+                color: '#101D35'
               }}
             >
               {isFollowingAuthor ? <UserCheck size={14} /> : <UserPlus size={14} />}
@@ -194,28 +194,30 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
             display: 'inline-flex',
             alignItems: 'center',
             gap: '3px',
-            marginBottom: '9px',
-            padding: '3px 9px',
+            marginBottom: '10px',
+            padding: '4px 10px',
             borderRadius: '999px',
-            backgroundColor: '#fffbeb',
-            border: '1px solid #fde68a'
+            backgroundColor: '#fef6e2',
+            border: '1px solid #F4B942'
           }}
         >
           {[1, 2, 3, 4, 5].map(n => (
             <Star
               key={n}
               size={13}
-              color="#f59e0b"
-              fill={n <= (post.rating || 0) ? '#f59e0b' : 'none'}
+              color="#d97706"
+              fill={n <= (post.rating || 0) ? '#F4B942' : 'none'}
             />
           ))}
-          <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#92400e', marginLeft: '4px' }}>
+          <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#101D35', marginLeft: '4px' }}>
             {post.rating}/5
           </span>
         </div>
       )}
 
-      <SafeRichText text={previewText} color={post.textColor} />
+      <div className="community-post-body-wrap">
+        <SafeRichText text={previewText} color={post.textColor} />
+      </div>
 
       {safeImages.length > 0 && (
         <div

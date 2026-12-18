@@ -268,14 +268,14 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
                     size={68}
                   />
                   <div style={{ minWidth: 0 }}>
-                    <h1 style={{ fontSize: 'clamp(1.15rem, 2.5vw, 1.38rem)', fontWeight: 800, color: '#0f172a', overflowWrap: 'anywhere' }}>
+                    <h1 style={{ fontSize: 'clamp(1.18rem, 2.5vw, 1.42rem)', fontWeight: 800, color: '#172033', overflowWrap: 'anywhere' }}>
                       {profile.displayName}
                     </h1>
-                    <div style={{ fontSize: '0.88rem', color: '#475569', fontWeight: 600, overflowWrap: 'anywhere' }}>
+                    <div style={{ fontSize: '0.88rem', color: '#64748B', fontWeight: 600, overflowWrap: 'anywhere' }}>
                       @{profile.username}
                     </div>
                     {profile.city && (
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', color: '#64748b', marginTop: '3px' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', color: '#64748B', marginTop: '3px' }}>
                         <MapPin size={13} />
                         <span>{profile.city}</span>
                       </div>
@@ -304,7 +304,7 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
               </div>
 
               {profile.bio && (
-                <p style={{ marginTop: '14px', fontSize: '0.94rem', color: '#1e293b', lineHeight: 1.6, overflowWrap: 'anywhere' }}>
+                <p style={{ marginTop: '14px', fontSize: '0.94rem', color: '#172033', lineHeight: 1.65, overflowWrap: 'anywhere', maxWidth: '68ch' }}>
                   {profile.bio}
                 </p>
               )}
@@ -440,12 +440,12 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
             </div>
           </section>
 
-          <h2 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#0f172a' }}>
+          <h2 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#172033' }}>
             @{profile.username} की प्रकाशित पोस्ट ({posts.length})
           </h2>
 
           {posts.length === 0 ? (
-            <div className="community-card" style={{ color: '#64748b', fontSize: '0.9rem' }}>
+            <div className="community-card" style={{ color: '#64748B', fontSize: '0.9rem' }}>
               अभी तक कोई Approved पोस्ट प्रकाशित नहीं हुई है।
             </div>
           ) : (
