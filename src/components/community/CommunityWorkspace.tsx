@@ -43,9 +43,9 @@ import {
   CommunityUserProfile
 } from '../../types/community';
 import {
-  getMissingFirebaseEnvKeys,
   isFirebaseConfigured,
-  isFirebaseEmulatorMode
+  isFirebaseEmulatorMode,
+  logFirebaseConfigDiagnosticsOnce
 } from '../../services/firebaseClient';
 import {
   checkIsCommunityAdmin,
@@ -151,10 +151,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
   onNavigateProfile,
   onNavigatePost
 }) => {
-  const [firebaseReady] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? isFirebaseConfigured() : false
-  );
-  const missingEnvKeys = useMemo(() => getMissingFirebaseEnvKeys(), []);
+  const [firebaseReady] = useState<boolean>(() => isFirebaseConfigured());
   const emulatorActive = useMemo(() => isFirebaseEmulatorMode(), []);
 
   const initialAuthSnap = useMemo(() => getAuthSnapshotSync(), []);
@@ -238,6 +235,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
 
   useEffect(() => {
     if (!firebaseReady) {
+      logFirebaseConfigDiagnosticsOnce();
       setAuthResolved(true);
       return;
     }
@@ -595,7 +593,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
     if (authBusy) return;
     setErrorMessage(null);
     if (!firebaseReady) {
-      setErrorMessage('Firebase Web App कॉन्फ़िगरेशन (.env / VITE_FIREBASE_*) सेट नहीं है।');
+      setErrorMessage('कम्युनिटी सेवा अभी उपलब्ध नहीं है। कृपया कुछ समय बाद पुनः प्रयास करें।');
       return;
     }
     setAuthBusy(true);
@@ -661,6 +659,10 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
   };
 
   const handleRequireAuthOrProfile = () => {
+    if (!firebaseReady) {
+      setErrorMessage('कम्युनिटी सेवा अभी उपलब्ध नहीं है। कृपया कुछ समय बाद पुनः प्रयास करें।');
+      return;
+    }
     if (!authUser) {
       void handleLogin();
       return;
@@ -671,6 +673,10 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
   };
 
   const openComposerWithCategory = (presetCategory?: CommunityCategoryId) => {
+    if (!firebaseReady) {
+      setErrorMessage('कम्युनिटी सेवा अभी उपलब्ध नहीं है। कृपया कुछ समय बाद पुनः प्रयास करें।');
+      return;
+    }
     if (!authUser) {
       void handleLogin();
       return;
@@ -1043,7 +1049,12 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
           </div>
 
           <div className="community-topbar-right">
-            {!authResolved ? (
+            {!firebaseReady ? (
+              <span className="community-auth-status-pill">
+                <Lock size={14} color="#F4B942" />
+                <span>कम्युनिटी सेवा अस्थायी रूप से बंद</span>
+              </span>
+            ) : !authResolved ? (
               <span className="community-auth-status-pill">
                 <Loader2 size={14} className="comm-spin" />
                 <span>सेशन जांच जारी...</span>
@@ -1103,91 +1114,89 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
             <p className="community-hero-subtitle">
               सदस्यों के साथ सत्यापित डील्स, सरकारी नौकरी अपडेट, टेक टिप्स और सवाल-जवाब साझा करें। सभी चर्चाएँ पढ़ें और जुड़कर अपनी आवाज़ साझा करें।
             </p>
-            <div className="community-hero-cta-row">
-              {!authUser ? (
+            {firebaseReady ? (
+              <div className="community-hero-cta-row">
+                {!authUser ? (
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={() => void handleLogin()}
+                    className="community-primary-btn"
+                  >
+                    {authBusy ? <Loader2 size={15} className="comm-spin" /> : <LogIn size={15} />}
+                    <span>Join Community (Google Sign-In)</span>
+                  </button>
+                ) : !myProfile ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowProfileModal(true)}
+                    className="community-primary-btn"
+                  >
+                    <UserCircle2 size={15} />
+                    <span>प्रोफ़ाइल पूरी करें</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleOpenComposer}
+                    className="community-primary-btn"
+                  >
+                    <MessageSquarePlus size={15} />
+                    <span>नई चर्चा लिखें</span>
+                  </button>
+                )}
                 <button
                   type="button"
-                  disabled={authBusy}
-                  onClick={() => void handleLogin()}
-                  className="community-primary-btn"
+                  onClick={() => {
+                    if (subRoute.kind !== 'hub') onNavigateCommunityHub();
+                    setActiveTab('contributors');
+                  }}
+                  className="community-hero-ghost-btn"
                 >
-                  {authBusy ? <Loader2 size={15} className="comm-spin" /> : <LogIn size={15} />}
-                  <span>Join Community (Google Sign-In)</span>
+                  <Award size={15} color="#F4B942" />
+                  <span>Top Contributors</span>
                 </button>
-              ) : !myProfile ? (
+              </div>
+            ) : (
+              <div className="community-hero-cta-row">
                 <button
                   type="button"
-                  onClick={() => setShowProfileModal(true)}
+                  onClick={onGoHomeDeals}
                   className="community-primary-btn"
                 >
-                  <UserCircle2 size={15} />
-                  <span>प्रोफ़ाइल पूरी करें</span>
+                  <ShoppingBag size={15} />
+                  <span>सभी डील्स देखें</span>
                 </button>
-              ) : (
                 <button
                   type="button"
-                  onClick={handleOpenComposer}
-                  className="community-primary-btn"
+                  onClick={onOpenResources}
+                  className="community-hero-ghost-btn"
                 >
-                  <MessageSquarePlus size={15} />
-                  <span>नई चर्चा लिखें</span>
+                  <span>हिंदी ब्लॉग पढ़ें</span>
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  if (subRoute.kind !== 'hub') onNavigateCommunityHub();
-                  setActiveTab('contributors');
-                }}
-                className="community-hero-ghost-btn"
-              >
-                <Award size={15} color="#F4B942" />
-                <span>Top Contributors</span>
-              </button>
-            </div>
+              </div>
+            )}
           </div>
 
-          <div className="community-hero-actions">
-            <div className="community-search-box">
-              <Search size={18} color="#64748B" />
-              <input
-                type="search"
-                className="community-search-input"
-                aria-label="Search community posts or @username"
-                placeholder="पोस्ट, विषय या @username खोजें..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
+          {firebaseReady && (
+            <div className="community-hero-actions">
+              <div className="community-search-box">
+                <Search size={18} color="#64748B" />
+                <input
+                  type="search"
+                  className="community-search-input"
+                  aria-label="Search community posts or @username"
+                  placeholder="पोस्ट, विषय या @username खोजें..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </section>
 
       <main className="community-container" style={{ flex: 1 }}>
-        {!firebaseReady && (
-          <div
-            className="community-card"
-            style={{
-              marginTop: '18px',
-              borderColor: '#F4B942',
-              backgroundColor: '#fef6e2'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-              <AlertTriangle size={20} color="#101D35" style={{ flexShrink: 0, marginTop: '2px' }} />
-              <div>
-                <h2 style={{ fontSize: '1rem', fontWeight: 800, color: '#101D35', marginBottom: '4px' }}>
-                  Firebase Web Configuration प्रतीक्षारत है
-                </h2>
-                <p style={{ fontSize: '0.86rem', color: '#172033', lineHeight: 1.55 }}>
-                  Community डेटा और Google Sign-In को सक्रिय करने के लिए वास्तविक Firebase Web App Config (
-                  <code>{missingEnvKeys.join(', ')}</code>) को <code>.env.local</code> या Build Secrets में सेट करना आवश्यक है।
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-
         {bannerMessage && (
           <div className="community-alert-banner success" role="status">
             <span>{bannerMessage}</span>
@@ -1216,7 +1225,46 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
           </div>
         )}
 
-        {subRoute.kind === 'post' ? (
+        {!firebaseReady ? (
+          <section
+            className="community-card community-unavailable-card"
+            aria-label="Community service status"
+          >
+            <div className="community-unavailable-icon" aria-hidden="true">
+              <Users size={24} />
+            </div>
+            <h2 className="community-unavailable-title">
+              कम्युनिटी सेवा अभी उपलब्ध नहीं है। कृपया कुछ समय बाद पुनः प्रयास करें।
+            </h2>
+            <p className="community-unavailable-desc">
+              तब तक आप SAINIWALAA के मुख्य पोर्टल पर सत्यापित डील्स, हिंदी ब्लॉग और सरकारी काम से जुड़े अपडेट देख सकते हैं।
+            </p>
+            <div className="community-unavailable-actions">
+              <button
+                type="button"
+                onClick={onGoHomeDeals}
+                className="community-primary-btn"
+              >
+                <ShoppingBag size={15} />
+                <span>सभी डील्स देखें</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenResources}
+                className="community-secondary-btn"
+              >
+                <span>हिंदी ब्लॉग</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenSarkariKaam}
+                className="community-secondary-btn"
+              >
+                <span>सरकारी काम</span>
+              </button>
+            </div>
+          </section>
+        ) : subRoute.kind === 'post' ? (
           <div style={{ padding: '18px 0 40px' }}>
             <CommunityPostDetailView
               postId={subRoute.postId}

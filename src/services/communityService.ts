@@ -108,7 +108,11 @@ function toMillis(val: unknown): number {
 function requireDb() {
   const db = getFirestoreDbInstance();
   if (!db) {
-    throw new Error('Firebase Firestore कॉन्फ़िगर नहीं है। कृपया VITE_FIREBASE_* सेटिंग्स जोड़ें।');
+    console.warn('[SAINIWALAA Community] Firestore instance unavailable (missing Firebase Web configuration).');
+    throw new CommunityActionError(
+      'network-failure',
+      'कम्युनिटी सेवा अभी उपलब्ध नहीं है। कृपया कुछ समय बाद पुनः प्रयास करें।'
+    );
   }
   return db;
 }
@@ -116,9 +120,10 @@ function requireDb() {
 function requireAuth() {
   const auth = getFirebaseAuthInstance();
   if (!auth) {
+    console.warn('[SAINIWALAA Community] Firebase Auth instance unavailable (missing Firebase Web configuration).');
     throw new CommunityActionError(
       'auth-expired',
-      'Firebase Auth कॉन्फ़िगर नहीं है। कृपया सेटिंग्स की जाँच करें।'
+      'कम्युनिटी सेवा अभी उपलब्ध नहीं है। कृपया कुछ समय बाद पुनः प्रयास करें।'
     );
   }
   return auth;
@@ -438,17 +443,19 @@ export async function uploadMyProfilePhoto(
   }
 
   if (!isFirebaseStorageConfigured()) {
+    console.warn('[SAINIWALAA Community] Profile photo upload skipped: VITE_FIREBASE_STORAGE_BUCKET is not configured.');
     throw new CommunityActionError(
       'permission-denied',
-      'प्रोफ़ाइल फ़ोटो अपलोड अभी उपलब्ध नहीं है क्योंकि Firebase Storage (VITE_FIREBASE_STORAGE_BUCKET और storage.rules) कॉन्फ़िगर नहीं है।'
+      'प्रोफ़ाइल फ़ोटो अपलोड की सुविधा अभी उपलब्ध नहीं है। कृपया कुछ समय बाद पुनः प्रयास करें।'
     );
   }
 
   const app = getFirebaseAppInstance();
   if (!app) {
+    console.warn('[SAINIWALAA Community] Profile photo upload skipped: Firebase App instance unavailable.');
     throw new CommunityActionError(
       'auth-expired',
-      'Firebase App सक्रिय नहीं है। कृपया पेज रिफ्रेश करके पुनः प्रयास करें।'
+      'कम्युनिटी सेवा अभी सक्रिय नहीं है। कृपया पेज रिफ्रेश करके पुनः प्रयास करें।'
     );
   }
 

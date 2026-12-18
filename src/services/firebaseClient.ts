@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import {
   Auth,
@@ -28,12 +29,52 @@ const REQUIRED_ENV_KEYS = [
   'VITE_FIREBASE_APP_ID'
 ] as const;
 
-function readViteEnv(key: string): string {
+type FirebaseEnvKey =
+  | (typeof REQUIRED_ENV_KEYS)[number]
+  | 'VITE_FIREBASE_STORAGE_BUCKET'
+  | 'VITE_FIREBASE_MESSAGING_SENDER_ID'
+  | 'VITE_FIREBASE_USE_EMULATOR';
+
+function readEnvString(readBuildValue: () => unknown, runtimeKey: FirebaseEnvKey): string {
   try {
-    const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-    return String(env?.[key] || '').trim();
+    const buildVal = readBuildValue();
+    if (typeof buildVal === 'string' && buildVal.trim()) {
+      return buildVal.trim();
+    }
   } catch {
-    return '';
+    // Fallback below when import.meta.env is unavailable in plain Node runtime
+  }
+
+  try {
+    if (typeof process !== 'undefined' && process && typeof process.env === 'object') {
+      const procVal = process.env[runtimeKey];
+      if (typeof procVal === 'string' && procVal.trim()) {
+        return procVal.trim();
+      }
+    }
+  } catch {
+    // Safe noop in browser runtimes without process
+  }
+
+  return '';
+}
+
+function readViteEnv(key: FirebaseEnvKey): string {
+  switch (key) {
+    case 'VITE_FIREBASE_API_KEY':
+      return readEnvString(() => import.meta.env.VITE_FIREBASE_API_KEY, key);
+    case 'VITE_FIREBASE_AUTH_DOMAIN':
+      return readEnvString(() => import.meta.env.VITE_FIREBASE_AUTH_DOMAIN, key);
+    case 'VITE_FIREBASE_PROJECT_ID':
+      return readEnvString(() => import.meta.env.VITE_FIREBASE_PROJECT_ID, key);
+    case 'VITE_FIREBASE_APP_ID':
+      return readEnvString(() => import.meta.env.VITE_FIREBASE_APP_ID, key);
+    case 'VITE_FIREBASE_STORAGE_BUCKET':
+      return readEnvString(() => import.meta.env.VITE_FIREBASE_STORAGE_BUCKET, key);
+    case 'VITE_FIREBASE_MESSAGING_SENDER_ID':
+      return readEnvString(() => import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID, key);
+    case 'VITE_FIREBASE_USE_EMULATOR':
+      return readEnvString(() => import.meta.env.VITE_FIREBASE_USE_EMULATOR, key);
   }
 }
 
@@ -51,14 +92,23 @@ export function getFirebaseStorageBucket(): string {
 }
 
 export function isFirebaseStorageConfigured(): boolean {
-  if (typeof window === 'undefined') return false;
   if (!isFirebaseConfigured()) return false;
   return Boolean(getFirebaseStorageBucket());
 }
 
 export function isFirebaseConfigured(): boolean {
-  if (typeof window === 'undefined') return false;
   return getMissingFirebaseEnvKeys().length === 0;
+}
+
+let didLogConfigDiagnostics = false;
+
+export function logFirebaseConfigDiagnosticsOnce(): void {
+  if (didLogConfigDiagnostics || isFirebaseConfigured()) return;
+  didLogConfigDiagnostics = true;
+  const missing = getMissingFirebaseEnvKeys();
+  console.warn(
+    `[SAINIWALAA Community] Firebase Web configuration is unavailable (${missing.join(', ')}). Community interactive features are paused.`
+  );
 }
 
 function getFirebaseConfig(): FirebaseEnvConfig | null {

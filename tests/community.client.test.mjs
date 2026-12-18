@@ -790,3 +790,154 @@ test('Client 15. Premium Visual Redesign: SAINIWALAA Navy/Amber Theme, Tablet 2-
   assert.ok(postModalSrc.includes('<CommunityAvatar'));
   assert.ok(postModalSrc.includes('community-composer-identity'));
 });
+
+test('Client 16. SSR Firebase Config Detection (No window Dependency), Browser-Only SDK Init & Zero Public Technical Warnings', async () => {
+  const { pathToFileURL } = await import('node:url');
+
+  async function loadFirebaseClientWithEnv(envDefines, tag) {
+    const outFile = path.join(TMP_DIR, `firebaseClient_${tag}.mjs`);
+    const mockFirebasePlugin = {
+      name: 'mock-firebase-sdk',
+      setup(build) {
+        build.onResolve({ filter: /^firebase\// }, (args) => ({
+          path: args.path,
+          namespace: 'mock-firebase'
+        }));
+        build.onLoad({ filter: /.*/, namespace: 'mock-firebase' }, (args) => {
+          if (args.path === 'firebase/app') {
+            return {
+              contents: `
+                globalThis.__fbTestInitCounts = globalThis.__fbTestInitCounts || { app: 0, auth: 0, db: 0 };
+                export function getApps() { return []; }
+                export function getApp() { return { name: 'mock' }; }
+                export function initializeApp() {
+                  globalThis.__fbTestInitCounts.app += 1;
+                  return { name: 'mock' };
+                }
+              `,
+              loader: 'js'
+            };
+          }
+          if (args.path === 'firebase/auth') {
+            return {
+              contents: `
+                export const browserLocalPersistence = {};
+                export const browserSessionPersistence = {};
+                export const indexedDBLocalPersistence = {};
+                export function getAuth() {
+                  globalThis.__fbTestInitCounts.auth += 1;
+                  return {};
+                }
+                export function connectAuthEmulator() {}
+                export function getRedirectResult() { return Promise.resolve(null); }
+                export function setPersistence() { return Promise.resolve(); }
+              `,
+              loader: 'js'
+            };
+          }
+          return {
+            contents: `
+              export function getFirestore() {
+                globalThis.__fbTestInitCounts.db += 1;
+                return {};
+              }
+              export function connectFirestoreEmulator() {}
+            `,
+            loader: 'js'
+          };
+        });
+      }
+    };
+
+    await esbuild.build({
+      entryPoints: [path.join(ROOT, 'src/services/firebaseClient.ts')],
+      outfile: outFile,
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+      target: 'node20',
+      plugins: [mockFirebasePlugin],
+      define: envDefines,
+      logLevel: 'silent'
+    });
+
+    return import(pathToFileURL(outFile).href);
+  }
+
+  globalThis.__fbTestInitCounts = { app: 0, auth: 0, db: 0 };
+  const prevWindow = globalThis.window;
+  delete globalThis.window;
+
+  try {
+    // Case A: Configured VITE_FIREBASE_* during SSR (typeof window === 'undefined')
+    const configuredMod = await loadFirebaseClientWithEnv(
+      {
+        'import.meta.env.VITE_FIREBASE_API_KEY': JSON.stringify('test-api-key'),
+        'import.meta.env.VITE_FIREBASE_AUTH_DOMAIN': JSON.stringify('example.firebaseapp.com'),
+        'import.meta.env.VITE_FIREBASE_PROJECT_ID': JSON.stringify('demo-project'),
+        'import.meta.env.VITE_FIREBASE_APP_ID': JSON.stringify('1:123:web:abc'),
+        'import.meta.env.VITE_FIREBASE_STORAGE_BUCKET': JSON.stringify(''),
+        'import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID': JSON.stringify(''),
+        'import.meta.env.VITE_FIREBASE_USE_EMULATOR': JSON.stringify('')
+      },
+      'configured'
+    );
+
+    assert.equal(configuredMod.isFirebaseConfigured(), true);
+    assert.deepEqual(configuredMod.getMissingFirebaseEnvKeys(), []);
+    assert.equal(configuredMod.getFirebaseAppInstance(), null);
+    assert.equal(configuredMod.getFirebaseAuthInstance(), null);
+    assert.equal(configuredMod.getFirestoreDbInstance(), null);
+    assert.deepEqual(globalThis.__fbTestInitCounts, { app: 0, auth: 0, db: 0 });
+
+    // Case B: Missing VITE_FIREBASE_* during SSR & client
+    const missingMod = await loadFirebaseClientWithEnv(
+      {
+        'import.meta.env.VITE_FIREBASE_API_KEY': JSON.stringify(''),
+        'import.meta.env.VITE_FIREBASE_AUTH_DOMAIN': JSON.stringify(''),
+        'import.meta.env.VITE_FIREBASE_PROJECT_ID': JSON.stringify(''),
+        'import.meta.env.VITE_FIREBASE_APP_ID': JSON.stringify(''),
+        'import.meta.env.VITE_FIREBASE_STORAGE_BUCKET': JSON.stringify(''),
+        'import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID': JSON.stringify(''),
+        'import.meta.env.VITE_FIREBASE_USE_EMULATOR': JSON.stringify('')
+      },
+      'missing'
+    );
+
+    assert.equal(missingMod.isFirebaseConfigured(), false);
+    assert.deepEqual(missingMod.getMissingFirebaseEnvKeys(), [
+      'VITE_FIREBASE_API_KEY',
+      'VITE_FIREBASE_AUTH_DOMAIN',
+      'VITE_FIREBASE_PROJECT_ID',
+      'VITE_FIREBASE_APP_ID'
+    ]);
+    assert.equal(missingMod.getFirebaseAppInstance(), null);
+    assert.deepEqual(globalThis.__fbTestInitCounts, { app: 0, auth: 0, db: 0 });
+  } finally {
+    delete globalThis.__fbTestInitCounts;
+    if (prevWindow !== undefined) {
+      globalThis.window = prevWindow;
+    }
+  }
+
+  // Verify ZERO raw technical config errors remain in public Community UI or user-facing service messages
+  const workspaceSrc = fs.readFileSync(path.join(ROOT, 'src/components/community/CommunityWorkspace.tsx'), 'utf8');
+  const serviceSrc = fs.readFileSync(path.join(ROOT, 'src/services/communityService.ts'), 'utf8');
+
+  for (const forbidden of [
+    'Firebase Web Configuration प्रतीक्षारत है',
+    'Build Secrets',
+    '.env.local',
+    'missingEnvKeys',
+    'typeof window !== \'undefined\' ? isFirebaseConfigured() : false'
+  ]) {
+    assert.equal(workspaceSrc.includes(forbidden), false, `Forbidden internal string in CommunityWorkspace.tsx: ${forbidden}`);
+  }
+
+  assert.ok(
+    workspaceSrc.includes('कम्युनिटी सेवा अभी उपलब्ध नहीं है। कृपया कुछ समय बाद पुनः प्रयास करें।')
+  );
+  assert.equal(serviceSrc.includes('कृपया VITE_FIREBASE_* सेटिंग्स जोड़ें'), false);
+  assert.equal(serviceSrc.includes('VITE_FIREBASE_STORAGE_BUCKET और storage.rules'), false);
+});
+
