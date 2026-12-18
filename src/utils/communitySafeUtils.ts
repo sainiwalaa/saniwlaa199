@@ -122,7 +122,15 @@ export function isValidUsernameFormat(raw: string): boolean {
 }
 
 export function validateUsername(raw: string): { valid: boolean; normalized: string; error?: string } {
+  const trimmed = String(raw || '').trim();
   const normalized = normalizeUsername(raw);
+  if (/^(https?:\/\/|www\.)/i.test(trimmed) || /[/:]/.test(normalized)) {
+    return {
+      valid: false,
+      normalized,
+      error: 'यहाँ प्रोफ़ाइल लिंक या वेबसाइट URL नहीं, केवल अपना Username (जैसे: sunil.saini) दर्ज करें।'
+    };
+  }
   if (/\s/.test(normalized)) {
     return {
       valid: false,

@@ -599,6 +599,53 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
     }
   };
 
+  const handleLogout = async () => {
+    if (authBusy) return;
+    if (showPostModal || showProfileModal) {
+      const confirmed = window.confirm('क्या आप लॉगआउट करना चाहते हैं? खुला फ़ॉर्म बंद हो जाएगा।');
+      if (!confirmed) return;
+    }
+    setAuthBusy(true);
+    setErrorMessage(null);
+    setBannerMessage(null);
+    try {
+      await signOutCommunity();
+      feedCacheRef.current.clear();
+      contributorCacheRef.current = null;
+      setMyProfile(null);
+      setIsAdmin(false);
+      setFollowingUids(new Set());
+      setPostStatsMap({});
+      setMyPosts([]);
+      setPendingPosts([]);
+      setOpenReports([]);
+      setHasUnfinishedDraft(false);
+      setShowPostModal(false);
+      setEditingPost(null);
+      setShowProfileModal(false);
+      setReportTarget(null);
+      setActiveTab('all');
+      clearCommunityLastSubPath();
+      saveCommunityUiState({
+        activeTab: 'all',
+        lastSubPath: '/community',
+        scrollY: 0
+      });
+      if (subRoute.kind !== 'hub') {
+        onNavigateCommunityHub();
+      }
+      setBannerMessage('आप सफलतापूर्वक लॉगआउट हो गए हैं।');
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'लॉगआउट करने में समस्या आई। कृपया पुनः प्रयास करें।'
+      );
+    } finally {
+      if (isMountedRef.current) {
+        setAuthBusy(false);
+      }
+    }
+  };
+
   const handleRequireAuthOrProfile = () => {
     if (!authUser) {
       void handleLogin();
@@ -959,25 +1006,13 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={async () => {
-                    feedCacheRef.current.clear();
-                    contributorCacheRef.current = null;
-                    setPostStatsMap({});
-                    setMyPosts([]);
-                    setPendingPosts([]);
-                    setOpenReports([]);
-                    setActiveTab('all');
-                    saveCommunityUiState({
-                      activeTab: 'all',
-                      lastSubPath: '/community',
-                      scrollY: 0
-                    });
-                    await signOutCommunity();
-                  }}
-                  className="community-nav-btn"
-                  aria-label="Sign out"
+                  disabled={authBusy}
+                  onClick={() => void handleLogout()}
+                  className="community-nav-btn community-logout-nav-btn"
+                  aria-label="लॉगआउट करें"
                 >
-                  <LogOut size={15} />
+                  {authBusy ? <Loader2 size={15} className="comm-spin" /> : <LogOut size={15} />}
+                  <span>लॉगआउट</span>
                 </button>
               </>
             ) : (
@@ -1585,7 +1620,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                           <span>Verified Admin Session सक्रिय है</span>
                         </div>
                       )}
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '4px' }}>
+                      <div className="community-account-actions">
                         <button
                           type="button"
                           onClick={() => onNavigateProfile(myProfile.username)}
@@ -1600,21 +1635,56 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                         >
                           Edit Profile
                         </button>
+                        <button
+                          type="button"
+                          disabled={authBusy}
+                          onClick={() => void handleLogout()}
+                          className="community-secondary-btn community-logout-card-btn"
+                        >
+                          {authBusy ? <Loader2 size={15} className="comm-spin" /> : <LogOut size={15} />}
+                          <span>लॉगआउट</span>
+                        </button>
                       </div>
                     </div>
                   ) : authUser ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <CommunityAvatar
+                          name={authUser.displayName || 'Member'}
+                          avatarUrl={authUser.photoURL || ''}
+                          size={38}
+                        />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f172a', overflowWrap: 'anywhere' }}>
+                            {authUser.displayName || 'Google अकाउंट'}
+                          </div>
+                          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                            साइन-इन सक्रिय
+                          </div>
+                        </div>
+                      </div>
                       <p style={{ fontSize: '0.84rem', color: '#334155', lineHeight: 1.55, fontWeight: 600 }}>
                         कम्युनिटी में भाग लेने के लिए पहले अपनी प्रोफ़ाइल पूरी करें।
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => setShowProfileModal(true)}
-                        className="community-primary-btn"
-                        style={{ width: '100%' }}
-                      >
-                        प्रोफ़ाइल पूरी करें
-                      </button>
+                      <div className="community-account-actions">
+                        <button
+                          type="button"
+                          onClick={() => setShowProfileModal(true)}
+                          className="community-primary-btn"
+                          style={{ flex: 1 }}
+                        >
+                          प्रोफ़ाइल पूरी करें
+                        </button>
+                        <button
+                          type="button"
+                          disabled={authBusy}
+                          onClick={() => void handleLogout()}
+                          className="community-secondary-btn community-logout-card-btn"
+                        >
+                          {authBusy ? <Loader2 size={15} className="comm-spin" /> : <LogOut size={15} />}
+                          <span>लॉगआउट</span>
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <>

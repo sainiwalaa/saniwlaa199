@@ -21,7 +21,7 @@ import {
   validateSocialLinks,
   validateUsername
 } from '../../utils/communitySafeUtils';
-import { OFFICIAL_FALLBACK_AVATAR_PATH } from '../../utils/profilePhotoHelpers';
+import { getCommunityProfilePath, SITE_ORIGIN } from '../../utils/urlUtils';
 import { CommunityAvatar } from './CommunityAvatar';
 
 interface CommunityProfileModalProps {
@@ -258,6 +258,12 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
     }
   };
 
+  const previewUsername = normalizeUsername(username);
+  const publicProfilePreviewUrl =
+    previewUsername && usernameValidation.valid
+      ? `${SITE_ORIGIN}${getCommunityProfilePath(previewUsername)}`
+      : `${SITE_ORIGIN}/community/@sunil.saini`;
+
   return (
     <div
       className="community-modal-backdrop"
@@ -271,11 +277,12 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: '10px',
             marginBottom: '12px'
           }}
         >
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
-            {isNew ? 'अपनी @Username प्रोफ़ाइल पूरी करें' : 'प्रोफ़ाइल संपादित करें'}
+          <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a', minWidth: 0 }}>
+            {isNew ? 'अपनी कम्युनिटी प्रोफ़ाइल पूरी करें' : 'प्रोफ़ाइल संपादित करें'}
           </h2>
           <button
             type="button"
@@ -296,25 +303,41 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
         <form
           onSubmit={handleSubmit}
           noValidate
-          style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+          style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
         >
+          {/* 1. Username (required) */}
           <div>
             <label htmlFor="comm-prof-username" className="community-field-label">
-              Unique @Username{' '}
-              {isNew
-                ? '(a-z, 0-9, _ और . — 3 से 30 अक्षर, बाद में बदला नहीं जाएगा)'
-                : '(स्थायी)'}
+              अपना Username चुनें *{' '}
+              <span style={{ fontWeight: 600, color: '#64748b' }}>
+                {isNew ? '(बाद में बदला नहीं जाएगा)' : '(स्थायी)'}
+              </span>
             </label>
             <input
               id="comm-prof-username"
               type="text"
               required
               disabled={!isNew}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              autoComplete="username"
               className="community-input"
-              placeholder="rahul.jaipur"
+              placeholder="sunil.saini"
+              aria-describedby="comm-prof-username-hint"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
             />
+            <p
+              id="comm-prof-username-hint"
+              style={{ fontSize: '0.75rem', color: '#475569', marginTop: '5px', lineHeight: 1.5 }}
+            >
+              केवल username/handle लिखें (उदा: <code>sunil.saini</code>; <code>sainiwalaa</code> / <code>admin</code> जैसे ब्रांड नाम आरक्षित हैं) — वेबसाइट या प्रोफ़ाइल लिंक यहाँ न डालें। केवल <code>a-z</code>, <code>0-9</code>, <code>_</code> और <code>.</code> (3–30 अक्षर)।
+            </p>
+            <div className="community-username-preview" aria-live="polite">
+              <span>आपका प्रोफ़ाइल URL (स्वतः बनेगा): </span>
+              <code>{publicProfilePreviewUrl}</code>
+            </div>
             {isNew && username.trim() && (
               <div
                 className={`community-inline-feedback ${
@@ -344,6 +367,7 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
             )}
           </div>
 
+          {/* 2. Display Name (required) */}
           <div>
             <label htmlFor="comm-prof-name" className="community-field-label">
               Display Name *
@@ -355,91 +379,90 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
               minLength={2}
               maxLength={50}
               className="community-input"
-              placeholder="उदा: राहुल शर्मा"
+              placeholder="उदा: सुनील सैनी"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
             />
             {displayNameError && <p className="community-field-error">{displayNameError}</p>}
           </div>
 
-          <div className="community-composer-row-2">
-            <div>
-              <label htmlFor="comm-prof-city" className="community-field-label">
-                शहर / राज्य (वैकल्पिक)
-              </label>
-              <input
-                id="comm-prof-city"
-                type="text"
-                maxLength={60}
-                className="community-input"
-                placeholder="उदा: Jaipur, Rajasthan"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-              />
-            </div>
+          {/* 3. City / State (optional) */}
+          <div>
+            <label htmlFor="comm-prof-city" className="community-field-label">
+              शहर / राज्य (वैकल्पिक)
+            </label>
+            <input
+              id="comm-prof-city"
+              type="text"
+              maxLength={60}
+              className="community-input"
+              placeholder="उदा: Jaipur, Rajasthan"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+            />
+          </div>
 
-            <div>
-              <span className="community-field-label">प्रोफ़ाइल फोटो (वैकल्पिक)</span>
-              <div className="community-photo-box">
-                <CommunityAvatar
-                  name={displayName || defaultDisplayName || 'S'}
-                  avatarUrl={avatarUrl || OFFICIAL_FALLBACK_AVATAR_PATH}
-                  size={48}
-                />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  {storageConfigured ? (
-                    <>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        onChange={handlePhotoFileChange}
-                        style={{ display: 'none' }}
-                      />
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+          {/* 4. Profile Photo (optional) */}
+          <div>
+            <span className="community-field-label">प्रोफ़ाइल फोटो (वैकल्पिक)</span>
+            <div className="community-photo-box">
+              <CommunityAvatar
+                name={displayName || defaultDisplayName || 'S'}
+                avatarUrl={avatarUrl}
+                size={52}
+              />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                {storageConfigured ? (
+                  <>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handlePhotoFileChange}
+                      style={{ display: 'none' }}
+                    />
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                      <button
+                        type="button"
+                        disabled={uploadingPhoto}
+                        onClick={() => fileInputRef.current?.click()}
+                        className="community-secondary-btn"
+                      >
+                        {uploadingPhoto ? (
+                          <Loader2 size={14} className="comm-spin" />
+                        ) : (
+                          <Upload size={14} />
+                        )}
+                        <span>
+                          {uploadingPhoto
+                            ? `अपलोड ${uploadPercent}%`
+                            : 'फ़ोटो अपलोड करें'}
+                        </span>
+                      </button>
+                      {avatarUrl && (
                         <button
                           type="button"
-                          disabled={uploadingPhoto}
-                          onClick={() => fileInputRef.current?.click()}
+                          onClick={() => setAvatarUrl('')}
                           className="community-secondary-btn"
-                          style={{ minHeight: '38px', padding: '6px 11px', fontSize: '0.78rem' }}
                         >
-                          {uploadingPhoto ? (
-                            <Loader2 size={14} className="comm-spin" />
-                          ) : (
-                            <Upload size={14} />
-                          )}
-                          <span>
-                            {uploadingPhoto
-                              ? `अपलोड ${uploadPercent}%`
-                              : 'फ़ोटो अपलोड करें'}
-                          </span>
+                          <RotateCcw size={13} />
+                          <span>डिफ़ॉल्ट रखें</span>
                         </button>
-                        {avatarUrl && (
-                          <button
-                            type="button"
-                            onClick={() => setAvatarUrl('')}
-                            className="community-secondary-btn"
-                            style={{ minHeight: '38px', padding: '6px 10px', fontSize: '0.76rem' }}
-                          >
-                            <RotateCcw size={13} />
-                            <span>डिफ़ॉल्ट रखें</span>
-                          </button>
-                        )}
-                      </div>
-                      <p style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '4px' }}>
-                        केवल JPG, PNG या WebP (अधिकतम 2 MB)
-                      </p>
-                    </>
-                  ) : (
-                    <div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '4px' }}>
+                      )}
+                    </div>
+                    <p style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '6px' }}>
+                      केवल JPG, PNG या WebP (अधिकतम 2 MB)
+                    </p>
+                  </>
+                ) : (
+                  <div>
+                    {(safeGoogleAvatar || avatarUrl) && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
                         {safeGoogleAvatar && avatarUrl !== safeGoogleAvatar && (
                           <button
                             type="button"
                             onClick={() => setAvatarUrl(safeGoogleAvatar)}
                             className="community-secondary-btn"
-                            style={{ minHeight: '38px', padding: '5px 10px', fontSize: '0.76rem' }}
                           >
                             Google फ़ोटो उपयोग करें
                           </button>
@@ -449,27 +472,32 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
                             type="button"
                             onClick={() => setAvatarUrl('')}
                             className="community-secondary-btn"
-                            style={{ minHeight: '38px', padding: '5px 10px', fontSize: '0.76rem' }}
                           >
                             डिफ़ॉल्ट अवतार रखें
                           </button>
                         )}
                       </div>
-                      <p style={{ fontSize: '0.73rem', color: '#475569', lineHeight: 1.45 }}>
-                        फ़ोटो अपलोड अभी उपलब्ध नहीं है — Firebase Storage कॉन्फ़िगरेशन प्रतीक्षारत है। अभी सुरक्षित Google/डिफ़ॉल्ट अवतार लागू रहेगा।
-                      </p>
-                    </div>
-                  )}
-                  {photoError && <p className="community-field-error">{photoError}</p>}
-                </div>
+                    )}
+                    <p style={{ fontSize: '0.77rem', color: '#475569', lineHeight: 1.5 }}>
+                      प्रोफ़ाइल फोटो अपलोड की सुविधा जल्द उपलब्ध होगी। फिलहाल आपका Google प्रोफ़ाइल फोटो या SAINIWALAA डिफ़ॉल्ट अवतार इस्तेमाल होगा।
+                    </p>
+                  </div>
+                )}
+                {photoError && <p className="community-field-error">{photoError}</p>}
               </div>
             </div>
           </div>
 
+          {/* 5. Bio (optional) */}
           <div>
-            <label htmlFor="comm-prof-bio" className="community-field-label">
-              Bio (वैकल्पिक — अधिकतम 280 अक्षर)
-            </label>
+            <div className="community-label-with-counter">
+              <label htmlFor="comm-prof-bio" className="community-field-label" style={{ marginBottom: 0 }}>
+                Bio (वैकल्पिक — अधिकतम 280 अक्षर)
+              </label>
+              <span className={`community-char-counter ${bio.length > 280 ? 'over' : ''}`}>
+                {bio.length}/280
+              </span>
+            </div>
             <textarea
               id="comm-prof-bio"
               rows={3}
@@ -481,26 +509,24 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
             />
           </div>
 
-          <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '10px' }}>
-            <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', marginBottom: '4px' }}>
-              Social Links (वैकल्पिक — आप इन्हें खाली छोड़ सकते हैं या 1+ सुरक्षित https:// लिंक जोड़ सकते हैं)
+          {/* 6. Social Links (optional) */}
+          <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
+            <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#0f172a', marginBottom: '4px' }}>
+              Social Links (पूरी तरह वैकल्पिक — Username से अलग)
             </div>
-            <p style={{ fontSize: '0.74rem', color: '#64748b', marginBottom: '8px' }}>
-              Social Links भरना आवश्यक नहीं है; जोड़ने पर केवल मान्य <code>https://</code> लिंक ही स्वीकार किए जाएंगे।
+            <p style={{ fontSize: '0.75rem', color: '#64748b', marginBottom: '10px', lineHeight: 1.5 }}>
+              Social Links भरना ज़रूरी नहीं है; इन्हें खाली छोड़ने पर भी आपकी प्रोफ़ाइल पूरी हो जाएगी। जोड़ने पर केवल मान्य <code>https://</code> लिंक दर्ज करें।
             </p>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                gap: '9px'
-              }}
-            >
+            <div className="community-social-grid">
               <div>
+                <label htmlFor="comm-prof-ig" className="community-field-label">
+                  Instagram (वैकल्पिक)
+                </label>
                 <input
+                  id="comm-prof-ig"
                   type="url"
                   className="community-input"
-                  placeholder="Instagram: https://instagram.com/..."
-                  aria-label="Instagram URL"
+                  placeholder="https://instagram.com/..."
                   value={instagram}
                   onChange={(e) => setInstagram(e.target.value)}
                 />
@@ -509,11 +535,14 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
                 )}
               </div>
               <div>
+                <label htmlFor="comm-prof-fb" className="community-field-label">
+                  Facebook (वैकल्पिक)
+                </label>
                 <input
+                  id="comm-prof-fb"
                   type="url"
                   className="community-input"
-                  placeholder="Facebook: https://facebook.com/..."
-                  aria-label="Facebook URL"
+                  placeholder="https://facebook.com/..."
                   value={facebook}
                   onChange={(e) => setFacebook(e.target.value)}
                 />
@@ -522,11 +551,14 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
                 )}
               </div>
               <div>
+                <label htmlFor="comm-prof-yt" className="community-field-label">
+                  YouTube (वैकल्पिक)
+                </label>
                 <input
+                  id="comm-prof-yt"
                   type="url"
                   className="community-input"
-                  placeholder="YouTube: https://youtube.com/@..."
-                  aria-label="YouTube URL"
+                  placeholder="https://youtube.com/@..."
                   value={youtube}
                   onChange={(e) => setYoutube(e.target.value)}
                 />
@@ -535,11 +567,14 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
                 )}
               </div>
               <div>
+                <label htmlFor="comm-prof-web" className="community-field-label">
+                  Website (वैकल्पिक)
+                </label>
                 <input
+                  id="comm-prof-web"
                   type="url"
                   className="community-input"
-                  placeholder="Website: https://yourwebsite.com"
-                  aria-label="Website URL"
+                  placeholder="https://yourwebsite.com"
                   value={website}
                   onChange={(e) => setWebsite(e.target.value)}
                 />
@@ -550,7 +585,7 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
+          <div className="community-modal-actions">
             <button type="button" onClick={onClose} className="community-secondary-btn">
               बंद करें
             </button>

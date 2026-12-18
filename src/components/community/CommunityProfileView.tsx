@@ -258,22 +258,22 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
       ) : (
         <>
           <section className="community-card" aria-label="Member public profile">
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+            <div className="community-profile-header">
+              <div className="community-profile-identity">
                 <CommunityAvatar
                   name={profile.displayName}
                   avatarUrl={profile.avatarUrl}
                   size={68}
                 />
                 <div style={{ minWidth: 0 }}>
-                  <h1 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#0f172a' }}>
+                  <h1 style={{ fontSize: 'clamp(1.15rem, 2.5vw, 1.35rem)', fontWeight: 800, color: '#0f172a', overflowWrap: 'anywhere' }}>
                     {profile.displayName}
                   </h1>
-                  <div style={{ fontSize: '0.86rem', color: '#475569', fontWeight: 600 }}>
+                  <div style={{ fontSize: '0.88rem', color: '#475569', fontWeight: 600, overflowWrap: 'anywhere' }}>
                     @{profile.username}
                   </div>
                   {profile.city && (
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.78rem', color: '#64748b', marginTop: '3px' }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', color: '#64748b', marginTop: '3px' }}>
                       <MapPin size={13} />
                       <span>{profile.city}</span>
                     </div>
@@ -281,7 +281,7 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
                 </div>
               </div>
 
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              <div className="community-profile-actions">
                 {isOwnProfile ? (
                   <button type="button" onClick={onEditOwnProfile} className="community-secondary-btn">
                     <Edit3 size={14} />
@@ -302,7 +302,7 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
             </div>
 
             {profile.bio && (
-              <p style={{ marginTop: '14px', fontSize: '0.92rem', color: '#1e293b', lineHeight: 1.6 }}>
+              <p style={{ marginTop: '14px', fontSize: '0.94rem', color: '#1e293b', lineHeight: 1.6, overflowWrap: 'anywhere' }}>
                 {profile.bio}
               </p>
             )}

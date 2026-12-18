@@ -14,11 +14,11 @@ export const CommunityAvatar: React.FC<CommunityAvatarProps> = ({
 }) => {
   const { primarySrc, fallbackLogoSrc } = resolveAvatarFallback(avatarUrl);
   const [tier, setTier] = useState<'custom' | 'logo' | 'initial'>(() =>
-    primarySrc ? 'custom' : 'initial'
+    primarySrc ? 'custom' : 'logo'
   );
 
   useEffect(() => {
-    setTier(primarySrc ? 'custom' : 'initial');
+    setTier(primarySrc ? 'custom' : 'logo');
   }, [primarySrc]);
 
   const initial = (name.trim().charAt(0) || 'S').toUpperCase();
@@ -42,7 +42,7 @@ export const CommunityAvatar: React.FC<CommunityAvatarProps> = ({
           borderRadius: '50%',
           objectFit: 'cover',
           flexShrink: 0,
-          backgroundColor: '#0f172a',
+          backgroundColor: '#f1f5f9',
           border: '2px solid #fde68a'
         }}
       />
@@ -56,15 +56,15 @@ export const CommunityAvatar: React.FC<CommunityAvatarProps> = ({
         width: `${size}px`,
         height: `${size}px`,
         borderRadius: '50%',
-        background: 'linear-gradient(135deg, #0f172a, #1e3a8a)',
-        color: '#fbbf24',
+        backgroundColor: '#e2e8f0',
+        color: '#0f172a',
         fontWeight: 800,
         fontSize: `${Math.max(13, Math.round(size * 0.42))}px`,
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
         flexShrink: 0,
-        border: '2px solid #fde68a'
+        border: '2px solid #cbd5e1'
       }}
     >
       {initial}

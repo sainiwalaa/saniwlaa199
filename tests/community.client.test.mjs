@@ -562,3 +562,63 @@ test('Client 11. UI Copy, Guidelines Card, Tabs Strip Accessibility & Zero Raw T
   assert.ok(communityCss.includes('.community-guidelines-header'));
 });
 
+test('Client 12. Username Rejects Pasted URLs, Friendly Photo Copy, 3-Tier Avatar Fallback & Visible Logout Controls', () => {
+  for (const urlLike of [
+    'https://instagram.com/sunil.saini',
+    'http://example.com',
+    'www.sainiwalaa.com',
+    'instagram.com/sunil'
+  ]) {
+    const res = safeUtils.validateUsername(urlLike);
+    assert.equal(res.valid, false);
+    assert.ok(res.error && res.error.includes('Username'));
+    assert.ok(res.error.includes('sunil.saini'));
+  }
+
+  const okDot = safeUtils.validateUsername('sunil.saini');
+  assert.equal(okDot.valid, true);
+  assert.equal(okDot.normalized, 'sunil.saini');
+
+  const profileModalSrc = fs.readFileSync(path.join(ROOT, 'src/components/community/CommunityProfileModal.tsx'), 'utf8');
+  const avatarSrc = fs.readFileSync(path.join(ROOT, 'src/components/community/CommunityAvatar.tsx'), 'utf8');
+  const workspaceSrc = fs.readFileSync(path.join(ROOT, 'src/components/community/CommunityWorkspace.tsx'), 'utf8');
+  const communityCss = fs.readFileSync(path.join(ROOT, 'src/styles/community.css'), 'utf8');
+
+  // Exact Hindi label, sunil.saini example, URL preview & friendly profile photo message
+  assert.ok(profileModalSrc.includes('अपना Username चुनें'));
+  assert.ok(profileModalSrc.includes('sunil.saini'));
+  assert.ok(profileModalSrc.includes('community-username-preview'));
+  assert.ok(
+    profileModalSrc.includes(
+      'प्रोफ़ाइल फोटो अपलोड की सुविधा जल्द उपलब्ध होगी। फिलहाल आपका Google प्रोफ़ाइल फोटो या SAINIWALAA डिफ़ॉल्ट अवतार इस्तेमाल होगा।'
+    )
+  );
+  assert.equal(profileModalSrc.includes('Firebase Storage कॉन्फ़िगरेशन प्रतीक्षारत है'), false);
+
+  // Ordered fields 1 -> 6
+  const posUsername = profileModalSrc.indexOf('comm-prof-username');
+  const posDisplay = profileModalSrc.indexOf('comm-prof-name');
+  const posCity = profileModalSrc.indexOf('comm-prof-city');
+  const posPhoto = profileModalSrc.indexOf('community-photo-box');
+  const posBio = profileModalSrc.indexOf('comm-prof-bio');
+  const posSocial = profileModalSrc.indexOf('community-social-grid');
+  assert.ok(
+    posUsername > 0 &&
+      posUsername < posDisplay &&
+      posDisplay < posCity &&
+      posCity < posPhoto &&
+      posPhoto < posBio &&
+      posBio < posSocial
+  );
+
+  // 3-tier avatar fallback defaults to 'logo' (/logo-512.png) when primarySrc is absent
+  assert.ok(avatarSrc.includes("primarySrc ? 'custom' : 'logo'"));
+
+  // Visible Logout controls & handleLogout handler
+  assert.ok(workspaceSrc.includes('handleLogout'));
+  assert.ok(workspaceSrc.includes('signOutCommunity()'));
+  assert.ok(workspaceSrc.includes('<span>लॉगआउट</span>'));
+  assert.ok(communityCss.includes('.community-modal-actions'));
+  assert.ok(communityCss.includes('.community-logout-card-btn'));
+});
+
