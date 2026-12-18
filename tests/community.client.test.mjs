@@ -622,3 +622,41 @@ test('Client 12. Username Rejects Pasted URLs, Friendly Photo Copy, 3-Tier Avata
   assert.ok(communityCss.includes('.community-logout-card-btn'));
 });
 
+test('Client 13. Social UI Redesign: Quick Composer, 3-Column Desktop Layout, Trending Widget, 4 Post-Type Cards & Collapsible Optional Links', () => {
+  const workspaceSrc = fs.readFileSync(path.join(ROOT, 'src/components/community/CommunityWorkspace.tsx'), 'utf8');
+  const postModalSrc = fs.readFileSync(path.join(ROOT, 'src/components/community/CommunityPostModal.tsx'), 'utf8');
+  const postCardSrc = fs.readFileSync(path.join(ROOT, 'src/components/community/CommunityPostCard.tsx'), 'utf8');
+  const profileViewSrc = fs.readFileSync(path.join(ROOT, 'src/components/community/CommunityProfileView.tsx'), 'utf8');
+  const communityCss = fs.readFileSync(path.join(ROOT, 'src/styles/community.css'), 'utf8');
+
+  // Homepage quick composer, 3-column social rails, hero Join CTA & trending widget
+  assert.ok(workspaceSrc.includes('community-quick-composer'));
+  assert.ok(workspaceSrc.includes('community-left-rail'));
+  assert.ok(workspaceSrc.includes('community-right-rail'));
+  assert.ok(workspaceSrc.includes('Trending Discussions'));
+  assert.ok(workspaceSrc.includes('Join Community (Google Sign-In)'));
+
+  // Create Post Modal: 4 post-type cards + structured sections A-D + collapsible reference links
+  assert.ok(postModalSrc.includes('POST_TYPE_CARDS'));
+  assert.ok(postModalSrc.includes('community-post-type-grid'));
+  assert.ok(postModalSrc.includes('Section A'));
+  assert.ok(postModalSrc.includes('Section B'));
+  assert.ok(postModalSrc.includes('Section C'));
+  assert.ok(postModalSrc.includes('Section D'));
+  assert.ok(postModalSrc.includes('aria-expanded={showReferenceSection}'));
+  assert.ok(postModalSrc.includes('initialCategory'));
+
+  // Post Card & Profile Hero polish + no false upload claims
+  assert.ok(postCardSrc.includes('community-post-card'));
+  assert.ok(postCardSrc.includes('community-link-preview-card'));
+  assert.ok(profileViewSrc.includes('community-profile-banner'));
+  assert.equal(postModalSrc.includes('Direct Auto-Publish'), false);
+
+  // Responsive breakpoints & overflow protection in CSS
+  assert.ok(communityCss.includes('@media (min-width: 1024px)'));
+  assert.ok(communityCss.includes('@media (min-width: 768px)'));
+  assert.ok(communityCss.includes('@media (max-width: 639px)'));
+  assert.ok(communityCss.includes('@media (max-width: 479px)'));
+  assert.ok(communityCss.includes('overflow-x: clip'));
+  assert.ok(communityCss.includes('min-height: 44px'));
+});

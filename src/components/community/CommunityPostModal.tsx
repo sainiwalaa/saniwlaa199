@@ -1,11 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Cpu,
   ExternalLink,
+  HelpCircle,
   Image as ImageIcon,
+  Landmark,
   Loader2,
   RotateCcw,
   Send,
+  ShoppingBag,
   Sparkles,
   Star,
   Tag,
@@ -39,13 +45,60 @@ import {
 interface CommunityPostModalProps {
   profile: CommunityUserProfile;
   editingPost?: CommunityPost | null;
+  initialCategory?: CommunityCategoryId;
   onClose: () => void;
   onSaved: (post: CommunityPost, isEdit: boolean) => void;
+}
+
+const POST_TYPE_CARDS: Array<{
+  id: CommunityCategoryId;
+  title: string;
+  subtitle: string;
+  accentColor: string;
+  icon: 'deals' | 'sarkari' | 'tech' | 'qa';
+}> = [
+  {
+    id: 'shopping-deals',
+    title: 'Shopping & Deals',
+    subtitle: 'ऑफ़र, कूपन व रिव्यू',
+    accentColor: '#b45309',
+    icon: 'deals'
+  },
+  {
+    id: 'sarkari-naukri',
+    title: 'Sarkari Kaam',
+    subtitle: 'फॉर्म, रिजल्ट व योजनाएँ',
+    accentColor: '#0f766e',
+    icon: 'sarkari'
+  },
+  {
+    id: 'gyan-tech',
+    title: 'Gyan & Technology',
+    subtitle: 'AI, ऐप्स व टेक टिप्स',
+    accentColor: '#1d4ed8',
+    icon: 'tech'
+  },
+  {
+    id: 'questions-answers',
+    title: 'Questions & Answers',
+    subtitle: 'सवाल पूछें व मदद करें',
+    accentColor: '#7e22ce',
+    icon: 'qa'
+  }
+];
+
+function renderPostTypeIcon(icon: 'deals' | 'sarkari' | 'tech' | 'qa', active: boolean, accent: string) {
+  const color = active ? '#fbbf24' : accent;
+  if (icon === 'deals') return <ShoppingBag size={17} color={color} />;
+  if (icon === 'sarkari') return <Landmark size={17} color={color} />;
+  if (icon === 'tech') return <Cpu size={17} color={color} />;
+  return <HelpCircle size={17} color={color} />;
 }
 
 export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
   profile,
   editingPost = null,
+  initialCategory = 'shopping-deals',
   onClose,
   onSaved
 }) => {
@@ -58,7 +111,7 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
   );
 
   const [category, setCategory] = useState<CommunityCategoryId>(
-    existingDraft?.category || editingPost?.category || 'shopping-deals'
+    existingDraft?.category || editingPost?.category || initialCategory
   );
   const [title, setTitle] = useState(
     existingDraft?.title ?? editingPost?.title ?? ''
@@ -87,6 +140,14 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
   const [tagsInput, setTagsInput] = useState(
     existingDraft?.tagsInput ?? (editingPost?.tags || []).join(', ')
   );
+
+  const [showReferenceSection, setShowReferenceSection] = useState<boolean>(() =>
+    Boolean(
+      (existingDraft?.externalLink ?? editingPost?.externalLink ?? '').trim() ||
+      (existingDraft?.externalLinkLabel ?? editingPost?.externalLinkLabel ?? '').trim()
+    )
+  );
+  const [brokenPreviewUrls, setBrokenPreviewUrls] = useState<Record<string, boolean>>({});
 
   const [draftRestoredNotice, setDraftRestoredNotice] = useState<boolean>(
     Boolean(existingDraft)
@@ -211,8 +272,9 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
       setImageUrl1(editingPost.imageUrls?.[0] || '');
       setImageUrl2(editingPost.imageUrls?.[1] || '');
       setTagsInput((editingPost.tags || []).join(', '));
+      setShowReferenceSection(Boolean(editingPost.externalLink || editingPost.externalLinkLabel));
     } else {
-      setCategory('shopping-deals');
+      setCategory(initialCategory);
       setTitle('');
       setBody('');
       setTextColor('default');
@@ -222,6 +284,7 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
       setImageUrl1('');
       setImageUrl2('');
       setTagsInput('');
+      setShowReferenceSection(false);
     }
   };
 
@@ -241,6 +304,7 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
       return;
     }
     if (!linkCheck.valid) {
+      setShowReferenceSection(true);
       setError(`Reference URL: ${linkCheck.error}`);
       return;
     }
@@ -267,7 +331,6 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
         ? await updateMyCommunityPost(editingPost.id, profile, payload, editingPost)
         : await createCommunityPost(profile, payload);
 
-      // Clear draft ONLY after publish/update succeeds; failures keep the draft intact
       discardPostDraft(editPostId);
       onSaved(saved, isEdit);
     } catch (err) {
@@ -276,6 +339,13 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
       setIsSubmitting(false);
     }
   };
+
+  const linkPlaceholder =
+    category === 'shopping-deals'
+      ? 'https://www.amazon.in/dp/... (वैकल्पिक डील/उत्पाद लिंक)'
+      : category === 'sarkari-naukri'
+        ? 'https://ssc.gov.in/... (वैकल्पिक आधिकारिक वेबसाइट)'
+        : 'https://example.com (वैकल्पिक)';
 
   return (
     <div
@@ -288,8 +358,8 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
         <div className="community-composer-header">
           <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <h2 style={{ fontSize: '1.18rem', fontWeight: 800, color: '#ffffff' }}>
-                {isEdit ? 'चर्चा संपादित करें (Edit Post)' : 'नई चर्चा / पोस्ट प्रकाशित करें'}
+              <h2 style={{ fontSize: '1.16rem', fontWeight: 800, color: '#ffffff' }}>
+                {isEdit ? 'चर्चा संपादित करें (Edit Post)' : 'नई चर्चा / पोस्ट लिखें'}
               </h2>
               {draftStatus === 'saving' && (
                 <span className="community-draft-badge saving">
@@ -326,8 +396,8 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
               {isEdit
                 ? editingPost?.status === 'approved'
                   ? 'संपादन सेव करते ही आपकी चर्चा कम्युनिटी फ़ीड में अपडेट हो जाएगी।'
-                  : `यह चर्चा अभी समीक्षा प्रक्रिया में है — संपादन सुरक्षित रूप से सेव होगा।`
-                : 'आपकी नई चर्चा सबमिट होते ही सीधे कम्युनिटी फ़ीड में दिखाई देगी। कृपया प्रामाणिक और उपयोगी जानकारी साझा करें।'}
+                  : 'यह चर्चा अभी समीक्षा प्रक्रिया में है — संपादन सुरक्षित रूप से सेव होगा।'
+                : 'आपकी नई चर्चा सबमिट होते ही कम्युनिटी फ़ीड में दिखाई देगी। कृपया प्रामाणिक और उपयोगी जानकारी साझा करें।'}
             </span>
           </div>
 
@@ -356,7 +426,6 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
                     type="button"
                     onClick={() => setConfirmDiscard(false)}
                     className="community-secondary-btn"
-                    style={{ minHeight: '32px', padding: '4px 10px', fontSize: '0.75rem' }}
                   >
                     रखें
                   </button>
@@ -377,182 +446,153 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
             </div>
           )}
 
-          <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div className="community-composer-row-2">
-              <div>
-                <label htmlFor="comm-post-category" className="community-field-label">
-                  Category चुनें
-                </label>
-                <select
-                  id="comm-post-category"
-                  className="community-select"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as CommunityCategoryId)}
-                >
-                  {COMMUNITY_CATEGORIES.map(c => (
-                    <option key={c.id} value={c.id}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
+          <div style={{ marginBottom: '14px' }}>
+            <div className="community-field-label" style={{ marginBottom: '8px' }}>
+              पोस्ट का प्रकार चुनें (Quick Post Type)
+            </div>
+            <div className="community-post-type-grid" role="group" aria-label="Post type selection">
+              {POST_TYPE_CARDS.map(card => {
+                const active = category === card.id;
+                return (
+                  <button
+                    key={card.id}
+                    type="button"
+                    onClick={() => setCategory(card.id)}
+                    aria-pressed={active}
+                    className={`community-post-type-card ${active ? 'active' : ''}`}
+                  >
+                    {renderPostTypeIcon(card.icon, active, card.accentColor)}
+                    <span className="community-post-type-title">{card.title}</span>
+                    <span className="community-post-type-sub">{card.subtitle}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {/* Section A — Post Content */}
+            <section className="community-composer-subcard" aria-label="Section A — Post Content">
+              <div className="community-subcard-title">
+                <span className="community-section-badge">Section A</span>
+                <span>पोस्ट सामग्री (Post Content)</span>
               </div>
 
-              <div>
-                <span className="community-field-label">Rating (वैकल्पिक 1–5)</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '2px', minHeight: '42px' }}>
-                  {[1, 2, 3, 4, 5].map(star => (
-                    <button
-                      key={star}
-                      type="button"
-                      onClick={() => setRating(rating === star ? null : star)}
-                      aria-label={`Rate ${star} stars`}
-                      className="community-touch-icon-btn"
-                    >
-                      <Star
-                        size={19}
-                        color="#f59e0b"
-                        fill={rating !== null && star <= rating ? '#f59e0b' : 'none'}
-                      />
-                    </button>
-                  ))}
-                  {rating !== null && (
-                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#92400e', marginLeft: '6px' }}>
-                      {rating}/5
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '13px' }}>
+                <div>
+                  <label htmlFor="comm-post-category" className="community-field-label">
+                    Category चुनें
+                  </label>
+                  <select
+                    id="comm-post-category"
+                    className="community-select"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value as CommunityCategoryId)}
+                  >
+                    {COMMUNITY_CATEGORIES.map(c => (
+                      <option key={c.id} value={c.id}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <div className="community-label-with-counter">
+                    <label htmlFor="comm-post-title" className="community-field-label" style={{ marginBottom: 0 }}>
+                      शीर्षक (Title — 4 से 140 अक्षर)
+                    </label>
+                    <span className={`community-char-counter ${titleTrimmedLen > 140 ? 'over' : ''}`}>
+                      {title.length}/140
                     </span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <div className="community-label-with-counter">
-                <label htmlFor="comm-post-title" className="community-field-label" style={{ marginBottom: 0 }}>
-                  शीर्षक (Title — 4 से 140 अक्षर)
-                </label>
-                <span className={`community-char-counter ${titleTrimmedLen > 140 ? 'over' : ''}`}>
-                  {title.length}/140
-                </span>
-              </div>
-              <input
-                id="comm-post-title"
-                type="text"
-                required
-                minLength={4}
-                maxLength={140}
-                className="community-input community-input-lg"
-                placeholder="उदा: Best budget laptop deal, SSC form update या टूल गाइड..."
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-              />
-              {titleValidationMsg && (
-                <p className="community-field-error">{titleValidationMsg}</p>
-              )}
-            </div>
-
-            <div>
-              <div className="community-label-with-counter">
-                <label htmlFor="comm-post-body" className="community-field-label" style={{ marginBottom: 0 }}>
-                  विवरण (Plain text, **bold** और https:// लिंक समर्थित)
-                </label>
-                <span className={`community-char-counter ${bodyTrimmedLen > 3000 ? 'over' : ''}`}>
-                  {body.length}/3000
-                </span>
-              </div>
-
-              <div className="community-editor-toolbar">
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', alignItems: 'center' }}>
-                  {COMMUNITY_EMOJIS.map(emoji => (
-                    <button
-                      key={emoji}
-                      type="button"
-                      onClick={() => appendEmoji(emoji)}
-                      className="community-emoji-btn"
-                      aria-label={`Insert ${emoji}`}
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                </div>
-                <div style={{ display: 'flex', gap: '2px', alignItems: 'center', marginLeft: 'auto' }}>
-                  {COMMUNITY_TEXT_COLORS.map(col => (
-                    <button
-                      key={col.id}
-                      type="button"
-                      onClick={() => setTextColor(col.id)}
-                      aria-label={`Select color ${col.label}`}
-                      className={`community-color-swatch ${textColor === col.id ? 'active' : ''}`}
-                    >
-                      <span
-                        className="community-color-dot"
-                        style={{ backgroundColor: col.swatch }}
-                      />
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <textarea
-                id="comm-post-body"
-                rows={7}
-                required
-                minLength={8}
-                maxLength={3000}
-                className="community-textarea community-textarea-lg"
-                placeholder="अपना अनुभव, सवाल, डील विश्लेषण या उपयोगी जानकारी विस्तार से लिखें..."
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-              />
-              {bodyValidationMsg && (
-                <p className="community-field-error">{bodyValidationMsg}</p>
-              )}
-            </div>
-
-            <div className="community-composer-subcard">
-              <div className="community-subcard-title">
-                <ExternalLink size={15} color="#1d4ed8" />
-                <span>Reference Link (वैकल्पिक — केवल https://)</span>
-              </div>
-              <div className="community-composer-row-2">
-                <div>
-                  <label htmlFor="comm-post-link" className="community-field-label">
-                    Reference URL
-                  </label>
+                  </div>
                   <input
-                    id="comm-post-link"
-                    type="url"
-                    className="community-input"
-                    placeholder="https://example.com"
-                    value={externalLink}
-                    onChange={(e) => setExternalLink(e.target.value)}
-                  />
-                  {externalLink.trim() && !linkCheck.valid && (
-                    <p className="community-field-error">{linkCheck.error}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label htmlFor="comm-post-link-label" className="community-field-label">
-                    लिंक बटन का नाम (Label)
-                  </label>
-                  <input
-                    id="comm-post-link-label"
+                    id="comm-post-title"
                     type="text"
-                    maxLength={60}
-                    disabled={!externalLink.trim()}
-                    className="community-input"
-                    placeholder="उदा: Official Notification / Deal Link"
-                    value={externalLinkLabel}
-                    onChange={(e) => setExternalLinkLabel(e.target.value)}
+                    required
+                    minLength={4}
+                    maxLength={140}
+                    className="community-input community-input-lg"
+                    placeholder="उदा: Best budget laptop deal, SSC form update या टूल गाइड..."
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
                   />
+                  {titleValidationMsg && (
+                    <p className="community-field-error">{titleValidationMsg}</p>
+                  )}
+                </div>
+
+                <div>
+                  <div className="community-label-with-counter">
+                    <label htmlFor="comm-post-body" className="community-field-label" style={{ marginBottom: 0 }}>
+                      विवरण (Plain text, **bold** और https:// लिंक समर्थित)
+                    </label>
+                    <span className={`community-char-counter ${bodyTrimmedLen > 3000 ? 'over' : ''}`}>
+                      {body.length}/3000
+                    </span>
+                  </div>
+
+                  <div className="community-editor-toolbar">
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', alignItems: 'center' }}>
+                      {COMMUNITY_EMOJIS.map(emoji => (
+                        <button
+                          key={emoji}
+                          type="button"
+                          onClick={() => appendEmoji(emoji)}
+                          className="community-emoji-btn"
+                          aria-label={`Insert ${emoji}`}
+                        >
+                          {emoji}
+                        </button>
+                      ))}
+                    </div>
+                    <div style={{ display: 'flex', gap: '2px', alignItems: 'center', marginLeft: 'auto' }}>
+                      {COMMUNITY_TEXT_COLORS.map(col => (
+                        <button
+                          key={col.id}
+                          type="button"
+                          onClick={() => setTextColor(col.id)}
+                          aria-label={`Select color ${col.label}`}
+                          className={`community-color-swatch ${textColor === col.id ? 'active' : ''}`}
+                        >
+                          <span
+                            className="community-color-dot"
+                            style={{ backgroundColor: col.swatch }}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <textarea
+                    id="comm-post-body"
+                    rows={6}
+                    required
+                    minLength={8}
+                    maxLength={3000}
+                    className="community-textarea community-textarea-lg"
+                    placeholder="अपना अनुभव, सवाल, डील विश्लेषण या उपयोगी जानकारी विस्तार से लिखें..."
+                    value={body}
+                    onChange={(e) => setBody(e.target.value)}
+                  />
+                  {bodyValidationMsg && (
+                    <p className="community-field-error">{bodyValidationMsg}</p>
+                  )}
                 </div>
               </div>
-            </div>
+            </section>
 
-            <div className="community-composer-subcard">
+            {/* Section B — Images & Media */}
+            <section className="community-composer-subcard" aria-label="Section B — Images and Media">
               <div className="community-subcard-title">
+                <span className="community-section-badge">Section B</span>
                 <ImageIcon size={15} color="#0f766e" />
-                <span>इमेज URL जोड़ें (वैकल्पिक, अधिकतम 2 — केवल सुरक्षित https:// URL)</span>
+                <span>इमेज व मीडिया URL (वैकल्पिक — अधिकतम 2 सुरक्षित https:// लिंक)</span>
               </div>
+              <p style={{ fontSize: '0.76rem', color: '#475569', marginBottom: '10px', lineHeight: 1.45 }}>
+                सुरक्षा कारणों से केवल बाहरी <code>https://</code> इमेज लिंक ही जोड़े जा सकते हैं (केवल टेक्स्ट चर्चा के लिए इन्हें खाली छोड़ सकते हैं)।
+              </p>
+
               <div className="community-composer-row-2">
                 <div>
                   <label htmlFor="comm-post-image-1" className="community-field-label">
@@ -565,7 +605,15 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
                     className="community-input"
                     placeholder="https://cdn.example.com/deal-image.jpg"
                     value={imageUrl1}
-                    onChange={(e) => setImageUrl1(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setImageUrl1(val);
+                      setBrokenPreviewUrls(prev => {
+                        const next = { ...prev };
+                        delete next[val.trim()];
+                        return next;
+                      });
+                    }}
                   />
                 </div>
 
@@ -580,7 +628,15 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
                     className="community-input"
                     placeholder="https://cdn.example.com/screenshot.png"
                     value={imageUrl2}
-                    onChange={(e) => setImageUrl2(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setImageUrl2(val);
+                      setBrokenPreviewUrls(prev => {
+                        const next = { ...prev };
+                        delete next[val.trim()];
+                        return next;
+                      });
+                    }}
                   />
                 </div>
               </div>
@@ -591,44 +647,147 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
                 <div className="community-composer-img-preview-grid">
                   {imagesCheck.urls.map((imgUrl, idx) => (
                     <div key={`${imgUrl}_${idx}`} className="community-composer-img-preview-card">
-                      <img
-                        src={imgUrl}
-                        alt={`Post attachment preview ${idx + 1}`}
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                      />
+                      {brokenPreviewUrls[imgUrl] ? (
+                        <span style={{ fontSize: '0.76rem', color: '#64748b', padding: '10px', textAlign: 'center', fontWeight: 600 }}>
+                          इमेज प्रीव्यू लोड नहीं हो सका — कृपया URL जाँचें
+                        </span>
+                      ) : (
+                        <img
+                          src={imgUrl}
+                          alt={`Post attachment preview ${idx + 1}`}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          onError={() =>
+                            setBrokenPreviewUrls(prev => ({ ...prev, [imgUrl]: true }))
+                          }
+                        />
+                      )}
                     </div>
                   ))}
                 </div>
               )}
-            </div>
+            </section>
 
-            <div>
-              <label htmlFor="comm-post-tags" className="community-field-label">
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                  <Tag size={14} color="#475569" />
-                  <span>Tags (कॉमा से अलग करें, अधिकतम 5)</span>
+            {/* Section C — Reference Links (Optional, Collapsible) */}
+            <section className="community-composer-subcard" aria-label="Section C — Reference Links">
+              <button
+                type="button"
+                onClick={() => setShowReferenceSection(v => !v)}
+                aria-expanded={showReferenceSection}
+                className="community-collapsible-trigger"
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span className="community-section-badge">Section C</span>
+                  <ExternalLink size={15} color="#1d4ed8" />
+                  <span>संदर्भ या उत्पाद लिंक जोड़ें (Reference Links — पूर्णतः वैकल्पिक)</span>
                 </span>
-              </label>
-              <input
-                id="comm-post-tags"
-                type="text"
-                className="community-input"
-                placeholder="deals, flipkart, ssc, tech"
-                value={tagsInput}
-                onChange={(e) => setTagsInput(e.target.value)}
-              />
-              {parsedTags.length > 0 && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
-                  {parsedTags.map(tag => (
-                    <span key={tag} className="community-tag-preview-pill">
-                      #{tag}
-                    </span>
-                  ))}
+                {showReferenceSection ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+              </button>
+
+              {showReferenceSection && (
+                <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px dashed #cbd5e1' }}>
+                  <p style={{ fontSize: '0.76rem', color: '#475569', marginBottom: '10px', lineHeight: 1.45 }}>
+                    टेक्स्ट पोस्ट के लिए कोई लिंक आवश्यक नहीं है। यदि कोई डील, आधिकारिक नोटिस या लेख साझा करना चाहें, तो सुरक्षित <code>https://</code> लिंक जोड़ें।
+                  </p>
+                  <div className="community-composer-row-2">
+                    <div>
+                      <label htmlFor="comm-post-link" className="community-field-label">
+                        Reference URL
+                      </label>
+                      <input
+                        id="comm-post-link"
+                        type="url"
+                        className="community-input"
+                        placeholder={linkPlaceholder}
+                        value={externalLink}
+                        onChange={(e) => setExternalLink(e.target.value)}
+                      />
+                      {externalLink.trim() && !linkCheck.valid && (
+                        <p className="community-field-error">{linkCheck.error}</p>
+                      )}
+                    </div>
+
+                    <div>
+                      <label htmlFor="comm-post-link-label" className="community-field-label">
+                        लिंक बटन का नाम (Label)
+                      </label>
+                      <input
+                        id="comm-post-link-label"
+                        type="text"
+                        maxLength={60}
+                        disabled={!externalLink.trim()}
+                        className="community-input"
+                        placeholder="उदा: Official Notification / Deal Link"
+                        value={externalLinkLabel}
+                        onChange={(e) => setExternalLinkLabel(e.target.value)}
+                      />
+                    </div>
+                  </div>
                 </div>
               )}
-            </div>
+            </section>
 
+            {/* Section D — Tags & Rating */}
+            <section className="community-composer-subcard" aria-label="Section D — Tags and Rating">
+              <div className="community-subcard-title">
+                <span className="community-section-badge">Section D</span>
+                <Tag size={15} color="#475569" />
+                <span>टैग्स व रेटिंग (Tags &amp; Rating)</span>
+              </div>
+
+              <div className="community-composer-row-2">
+                <div>
+                  <label htmlFor="comm-post-tags" className="community-field-label">
+                    Tags (कॉमा से अलग करें, अधिकतम 5)
+                  </label>
+                  <input
+                    id="comm-post-tags"
+                    type="text"
+                    className="community-input"
+                    placeholder="deals, flipkart, ssc, tech"
+                    value={tagsInput}
+                    onChange={(e) => setTagsInput(e.target.value)}
+                  />
+                  {parsedTags.length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
+                      {parsedTags.map(tag => (
+                        <span key={tag} className="community-tag-preview-pill">
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <span className="community-field-label">Rating (वैकल्पिक 1–5)</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '2px', minHeight: '44px' }}>
+                    {[1, 2, 3, 4, 5].map(star => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setRating(rating === star ? null : star)}
+                        aria-label={`Rate ${star} stars`}
+                        className="community-touch-icon-btn"
+                      >
+                        <Star
+                          size={19}
+                          color="#f59e0b"
+                          fill={rating !== null && star <= rating ? '#f59e0b' : 'none'}
+                        />
+                      </button>
+                    ))}
+                    {rating !== null && (
+                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#92400e', marginLeft: '6px' }}>
+                        {rating}/5
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Section E — Publishing Footer */}
             <div className="community-composer-footer">
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 {draftStatus === 'saved' && !draftRestoredNotice && (
@@ -646,7 +805,6 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
                       type="button"
                       onClick={handleDiscardDraft}
                       className="community-inline-danger-btn confirm"
-                      style={{ minHeight: '40px', padding: '7px 14px' }}
                     >
                       Confirm Discard Draft
                     </button>
@@ -654,7 +812,10 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
                 )}
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap', marginLeft: 'auto' }}>
+              <div
+                className="community-composer-footer-actions"
+                style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap', marginLeft: 'auto' }}
+              >
                 <button
                   type="button"
                   onClick={onClose}

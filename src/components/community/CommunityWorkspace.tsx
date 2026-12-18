@@ -6,18 +6,29 @@ import {
   ArrowLeft,
   Award,
   CheckCircle2,
+  Cpu,
   FileEdit,
   Flag,
+  Flame,
+  Heart,
+  HelpCircle,
+  Landmark,
+  LayoutGrid,
   Loader2,
   Lock,
   LogIn,
   LogOut,
+  MessageCircle,
   MessageSquarePlus,
   RefreshCw,
   Search,
   ShieldCheck,
+  ShoppingBag,
+  Sparkles,
   Trash2,
+  TrendingUp,
   UserCircle2,
+  UserPlus,
   Users,
   X
 } from 'lucide-react';
@@ -182,6 +193,8 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
   const [openReports, setOpenReports] = useState<CommunityReport[]>([]);
 
   const [showPostModal, setShowPostModal] = useState(false);
+  const [composerInitialCategory, setComposerInitialCategory] =
+    useState<CommunityCategoryId>('shopping-deals');
   const [editingPost, setEditingPost] = useState<CommunityPost | null>(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
 
@@ -199,6 +212,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
   const feedCacheRef = useRef<Map<string, FeedCacheEntry>>(new Map());
   const contributorCacheRef = useRef<{ posts: CommunityPost[]; ts: number } | null>(null);
   const tabButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const leftNavRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const isMountedRef = useRef(true);
   const feedRequestIdRef = useRef(0);
   const auxRequestIdRef = useRef(0);
@@ -656,7 +670,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
     }
   };
 
-  const handleOpenComposer = () => {
+  const openComposerWithCategory = (presetCategory?: CommunityCategoryId) => {
     if (!authUser) {
       void handleLogin();
       return;
@@ -666,7 +680,18 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
       return;
     }
     setEditingPost(null);
+    if (presetCategory) {
+      setComposerInitialCategory(presetCategory);
+    } else if (isCategoryTab(activeTab)) {
+      setComposerInitialCategory(activeTab);
+    } else {
+      setComposerInitialCategory('shopping-deals');
+    }
     setShowPostModal(true);
+  };
+
+  const handleOpenComposer = () => {
+    openComposerWithCategory();
   };
 
   const handleOpenEditPost = (postToEdit: CommunityPost) => {
@@ -877,8 +902,18 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
     );
   }, [members, searchQuery]);
 
+  const combinedApprovedPosts = useMemo(() => {
+    const map = new Map<string, CommunityPost>();
+    [...contributorPosts, ...posts].forEach(p => {
+      if (p.status === 'approved') {
+        map.set(p.id, p);
+      }
+    });
+    return Array.from(map.values());
+  }, [contributorPosts, posts]);
+
   const contributorRanking = useMemo(() => {
-    const sourcePosts = contributorPosts.length > 0 ? contributorPosts : posts;
+    const sourcePosts = contributorPosts.length > 0 ? contributorPosts : combinedApprovedPosts;
     const counts = new Map<
       string,
       { username: string; displayName: string; avatarUrl: string; posts: number }
@@ -897,7 +932,32 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
       .map(([uid, info]) => ({ uid, ...info }))
       .sort((a, b) => b.posts - a.posts)
       .slice(0, 12);
-  }, [contributorPosts, posts]);
+  }, [contributorPosts, combinedApprovedPosts]);
+
+  const trendingDiscussions = useMemo(() => {
+    return [...combinedApprovedPosts]
+      .sort((a, b) => {
+        const likesA = postStatsMap[a.id]?.likesCount ?? a.likesCount ?? 0;
+        const likesB = postStatsMap[b.id]?.likesCount ?? b.likesCount ?? 0;
+        if (likesB !== likesA) return likesB - likesA;
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      })
+      .slice(0, 4);
+  }, [combinedApprovedPosts, postStatsMap]);
+
+  const renderSectionIcon = (tabId: CommunityFeedTab) => {
+    if (tabId === 'all') return <LayoutGrid size={14} />;
+    if (tabId === 'following') return <UserPlus size={14} />;
+    if (tabId === 'sarkari-naukri') return <Landmark size={14} />;
+    if (tabId === 'shopping-deals') return <ShoppingBag size={14} />;
+    if (tabId === 'gyan-tech') return <Cpu size={14} />;
+    if (tabId === 'questions-answers') return <HelpCircle size={14} />;
+    if (tabId === 'general') return <MessageCircle size={14} />;
+    if (tabId === 'members') return <Users size={14} />;
+    if (tabId === 'contributors') return <Award size={14} />;
+    if (tabId === 'my-posts') return <FileEdit size={14} />;
+    return <ShieldCheck size={14} />;
+  };
 
   const communityTabItems: Array<{
     id: CommunityFeedTab;
@@ -915,19 +975,29 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
       : [])
   ];
 
-  const handleTabKeyDown = (e: React.KeyboardEvent, idx: number) => {
+  const handleTabKeyDown = (
+    e: React.KeyboardEvent,
+    idx: number,
+    source: 'strip' | 'rail' = 'strip'
+  ) => {
     const count = communityTabItems.length;
     if (count === 0) return;
     let nextIdx: number | null = null;
-    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % count;
-    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + count) % count;
-    else if (e.key === 'Home') nextIdx = 0;
-    else if (e.key === 'End') nextIdx = count - 1;
+    if (e.key === 'ArrowRight' || (source === 'rail' && e.key === 'ArrowDown')) {
+      nextIdx = (idx + 1) % count;
+    } else if (e.key === 'ArrowLeft' || (source === 'rail' && e.key === 'ArrowUp')) {
+      nextIdx = (idx - 1 + count) % count;
+    } else if (e.key === 'Home') {
+      nextIdx = 0;
+    } else if (e.key === 'End') {
+      nextIdx = count - 1;
+    }
     if (nextIdx !== null) {
       e.preventDefault();
       const targetTab = communityTabItems[nextIdx];
       setActiveTab(targetTab.id);
-      tabButtonRefs.current[nextIdx]?.focus();
+      const refs = source === 'rail' ? leftNavRefs.current : tabButtonRefs.current;
+      refs[nextIdx]?.focus();
     }
   };
 
@@ -1032,30 +1102,73 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
 
       <section className="community-hero-band">
         <div className="community-container community-hero-flex">
-          <div style={{ maxWidth: '650px' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
-              <span style={{ fontSize: '0.73rem', fontWeight: 800, color: '#fbbf24', letterSpacing: '0.7px', textTransform: 'uppercase' }}>
-                SAINIWALAA SOCIAL FORUM &bull; {emulatorActive ? 'LOCAL EMULATOR' : 'INDIA'}
-              </span>
+          <div style={{ maxWidth: '640px', minWidth: 0 }}>
+            <div className="community-hero-kicker">
+              <Sparkles size={13} color="#fbbf24" />
+              <span>SAINIWALAA SOCIAL COMMUNITY &bull; {emulatorActive ? 'LOCAL EMULATOR' : 'INDIA'}</span>
             </div>
-            <h1 style={{ fontSize: 'clamp(1.38rem, 3vw, 2rem)', fontWeight: 800, lineHeight: 1.25, marginBottom: '8px' }}>
+            <h1 style={{ fontSize: 'clamp(1.42rem, 3.1vw, 2.08rem)', fontWeight: 800, lineHeight: 1.24, marginBottom: '8px' }}>
               SAINIWALAA Community — Deals, Sarkari Kaam &amp; Tech Forum
             </h1>
-            <p style={{ fontSize: '0.92rem', color: '#cbd5e1', lineHeight: 1.58 }}>
-              सदस्यों के साथ उपयोगी डील्स, सरकारी योजनाओं, टेक टिप्स और सवाल-जवाब साझा करें। बिना लॉगिन सभी चर्चाएँ पढ़ें — और Google Sign-In करके अपनी चर्चा शुरू करें।
+            <p style={{ fontSize: '0.94rem', color: '#cbd5e1', lineHeight: 1.6 }}>
+              सदस्यों के साथ सत्यापित डील्स, सरकारी नौकरी अपडेट, टेक टिप्स और सवाल-जवाब साझा करें। सभी चर्चाएँ पढ़ें और जुड़कर अपनी आवाज़ साझा करें।
             </p>
+            <div className="community-hero-cta-row" style={{ marginTop: '14px' }}>
+              {!authUser ? (
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={() => void handleLogin()}
+                  className="community-primary-btn"
+                >
+                  {authBusy ? <Loader2 size={15} className="comm-spin" /> : <LogIn size={15} />}
+                  <span>Join Community (Google Sign-In)</span>
+                </button>
+              ) : !myProfile ? (
+                <button
+                  type="button"
+                  onClick={() => setShowProfileModal(true)}
+                  className="community-primary-btn"
+                >
+                  <UserCircle2 size={15} />
+                  <span>प्रोफ़ाइल पूरी करें</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleOpenComposer}
+                  className="community-primary-btn"
+                >
+                  <MessageSquarePlus size={15} />
+                  <span>नई चर्चा लिखें</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  if (subRoute.kind !== 'hub') onNavigateCommunityHub();
+                  setActiveTab('contributors');
+                }}
+                className="community-hero-ghost-btn"
+              >
+                <Award size={15} color="#fbbf24" />
+                <span>Top Contributors</span>
+              </button>
+            </div>
           </div>
 
-          <div className="community-search-box">
-            <Search size={18} color="#64748b" />
-            <input
-              type="search"
-              className="community-search-input"
-              aria-label="Search community posts or @username"
-              placeholder="पोस्ट या @username खोजें..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
+          <div className="community-hero-actions">
+            <div className="community-search-box">
+              <Search size={18} color="#64748b" />
+              <input
+                type="search"
+                className="community-search-input"
+                aria-label="Search community posts or @username"
+                placeholder="पोस्ट, विषय या @username खोजें..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
           </div>
         </div>
       </section>
@@ -1223,9 +1336,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                     onClick={() => setActiveTab(tab.id)}
                     className={`community-tab-pill ${isSelected ? 'active' : ''}`}
                   >
-                    {tab.icon === 'users' && <Users size={14} />}
-                    {tab.icon === 'award' && <Award size={14} />}
-                    {tab.icon === 'shield' && <ShieldCheck size={14} />}
+                    {renderSectionIcon(tab.id)}
                     <span>{tab.label}</span>
                   </button>
                 );
@@ -1233,7 +1344,144 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
             </nav>
 
             <div className="community-layout-grid">
+              <aside className="community-left-rail" aria-label="Category navigation">
+                <div className="community-card" style={{ padding: '14px' }}>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                    कम्युनिटी श्रेणियाँ
+                  </div>
+                  <div
+                    className="community-left-nav-list"
+                    role="tablist"
+                    aria-label="Community category navigation"
+                  >
+                    {communityTabItems.map((tab, idx) => {
+                      const isSelected = activeTab === tab.id;
+                      return (
+                        <button
+                          key={`rail_${tab.id}`}
+                          ref={(el) => {
+                            leftNavRefs.current[idx] = el;
+                          }}
+                          type="button"
+                          role="tab"
+                          aria-selected={isSelected}
+                          tabIndex={isSelected ? 0 : -1}
+                          onClick={() => setActiveTab(tab.id)}
+                          onKeyDown={(e) => handleTabKeyDown(e, idx, 'rail')}
+                          className={`community-left-nav-btn ${isSelected ? 'active' : ''}`}
+                        >
+                          {renderSectionIcon(tab.id)}
+                          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {tab.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="community-card" style={{ padding: '15px', background: 'linear-gradient(160deg, #0f172a 0%, #172554 100%)', color: '#ffffff', borderColor: '#1e293b' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '0.88rem', fontWeight: 800, color: '#fbbf24', marginBottom: '6px' }}>
+                    <Sparkles size={15} />
+                    <span>SAINIWALAA Hub</span>
+                  </div>
+                  <p style={{ fontSize: '0.78rem', color: '#cbd5e1', lineHeight: 1.5, marginBottom: '12px' }}>
+                    {authUser && myProfile
+                      ? `@${myProfile.username} के रूप में जुड़े हुए हैं। नई डील या गाइड साझा करें!`
+                      : 'अच्छी डील्स, सरकारी फॉर्म टिप्स और टेक सवाल साझा करने के लिए जुड़ें।'}
+                  </p>
+                  {!authUser ? (
+                    <button
+                      type="button"
+                      disabled={authBusy}
+                      onClick={() => void handleLogin()}
+                      className="community-primary-btn"
+                      style={{ width: '100%' }}
+                    >
+                      <LogIn size={15} />
+                      <span>Join Community</span>
+                    </button>
+                  ) : !myProfile ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowProfileModal(true)}
+                      className="community-primary-btn"
+                      style={{ width: '100%' }}
+                    >
+                      <span>प्रोफ़ाइल पूरी करें</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleOpenComposer}
+                      className="community-primary-btn"
+                      style={{ width: '100%' }}
+                    >
+                      <MessageSquarePlus size={15} />
+                      <span>नई पोस्ट लिखें</span>
+                    </button>
+                  )}
+                </div>
+              </aside>
+
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0 }}>
+                {activeTab !== 'admin' && (
+                  <section className="community-quick-composer" aria-label="Quick post composer">
+                    <div className="community-quick-composer-top">
+                      <CommunityAvatar
+                        name={myProfile?.displayName || authUser?.displayName || 'SAINIWALAA'}
+                        avatarUrl={myProfile?.avatarUrl || authUser?.photoURL || ''}
+                        size={42}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleOpenComposer}
+                        className="community-quick-composer-trigger"
+                      >
+                        {myProfile
+                          ? `@${myProfile.username}, कुछ उपयोगी साझा करें — डील, सरकारी काम या सवाल...`
+                          : authUser
+                            ? 'पोस्ट लिखने से पहले अपनी प्रोफ़ाइल पूरी करें...'
+                            : 'कुछ उपयोगी साझा करें — चर्चा लिखने के लिए Google Sign-In करें...'}
+                      </button>
+                    </div>
+                    <div className="community-quick-type-row">
+                      <button
+                        type="button"
+                        onClick={() => openComposerWithCategory('shopping-deals')}
+                        className="community-quick-type-pill"
+                      >
+                        <ShoppingBag size={14} color="#b45309" />
+                        <span>Shopping &amp; Deals</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openComposerWithCategory('sarkari-naukri')}
+                        className="community-quick-type-pill"
+                      >
+                        <Landmark size={14} color="#0f766e" />
+                        <span>Sarkari Kaam</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openComposerWithCategory('gyan-tech')}
+                        className="community-quick-type-pill"
+                      >
+                        <Cpu size={14} color="#1d4ed8" />
+                        <span>Gyan &amp; Tech</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openComposerWithCategory('questions-answers')}
+                        className="community-quick-type-pill"
+                      >
+                        <HelpCircle size={14} color="#7e22ce" />
+                        <span>Questions &amp; Answers</span>
+                      </button>
+                    </div>
+                  </section>
+                )}
+
                 {activeTab === 'admin' && isAdmin && authUser ? (
                   auxLoading ? (
                     <div className="community-card" style={{ textAlign: 'center', padding: '32px' }}>
@@ -1586,7 +1834,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                 )}
               </div>
 
-              <aside style={{ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
+              <aside className="community-right-rail" aria-label="Account, trending and guidelines">
                 <div className="community-card community-account-card">
                   <h2 style={{ fontSize: '0.98rem', fontWeight: 800, marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '7px' }}>
                     <UserCircle2 size={18} color="#f59e0b" />
@@ -1705,6 +1953,93 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                   )}
                 </div>
 
+                {/* Trending Discussions Widget */}
+                <div className="community-card community-trending-widget">
+                  <div className="community-sidebar-heading">
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                      <TrendingUp size={17} color="#f59e0b" />
+                      <span>Trending Discussions</span>
+                    </span>
+                    <Flame size={15} color="#ea580c" />
+                  </div>
+                  {trendingDiscussions.length === 0 ? (
+                    <p style={{ fontSize: '0.8rem', color: '#64748b', lineHeight: 1.45 }}>
+                      लोकप्रिय चर्चाएँ लोड होने पर यहाँ दिखाई देंगी।
+                    </p>
+                  ) : (
+                    <div className="community-trending-list">
+                      {trendingDiscussions.map(item => {
+                        const likes = postStatsMap[item.id]?.likesCount ?? item.likesCount ?? 0;
+                        return (
+                          <button
+                            key={`trend_${item.id}`}
+                            type="button"
+                            onClick={() => onNavigatePost(item.id)}
+                            className="community-trending-link"
+                          >
+                            <span className="community-trending-title">{item.title}</span>
+                            <span className="community-trending-meta">
+                              <span>@{item.authorUsername}</span>
+                              <span>&bull;</span>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: '#be123c' }}>
+                                <Heart size={11} />
+                                {likes}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Top Contributors Widget */}
+                <div className="community-card">
+                  <div className="community-sidebar-heading">
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                      <Award size={17} color="#b45309" />
+                      <span>Top Contributors</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('contributors')}
+                      style={{ fontSize: '0.75rem', fontWeight: 700, color: '#1d4ed8', minHeight: '44px', padding: '0 6px' }}
+                    >
+                      सभी देखें
+                    </button>
+                  </div>
+                  {contributorRanking.length === 0 ? (
+                    <p style={{ fontSize: '0.8rem', color: '#64748b', lineHeight: 1.45 }}>
+                      सक्रिय सदस्यों की रैंकिंग यहाँ दिखेगी।
+                    </p>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                      {contributorRanking.slice(0, 5).map((c, idx) => (
+                        <a
+                          key={`side_contrib_${c.uid}`}
+                          href={getCommunityProfilePath(c.username)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            onNavigateProfile(c.username);
+                          }}
+                          className="community-sidebar-contributor"
+                        >
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                            <strong style={{ fontSize: '0.78rem', color: '#b45309', minWidth: '20px' }}>#{idx + 1}</strong>
+                            <CommunityAvatar name={c.displayName} avatarUrl={c.avatarUrl} size={28} />
+                            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              @{c.username}
+                            </span>
+                          </span>
+                          <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#475569', flexShrink: 0 }}>
+                            {c.posts}
+                          </span>
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 <div className="community-card community-guidelines-card">
                   <div className="community-guidelines-header">
                     <ShieldCheck size={18} color="#fbbf24" />
@@ -1741,6 +2076,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
         <CommunityPostModal
           profile={myProfile}
           editingPost={editingPost}
+          initialCategory={composerInitialCategory}
           onClose={() => {
             setShowPostModal(false);
             setEditingPost(null);

@@ -1,16 +1,22 @@
 import React, { useState } from 'react';
 import {
+  Cpu,
   Edit3,
   ExternalLink,
   Flag,
   Heart,
+  HelpCircle,
+  Landmark,
+  MessageCircle,
   MessageSquare,
+  Share2,
+  ShoppingBag,
   Star,
   Trash2,
   UserCheck,
   UserPlus
 } from 'lucide-react';
-import { CommunityPost, CommunityPostStats } from '../../types/community';
+import { CommunityCategoryId, CommunityPost, CommunityPostStats } from '../../types/community';
 import {
   formatRelativeDate,
   getCategoryMeta,
@@ -41,6 +47,14 @@ interface CommunityPostCardProps {
   onRejectPost?: (postId: string) => void;
 }
 
+function renderCategoryBadgeIcon(category: CommunityCategoryId, color: string) {
+  if (category === 'shopping-deals') return <ShoppingBag size={12} color={color} />;
+  if (category === 'sarkari-naukri') return <Landmark size={12} color={color} />;
+  if (category === 'gyan-tech') return <Cpu size={12} color={color} />;
+  if (category === 'questions-answers') return <HelpCircle size={12} color={color} />;
+  return <MessageCircle size={12} color={color} />;
+}
+
 export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
   post,
   stats,
@@ -59,10 +73,11 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
   onRejectPost
 }) => {
   const [showShare, setShowShare] = useState(false);
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const catMeta = getCategoryMeta(post.category);
   const extCheck = validateOptionalHttpsUrl(post.externalLink, 400);
   const imgCheck = validateOptionalHttpsImageUrls(post.imageUrls || [], 2, 500);
-  const safeImages = imgCheck.valid ? imgCheck.urls : [];
+  const safeImages = (imgCheck.valid ? imgCheck.urls : []).filter(url => !brokenImages[url]);
   const isAuthor = Boolean(currentUid && currentUid === post.authorUid);
   const canDelete = Boolean(isAuthor || isAdmin);
   const postUrl = `${SITE_ORIGIN}/community/post/${post.id}`;
@@ -73,7 +88,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
     : post.body;
 
   return (
-    <article className="community-card" aria-label={post.title}>
+    <article className="community-card community-post-card" aria-label={post.title}>
       <div className="community-post-header">
         <div className="community-author-row">
           <a
@@ -82,18 +97,18 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
               e.preventDefault();
               onOpenProfile(post.authorUsername);
             }}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', minWidth: 0 }}
+            className="community-author-link"
           >
             <CommunityAvatar
               name={post.authorDisplayName}
               avatarUrl={post.authorAvatarUrl}
-              size={38}
+              size={40}
             />
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#0f172a' }}>
+              <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#0f172a', lineHeight: 1.25 }}>
                 {post.authorDisplayName}
               </div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
+              <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '1px' }}>
                 @{post.authorUsername} &bull; {formatRelativeDate(post.createdAt)}
               </div>
             </div>
@@ -110,7 +125,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
                 color: isFollowingAuthor ? '#1d4ed8' : '#92400e'
               }}
             >
-              {isFollowingAuthor ? <UserCheck size={13} /> : <UserPlus size={13} />}
+              {isFollowingAuthor ? <UserCheck size={14} /> : <UserPlus size={14} />}
               <span>{isFollowingAuthor ? 'Following' : 'Follow'}</span>
             </button>
           )}
@@ -118,16 +133,14 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
           <span
+            className="community-category-badge"
             style={{
               backgroundColor: catMeta.badgeBg,
-              color: catMeta.badgeColor,
-              fontSize: '0.72rem',
-              fontWeight: 800,
-              padding: '4px 10px',
-              borderRadius: '999px'
+              color: catMeta.badgeColor
             }}
           >
-            {catMeta.shortLabel}
+            {renderCategoryBadgeIcon(post.category, catMeta.badgeColor)}
+            <span>{catMeta.shortLabel}</span>
           </span>
 
           {post.status === 'pending' && (
@@ -135,9 +148,9 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
               style={{
                 backgroundColor: '#fef3c7',
                 color: '#92400e',
-                fontSize: '0.7rem',
+                fontSize: '0.72rem',
                 fontWeight: 800,
-                padding: '4px 9px',
+                padding: '5px 10px',
                 borderRadius: '999px'
               }}
             >
@@ -150,9 +163,9 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
               style={{
                 backgroundColor: '#fee2e2',
                 color: '#b91c1c',
-                fontSize: '0.7rem',
+                fontSize: '0.72rem',
                 fontWeight: 800,
-                padding: '4px 9px',
+                padding: '5px 10px',
                 borderRadius: '999px'
               }}
             >
@@ -162,7 +175,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
         </div>
       </div>
 
-      <h2 style={{ fontSize: '1.12rem', fontWeight: 800, color: '#0f172a', marginBottom: '8px', lineHeight: 1.35 }}>
+      <h2 className="community-post-title">
         <a
           href={`/community/post/${post.id}`}
           onClick={(e) => {
@@ -177,17 +190,26 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
       {typeof post.rating === 'number' && post.rating >= 1 && (
         <div
           aria-label={`Rating ${post.rating} out of 5`}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', marginBottom: '8px' }}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '3px',
+            marginBottom: '9px',
+            padding: '3px 9px',
+            borderRadius: '999px',
+            backgroundColor: '#fffbeb',
+            border: '1px solid #fde68a'
+          }}
         >
           {[1, 2, 3, 4, 5].map(n => (
             <Star
               key={n}
-              size={14}
+              size={13}
               color="#f59e0b"
               fill={n <= (post.rating || 0) ? '#f59e0b' : 'none'}
             />
           ))}
-          <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#92400e', marginLeft: '4px' }}>
+          <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#92400e', marginLeft: '4px' }}>
             {post.rating}/5
           </span>
         </div>
@@ -213,6 +235,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
                 alt={`${post.title} attachment ${idx + 1}`}
                 loading="lazy"
                 referrerPolicy="no-referrer"
+                onError={() => setBrokenImages(prev => ({ ...prev, [imgUrl]: true }))}
               />
             </a>
           ))}
@@ -220,44 +243,23 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
       )}
 
       {extCheck.valid && extCheck.url && (
-        <div style={{ marginTop: '10px' }}>
+        <div>
           <a
             href={extCheck.url}
             target="_blank"
             rel="noopener noreferrer ugc"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '7px 12px',
-              borderRadius: '10px',
-              backgroundColor: '#eff6ff',
-              border: '1px solid #bfdbfe',
-              color: '#1d4ed8',
-              fontSize: '0.8rem',
-              fontWeight: 700
-            }}
+            className="community-link-preview-card"
           >
-            <ExternalLink size={14} />
+            <ExternalLink size={15} style={{ flexShrink: 0 }} />
             <span>{post.externalLinkLabel || 'संदर्भ लिंक खोलें'}</span>
           </a>
         </div>
       )}
 
       {post.tags.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '10px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '12px' }}>
           {post.tags.map(tag => (
-            <span
-              key={tag}
-              style={{
-                fontSize: '0.73rem',
-                fontWeight: 700,
-                color: '#475569',
-                backgroundColor: '#f1f5f9',
-                padding: '3px 9px',
-                borderRadius: '999px'
-              }}
-            >
+            <span key={tag} className="community-tag-preview-pill">
               #{tag}
             </span>
           ))}
@@ -273,7 +275,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
               className={`community-icon-btn ${stats?.isLikedByMe ? 'liked' : ''}`}
               aria-label="Like discussion"
             >
-              <Heart size={14} fill={stats?.isLikedByMe ? '#e11d48' : 'none'} />
+              <Heart size={15} fill={stats?.isLikedByMe ? '#e11d48' : 'none'} />
               <span>{stats?.likesCount ?? post.likesCount ?? 0}</span>
             </button>
           )}
@@ -286,7 +288,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
             }}
             className="community-icon-btn"
           >
-            <MessageSquare size={14} />
+            <MessageSquare size={15} />
             <span>{stats?.commentsCount ?? 0} Comments</span>
           </a>
 
@@ -295,7 +297,9 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
               type="button"
               onClick={() => setShowShare(s => !s)}
               className="community-icon-btn"
+              aria-expanded={showShare}
             >
+              <Share2 size={14} />
               <span>Share</span>
             </button>
           )}
@@ -330,7 +334,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
               className="community-icon-btn"
               aria-label="Report post"
             >
-              <Flag size={13} />
+              <Flag size={14} />
               <span>Report</span>
             </button>
           )}
@@ -342,7 +346,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
               className="community-icon-btn"
               aria-label="Edit post"
             >
-              <Edit3 size={13} />
+              <Edit3 size={14} />
               <span>Edit</span>
             </button>
           )}
@@ -355,7 +359,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
               style={{ color: '#b91c1c' }}
               aria-label="Delete post"
             >
-              <Trash2 size={13} />
+              <Trash2 size={14} />
               <span>Delete</span>
             </button>
           )}
@@ -363,7 +367,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
       </div>
 
       {showShare && post.status === 'approved' && (
-        <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px dashed #e2e8f0' }}>
+        <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px dashed #e2e8f0' }}>
           <CommunityShareBar url={postUrl} title={post.title} excerpt={shareExcerpt} />
         </div>
       )}

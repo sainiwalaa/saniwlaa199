@@ -394,7 +394,7 @@ export const CommunityPostDetailView: React.FC<CommunityPostDetailViewProps> = (
                       <span>
                         <strong>@{replyTo.authorUsername}</strong> को Reply कर रहे हैं
                       </span>
-                      <button type="button" onClick={() => setReplyTo(null)} style={{ fontWeight: 700, color: '#1d4ed8', padding: '6px 10px' }}>
+                      <button type="button" onClick={() => setReplyTo(null)} className="community-icon-btn" style={{ color: '#1d4ed8' }}>
                         Cancel
                       </button>
                     </div>

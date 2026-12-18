@@ -257,184 +257,187 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
         </div>
       ) : (
         <>
-          <section className="community-card" aria-label="Member public profile">
-            <div className="community-profile-header">
-              <div className="community-profile-identity">
-                <CommunityAvatar
-                  name={profile.displayName}
-                  avatarUrl={profile.avatarUrl}
-                  size={68}
-                />
-                <div style={{ minWidth: 0 }}>
-                  <h1 style={{ fontSize: 'clamp(1.15rem, 2.5vw, 1.35rem)', fontWeight: 800, color: '#0f172a', overflowWrap: 'anywhere' }}>
-                    {profile.displayName}
-                  </h1>
-                  <div style={{ fontSize: '0.88rem', color: '#475569', fontWeight: 600, overflowWrap: 'anywhere' }}>
-                    @{profile.username}
-                  </div>
-                  {profile.city && (
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', color: '#64748b', marginTop: '3px' }}>
-                      <MapPin size={13} />
-                      <span>{profile.city}</span>
+          <section className="community-card community-profile-card" aria-label="Member public profile">
+            <div className="community-profile-banner" aria-hidden="true" />
+            <div className="community-profile-body">
+              <div className="community-profile-header">
+                <div className="community-profile-identity">
+                  <CommunityAvatar
+                    name={profile.displayName}
+                    avatarUrl={profile.avatarUrl}
+                    size={68}
+                  />
+                  <div style={{ minWidth: 0 }}>
+                    <h1 style={{ fontSize: 'clamp(1.15rem, 2.5vw, 1.38rem)', fontWeight: 800, color: '#0f172a', overflowWrap: 'anywhere' }}>
+                      {profile.displayName}
+                    </h1>
+                    <div style={{ fontSize: '0.88rem', color: '#475569', fontWeight: 600, overflowWrap: 'anywhere' }}>
+                      @{profile.username}
                     </div>
+                    {profile.city && (
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', color: '#64748b', marginTop: '3px' }}>
+                        <MapPin size={13} />
+                        <span>{profile.city}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="community-profile-actions">
+                  {isOwnProfile ? (
+                    <button type="button" onClick={onEditOwnProfile} className="community-secondary-btn">
+                      <Edit3 size={14} />
+                      <span>Edit Profile</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={followBusy}
+                      onClick={handleToggleFollow}
+                      className="community-primary-btn"
+                    >
+                      {followStats.isFollowing ? <UserCheck size={15} /> : <UserPlus size={15} />}
+                      <span>{followStats.isFollowing ? 'Following' : 'Follow'}</span>
+                    </button>
                   )}
                 </div>
               </div>
 
-              <div className="community-profile-actions">
-                {isOwnProfile ? (
-                  <button type="button" onClick={onEditOwnProfile} className="community-secondary-btn">
-                    <Edit3 size={14} />
-                    <span>Edit Profile</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={followBusy}
-                    onClick={handleToggleFollow}
-                    className="community-primary-btn"
-                  >
-                    {followStats.isFollowing ? <UserCheck size={15} /> : <UserPlus size={15} />}
-                    <span>{followStats.isFollowing ? 'Following' : 'Follow'}</span>
-                  </button>
-                )}
-              </div>
-            </div>
+              {profile.bio && (
+                <p style={{ marginTop: '14px', fontSize: '0.94rem', color: '#1e293b', lineHeight: 1.6, overflowWrap: 'anywhere' }}>
+                  {profile.bio}
+                </p>
+              )}
 
-            {profile.bio && (
-              <p style={{ marginTop: '14px', fontSize: '0.94rem', color: '#1e293b', lineHeight: 1.6, overflowWrap: 'anywhere' }}>
-                {profile.bio}
-              </p>
-            )}
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '14px' }}>
-              <button type="button" onClick={handleShowFollowers} className="community-icon-btn">
-                <Users size={14} />
-                <span>
-                  {showFollowSignInState ? (
-                    'Followers (Sign-In आवश्यक)'
-                  ) : (
-                    <><strong>{followStats.followersCount}</strong> Followers</>
-                  )}
-                </span>
-              </button>
-              <button type="button" onClick={handleShowFollowing} className="community-icon-btn">
-                <span>
-                  {showFollowSignInState ? (
-                    'Following (Sign-In आवश्यक)'
-                  ) : (
-                    <><strong>{followStats.followingCount}</strong> Following</>
-                  )}
-                </span>
-              </button>
-              <span className="community-icon-btn">
-                <span><strong>{posts.length}</strong> Approved Posts</span>
-              </span>
-            </div>
-
-            {(showFollowSignInState || followAuthNotice) && (
-              <div
-                style={{
-                  marginTop: '12px',
-                  padding: '10px 12px',
-                  backgroundColor: '#f8fafc',
-                  border: '1px solid #cbd5e1',
-                  borderRadius: '10px',
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '10px'
-                }}
-              >
-                <span style={{ fontSize: '0.82rem', color: '#334155', fontWeight: 600 }}>
-                  {followAuthNotice || 'Followers/Following संख्या और सूची देखने के लिए Google Sign-In आवश्यक है।'}
-                </span>
-                <button type="button" onClick={onRequireLogin} className="community-secondary-btn">
-                  Google Sign-In करें
+              <div className="community-profile-stats-row">
+                <button type="button" onClick={handleShowFollowers} className="community-icon-btn">
+                  <Users size={14} />
+                  <span>
+                    {showFollowSignInState ? (
+                      'Followers (Sign-In आवश्यक)'
+                    ) : (
+                      <><strong>{followStats.followersCount}</strong> Followers</>
+                    )}
+                  </span>
                 </button>
+                <button type="button" onClick={handleShowFollowing} className="community-icon-btn">
+                  <span>
+                    {showFollowSignInState ? (
+                      'Following (Sign-In आवश्यक)'
+                    ) : (
+                      <><strong>{followStats.followingCount}</strong> Following</>
+                    )}
+                  </span>
+                </button>
+                <span className="community-icon-btn">
+                  <span><strong>{posts.length}</strong> Approved Posts</span>
+                </span>
               </div>
-            )}
 
-            <div style={{ marginTop: '12px' }}>
-              <CommunityShareBar
-                url={`${SITE_ORIGIN}/community/@${profile.username}`}
-                title={`${profile.displayName} (@${profile.username})`}
-                excerpt={profile.bio || `${posts.length} Approved Discussions`}
-              />
+              {(showFollowSignInState || followAuthNotice) && (
+                <div
+                  style={{
+                    marginTop: '12px',
+                    padding: '10px 12px',
+                    backgroundColor: '#f8fafc',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '10px',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px'
+                  }}
+                >
+                  <span style={{ fontSize: '0.82rem', color: '#334155', fontWeight: 600 }}>
+                    {followAuthNotice || 'Followers/Following संख्या और सूची देखने के लिए Google Sign-In आवश्यक है।'}
+                  </span>
+                  <button type="button" onClick={onRequireLogin} className="community-secondary-btn">
+                    Google Sign-In करें
+                  </button>
+                </div>
+              )}
+
+              <div style={{ marginTop: '12px' }}>
+                <CommunityShareBar
+                  url={`${SITE_ORIGIN}/community/@${profile.username}`}
+                  title={`${profile.displayName} (@${profile.username})`}
+                  excerpt={profile.bio || `${posts.length} Approved Discussions`}
+                />
+              </div>
+
+              {(profile.socialLinks.instagram ||
+                profile.socialLinks.facebook ||
+                profile.socialLinks.youtube ||
+                profile.socialLinks.website) && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
+                  {profile.socialLinks.instagram && (
+                    <a href={profile.socialLinks.instagram} target="_blank" rel="noopener noreferrer ugc" className="community-social-chip">
+                      Instagram
+                    </a>
+                  )}
+                  {profile.socialLinks.facebook && (
+                    <a href={profile.socialLinks.facebook} target="_blank" rel="noopener noreferrer ugc" className="community-social-chip">
+                      Facebook
+                    </a>
+                  )}
+                  {profile.socialLinks.youtube && (
+                    <a href={profile.socialLinks.youtube} target="_blank" rel="noopener noreferrer ugc" className="community-social-chip">
+                      YouTube
+                    </a>
+                  )}
+                  {profile.socialLinks.website && (
+                    <a href={profile.socialLinks.website} target="_blank" rel="noopener noreferrer ugc" className="community-social-chip">
+                      Website
+                    </a>
+                  )}
+                </div>
+              )}
+
+              {followersList && (
+                <div style={{ marginTop: '14px', padding: '12px', backgroundColor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                  <div style={{ fontWeight: 800, fontSize: '0.84rem', marginBottom: '8px' }}>Followers</div>
+                  {followersList.length === 0 ? (
+                    <p style={{ fontSize: '0.82rem', color: '#64748b' }}>अभी कोई Follower नहीं है।</p>
+                  ) : (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                      {followersList.map(f => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => onOpenProfile(f.followerUsername)}
+                          className="community-social-chip"
+                        >
+                          {f.followerDisplayName} (@{f.followerUsername})
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {followingList && (
+                <div style={{ marginTop: '14px', padding: '12px', backgroundColor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                  <div style={{ fontWeight: 800, fontSize: '0.84rem', marginBottom: '8px' }}>Following</div>
+                  {followingList.length === 0 ? (
+                    <p style={{ fontSize: '0.82rem', color: '#64748b' }}>अभी किसी को Follow नहीं किया है।</p>
+                  ) : (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                      {followingList.map(f => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => onOpenProfile(f.targetUsername)}
+                          className="community-social-chip"
+                        >
+                          {f.targetDisplayName} (@{f.targetUsername})
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-
-            {(profile.socialLinks.instagram ||
-              profile.socialLinks.facebook ||
-              profile.socialLinks.youtube ||
-              profile.socialLinks.website) && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
-                {profile.socialLinks.instagram && (
-                  <a href={profile.socialLinks.instagram} target="_blank" rel="noopener noreferrer ugc" className="community-social-chip">
-                    Instagram
-                  </a>
-                )}
-                {profile.socialLinks.facebook && (
-                  <a href={profile.socialLinks.facebook} target="_blank" rel="noopener noreferrer ugc" className="community-social-chip">
-                    Facebook
-                  </a>
-                )}
-                {profile.socialLinks.youtube && (
-                  <a href={profile.socialLinks.youtube} target="_blank" rel="noopener noreferrer ugc" className="community-social-chip">
-                    YouTube
-                  </a>
-                )}
-                {profile.socialLinks.website && (
-                  <a href={profile.socialLinks.website} target="_blank" rel="noopener noreferrer ugc" className="community-social-chip">
-                    Website
-                  </a>
-                )}
-              </div>
-            )}
-
-            {followersList && (
-              <div style={{ marginTop: '14px', padding: '12px', backgroundColor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-                <div style={{ fontWeight: 800, fontSize: '0.84rem', marginBottom: '8px' }}>Followers</div>
-                {followersList.length === 0 ? (
-                  <p style={{ fontSize: '0.82rem', color: '#64748b' }}>अभी कोई Follower नहीं है।</p>
-                ) : (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                    {followersList.map(f => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => onOpenProfile(f.followerUsername)}
-                        className="community-social-chip"
-                      >
-                        {f.followerDisplayName} (@{f.followerUsername})
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {followingList && (
-              <div style={{ marginTop: '14px', padding: '12px', backgroundColor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-                <div style={{ fontWeight: 800, fontSize: '0.84rem', marginBottom: '8px' }}>Following</div>
-                {followingList.length === 0 ? (
-                  <p style={{ fontSize: '0.82rem', color: '#64748b' }}>अभी किसी को Follow नहीं किया है।</p>
-                ) : (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                    {followingList.map(f => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => onOpenProfile(f.targetUsername)}
-                        className="community-social-chip"
-                      >
-                        {f.targetDisplayName} (@{f.targetUsername})
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
           </section>
 
           <h2 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#0f172a' }}>
