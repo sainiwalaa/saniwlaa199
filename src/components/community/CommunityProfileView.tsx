@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Edit3, MapPin, UserCheck, UserPlus, Users } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, Edit3, ExternalLink, MapPin, UserCheck, UserPlus, Users } from 'lucide-react';
 import {
   CommunityFollow,
   CommunityPost,
@@ -17,10 +17,19 @@ import {
   toggleFollowUser,
   togglePostLike
 } from '../../services/communityService';
+import {
+  getLocalOnlySocialAccountIds,
+  getSocialAccountDedupeKey,
+  isAllowedGitHubAvatarUrl,
+  isWhatsAppPhoneUrl,
+  loadSocialAccounts,
+  maskWhatsAppDisplayLabel
+} from '../../services/socialAccountsService';
 import { SITE_ORIGIN } from '../../utils/urlUtils';
 import { CommunityAvatar } from './CommunityAvatar';
 import { CommunityPostCard } from './CommunityPostCard';
 import { CommunityShareBar } from './CommunityShareBar';
+import { SOCIAL_PLATFORMS, SocialBrandIcon } from './SocialBrandIcon';
 
 interface CommunityProfileViewProps {
   username: string;
@@ -69,6 +78,7 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
   const [followBusy, setFollowBusy] = useState(false);
   const [followAuthNotice, setFollowAuthNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [brokenSocialAvatars, setBrokenSocialAvatars] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -224,6 +234,38 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
   const isOwnProfile = Boolean(currentUid && profile && currentUid === profile.uid);
   const showFollowSignInState = !currentUid || Boolean(followStats.requiresAuth);
 
+  const visibleSocialAccounts = useMemo(() => {
+    if (!profile) return [];
+    return loadSocialAccounts(
+      profile.uid,
+      profile.socialLinks,
+      profile.socialAccounts,
+      { isCurrentOwner: isOwnProfile }
+    );
+  }, [isOwnProfile, profile, refreshNonce]);
+
+  const firestoreSocialKeys = useMemo(() => {
+    const keys = new Set<string>();
+    if (!profile?.socialAccounts) return keys;
+    for (const acc of profile.socialAccounts) {
+      keys.add(getSocialAccountDedupeKey(acc.platform, acc.profileUrl, acc.username));
+    }
+    return keys;
+  }, [profile]);
+
+  const localOnlySocialIds = useMemo(() => {
+    if (!isOwnProfile) return new Set<string>();
+    const ids = getLocalOnlySocialAccountIds(visibleSocialAccounts);
+    if (firestoreSocialKeys.size > 0) {
+      for (const acc of visibleSocialAccounts) {
+        if (firestoreSocialKeys.has(getSocialAccountDedupeKey(acc.platform, acc.profileUrl, acc.username))) {
+          ids.delete(acc.id);
+        }
+      }
+    }
+    return ids;
+  }, [firestoreSocialKeys, isOwnProfile, visibleSocialAccounts]);
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div>
@@ -366,31 +408,79 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
                 />
               </div>
 
-              {(profile.socialLinks.instagram ||
-                profile.socialLinks.facebook ||
-                profile.socialLinks.youtube ||
-                profile.socialLinks.website) && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
-                  {profile.socialLinks.instagram && (
-                    <a href={profile.socialLinks.instagram} target="_blank" rel="noopener noreferrer ugc" className="community-social-chip">
-                      Instagram
-                    </a>
-                  )}
-                  {profile.socialLinks.facebook && (
-                    <a href={profile.socialLinks.facebook} target="_blank" rel="noopener noreferrer ugc" className="community-social-chip">
-                      Facebook
-                    </a>
-                  )}
-                  {profile.socialLinks.youtube && (
-                    <a href={profile.socialLinks.youtube} target="_blank" rel="noopener noreferrer ugc" className="community-social-chip">
-                      YouTube
-                    </a>
-                  )}
-                  {profile.socialLinks.website && (
-                    <a href={profile.socialLinks.website} target="_blank" rel="noopener noreferrer ugc" className="community-social-chip">
-                      Website
-                    </a>
-                  )}
+              {visibleSocialAccounts.length > 0 && (
+                <div className="community-public-social-grid" aria-label="Connected social media profiles">
+                  {visibleSocialAccounts.map((acc) => {
+                    const meta = SOCIAL_PLATFORMS[acc.platform];
+                    const isUnconsentedWa =
+                      acc.platform === 'whatsapp' &&
+                      isWhatsAppPhoneUrl(acc.profileUrl) &&
+                      !acc.whatsappPhoneConsent;
+                    if (isUnconsentedWa) return null;
+                    const hasVerifiedAvatar =
+                      acc.discoveryStatus === 'verified' &&
+                      Boolean(acc.avatarUrl) &&
+                      isAllowedGitHubAvatarUrl(acc.avatarUrl) &&
+                      !brokenSocialAvatars[acc.id];
+                    const isLocalOnly = localOnlySocialIds.has(acc.id);
+                    const displayHandle =
+                      acc.platform === 'whatsapp' && acc.whatsappPhoneConsent
+                        ? maskWhatsAppDisplayLabel(acc.profileUrl, true)
+                        : acc.username.startsWith('@') || acc.platform === 'website'
+                          ? acc.username
+                          : `@${acc.username}`;
+                    return (
+                      <a
+                        key={acc.id}
+                        href={acc.profileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer ugc"
+                        className="community-public-social-card"
+                      >
+                        <span
+                          className="community-public-social-icon"
+                          style={{
+                            backgroundColor: meta.softBg,
+                            borderColor: meta.borderColor
+                          }}
+                        >
+                          {hasVerifiedAvatar ? (
+                            <img
+                              src={acc.avatarUrl}
+                              alt={acc.displayName || acc.username}
+                              className="community-social-preview-avatar-img"
+                              referrerPolicy="no-referrer"
+                              onError={() =>
+                                setBrokenSocialAvatars(prev => ({ ...prev, [acc.id]: true }))
+                              }
+                            />
+                          ) : (
+                            <SocialBrandIcon platform={acc.platform} size={18} />
+                          )}
+                        </span>
+                        <span className="community-public-social-meta">
+                          <span className="community-public-social-label">
+                            <span>{meta.shortLabel}</span>
+                            {acc.discoveryStatus === 'verified' && (
+                              <span className="community-social-status-pill is-info">
+                                Public handle found (GitHub API)
+                              </span>
+                            )}
+                            {isLocalOnly && (
+                              <span className="community-local-only-pill">
+                                Local only — not yet public
+                              </span>
+                            )}
+                          </span>
+                          <span className="community-public-social-handle">
+                            {acc.displayName ? `${acc.displayName} · ` : ''}
+                            {displayHandle}
+                          </span>
+                        </span>
+                        <ExternalLink size={13} color="#85819A" aria-hidden="true" />
+                      </a>
+                    );
+                  })}
                 </div>
               )}
 

@@ -72,6 +72,7 @@ import {
   isFirebaseStorageConfigured,
   resetGoogleRedirectResultCache
 } from './firebaseClient';
+import { sanitizeSocialAccountsList } from './socialAccountsService';
 
 const CACHE_TTL_MS = 60_000;
 const PROFILE_CACHE_TTL_MS = 180_000;
@@ -151,6 +152,7 @@ async function ensureFreshUidSession(expectedUid: string): Promise<string> {
 function mapUserDoc(snap: DocumentSnapshot): CommunityUserProfile | null {
   if (!snap.exists()) return null;
   const d = snap.data() || {};
+  const sanitizedSocialAccounts = sanitizeSocialAccountsList(d.socialAccounts);
   return {
     uid: String(d.uid || snap.id),
     username: String(d.username || ''),
@@ -164,6 +166,7 @@ function mapUserDoc(snap: DocumentSnapshot): CommunityUserProfile | null {
       youtube: String(d.socialLinks?.youtube || ''),
       website: String(d.socialLinks?.website || '')
     },
+    ...(sanitizedSocialAccounts.length > 0 ? { socialAccounts: sanitizedSocialAccounts } : {}),
     createdAt: toMillis(d.createdAt),
     updatedAt: toMillis(d.updatedAt)
   };

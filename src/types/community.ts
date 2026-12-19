@@ -28,6 +28,48 @@ export type CommunityFeedTab =
   | 'my-posts'
   | 'admin';
 
+export type SocialPlatformId =
+  | 'instagram'
+  | 'facebook'
+  | 'youtube'
+  | 'x'
+  | 'telegram'
+  | 'whatsapp'
+  | 'linkedin'
+  | 'pinterest'
+  | 'github'
+  | 'snapchat'
+  | 'threads'
+  | 'website';
+
+export type SocialDiscoveryStatus =
+  | 'idle'
+  | 'checking'
+  | 'format-valid'
+  | 'url-generated'
+  | 'verified'
+  | 'not-found'
+  | 'rate-limited'
+  | 'unavailable'
+  | 'invalid';
+
+export interface SocialAccountEntry {
+  id: string;
+  platform: SocialPlatformId;
+  username: string;
+  profileUrl: string;
+  displayName?: string;
+  avatarUrl?: string;
+  discoveryStatus: SocialDiscoveryStatus;
+  discoverySource?: string;
+  discoveryNote?: string;
+  followersCount?: number;
+  publicReposCount?: number;
+  whatsappPhoneConsent?: boolean;
+  isLegacySynced?: boolean;
+  updatedAt: number;
+}
+
 export interface SocialLinks {
   instagram: string;
   facebook: string;
@@ -43,6 +85,7 @@ export interface CommunityUserProfile {
   city: string;
   avatarUrl: string;
   socialLinks: SocialLinks;
+  socialAccounts?: SocialAccountEntry[];
   createdAt: number;
   updatedAt: number;
 }

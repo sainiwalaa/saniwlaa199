@@ -7,13 +7,19 @@ import {
   Upload,
   X
 } from 'lucide-react';
-import { CommunityUserProfile, SocialLinks } from '../../types/community';
+import { CommunityUserProfile, SocialAccountEntry } from '../../types/community';
 import {
   checkUsernameAvailability,
   createUserProfileAtomic,
   updateMyUserProfile,
   uploadMyProfilePhoto
 } from '../../services/communityService';
+import {
+  buildLegacySocialLinksFromAccounts,
+  loadSocialAccounts,
+  sanitizeSocialAccountsList,
+  saveSocialAccounts
+} from '../../services/socialAccountsService';
 import { isFirebaseStorageConfigured } from '../../services/firebaseClient';
 import {
   normalizeUsername,
@@ -23,6 +29,7 @@ import {
 } from '../../utils/communitySafeUtils';
 import { getCommunityProfilePath, SITE_ORIGIN } from '../../utils/urlUtils';
 import { CommunityAvatar } from './CommunityAvatar';
+import { SmartSocialLinksManager } from './SmartSocialLinksManager';
 
 interface CommunityProfileModalProps {
   uid: string;
@@ -63,10 +70,12 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
   const [city, setCity] = useState(existingProfile?.city || '');
   const [avatarUrl, setAvatarUrl] = useState(initialAvatar);
 
-  const [instagram, setInstagram] = useState(existingProfile?.socialLinks.instagram || '');
-  const [facebook, setFacebook] = useState(existingProfile?.socialLinks.facebook || '');
-  const [youtube, setYoutube] = useState(existingProfile?.socialLinks.youtube || '');
-  const [website, setWebsite] = useState(existingProfile?.socialLinks.website || '');
+  const [socialAccounts, setSocialAccounts] = useState<SocialAccountEntry[]>(() =>
+    loadSocialAccounts(uid, existingProfile?.socialLinks, existingProfile?.socialAccounts, {
+      isCurrentOwner: true
+    })
+  );
+  const [socialDraftError, setSocialDraftError] = useState<string | null>(null);
 
   const [usernameCheckState, setUsernameCheckState] = useState<{
     checking: boolean;
@@ -92,14 +101,9 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
 
   const usernameValidation = useMemo(() => validateUsername(username), [username]);
 
-  const socialLinksObj: SocialLinks = useMemo(
-    () => ({
-      instagram: instagram.trim(),
-      facebook: facebook.trim(),
-      youtube: youtube.trim(),
-      website: website.trim()
-    }),
-    [instagram, facebook, youtube, website]
+  const socialLinksObj = useMemo(
+    () => buildLegacySocialLinksFromAccounts(socialAccounts),
+    [socialAccounts]
   );
 
   const socialValidation = useMemo(
@@ -219,6 +223,10 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
       setError('Display Name 2 से 50 अक्षरों का होना चाहिए।');
       return;
     }
+    if (socialDraftError) {
+      setError(socialDraftError);
+      return;
+    }
     if (!socialValidation.valid) {
       setError(socialValidation.error || 'कृपया मान्य https:// Social Link दर्ज करें।');
       return;
@@ -226,6 +234,11 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
 
     setIsSaving(true);
     try {
+      const sanitizedDraftAccounts = sanitizeSocialAccountsList(socialAccounts);
+      const safeLegacyLinks = validateSocialLinks(
+        buildLegacySocialLinksFromAccounts(sanitizedDraftAccounts)
+      ).sanitized;
+
       if (isNew) {
         const created = await createUserProfileAtomic({
           uid,
@@ -234,20 +247,26 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
           bio,
           city,
           avatarUrl,
-          socialLinks: socialValidation.sanitized
+          socialLinks: safeLegacyLinks
         });
-        onSaved(created);
+        const savedSocial = saveSocialAccounts(uid, socialAccounts);
+        onSaved({
+          ...created,
+          socialAccounts: savedSocial.sanitizedAccounts
+        });
       } else {
         const sanitized = await updateMyUserProfile(uid, {
           displayName,
           bio,
           city,
           avatarUrl,
-          socialLinks: socialValidation.sanitized
+          socialLinks: safeLegacyLinks
         });
+        const savedSocial = saveSocialAccounts(uid, socialAccounts);
         onSaved({
           ...existingProfile,
           ...sanitized,
+          socialAccounts: savedSocial.sanitizedAccounts,
           updatedAt: Date.now()
         });
       }
@@ -509,80 +528,16 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
             />
           </div>
 
-          {/* 6. Social Links (optional) */}
-          <div style={{ borderTop: '1px solid #EAE6F2', paddingTop: '12px' }}>
-            <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#24213A', marginBottom: '4px' }}>
-              Social Links (पूरी तरह वैकल्पिक — Username से अलग)
-            </div>
-            <p style={{ fontSize: '0.75rem', color: '#85819A', marginBottom: '10px', lineHeight: 1.5 }}>
-              Social Links भरना ज़रूरी नहीं है; इन्हें खाली छोड़ने पर भी आपकी प्रोफ़ाइल पूरी हो जाएगी। जोड़ने पर केवल मान्य <code>https://</code> लिंक दर्ज करें।
-            </p>
-            <div className="community-social-grid">
-              <div>
-                <label htmlFor="comm-prof-ig" className="community-field-label">
-                  Instagram (वैकल्पिक)
-                </label>
-                <input
-                  id="comm-prof-ig"
-                  type="url"
-                  className="community-input"
-                  placeholder="https://instagram.com/..."
-                  value={instagram}
-                  onChange={(e) => setInstagram(e.target.value)}
-                />
-                {socialValidation.fieldErrors.instagram && (
-                  <p className="community-field-error">{socialValidation.fieldErrors.instagram}</p>
-                )}
-              </div>
-              <div>
-                <label htmlFor="comm-prof-fb" className="community-field-label">
-                  Facebook (वैकल्पिक)
-                </label>
-                <input
-                  id="comm-prof-fb"
-                  type="url"
-                  className="community-input"
-                  placeholder="https://facebook.com/..."
-                  value={facebook}
-                  onChange={(e) => setFacebook(e.target.value)}
-                />
-                {socialValidation.fieldErrors.facebook && (
-                  <p className="community-field-error">{socialValidation.fieldErrors.facebook}</p>
-                )}
-              </div>
-              <div>
-                <label htmlFor="comm-prof-yt" className="community-field-label">
-                  YouTube (वैकल्पिक)
-                </label>
-                <input
-                  id="comm-prof-yt"
-                  type="url"
-                  className="community-input"
-                  placeholder="https://youtube.com/@..."
-                  value={youtube}
-                  onChange={(e) => setYoutube(e.target.value)}
-                />
-                {socialValidation.fieldErrors.youtube && (
-                  <p className="community-field-error">{socialValidation.fieldErrors.youtube}</p>
-                )}
-              </div>
-              <div>
-                <label htmlFor="comm-prof-web" className="community-field-label">
-                  Website (वैकल्पिक)
-                </label>
-                <input
-                  id="comm-prof-web"
-                  type="url"
-                  className="community-input"
-                  placeholder="https://yourwebsite.com"
-                  value={website}
-                  onChange={(e) => setWebsite(e.target.value)}
-                />
-                {socialValidation.fieldErrors.website && (
-                  <p className="community-field-error">{socialValidation.fieldErrors.website}</p>
-                )}
-              </div>
-            </div>
+          {/* 6. Smart Social Media Profiles (optional) */}
+          <div
+            className="community-social-grid community-social-section-shell"
+            style={{ borderTop: '1px solid #EAE6F2', paddingTop: '12px' }}
+          >
+            <SmartSocialLinksManager
+              accounts={socialAccounts}
+              onChange={setSocialAccounts}
+              onPendingValidationError={setSocialDraftError}
+            />
           </div>
 
           <div className="community-modal-actions">
