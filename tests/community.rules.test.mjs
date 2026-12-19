@@ -1828,5 +1828,277 @@ test('33. Concurrent Post Creation Race Enforces 30s userRateLimits Cooldown & P
   assert.equal(rejected, 1);
 });
 
+test('34. socialAccounts Public Get, Bounded List (<= 30) & Strict Owner-Only Writes/Deletes', async () => {
+  await seedAdmin('admin_1');
+  await seedUser('uid_a', 'social_a', 'Social A');
+  await seedUser('uid_b', 'social_b', 'Social B');
+
+  const guestDb = testEnv.unauthenticatedContext().firestore();
+  const dbA = testEnv.authenticatedContext('uid_a').firestore();
+  const dbB = testEnv.authenticatedContext('uid_b').firestore();
+  const adminDb = testEnv.authenticatedContext('admin_1').firestore();
+  const noProfDb = testEnv.authenticatedContext('uid_noprof').firestore();
+
+  const validIg = {
+    id: 'sa_instagram_main',
+    platform: 'instagram',
+    username: 'social_a',
+    profileUrl: 'https://www.instagram.com/social_a/',
+    discoveryStatus: 'unavailable',
+    discoveryNote: 'Profile link ready.',
+    isLegacySynced: true,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  };
+
+  // Unprofiled user cannot create socialAccounts entry
+  await assertFails(setDoc(doc(noProfDb, 'users', 'uid_noprof', 'socialAccounts', 'sa_instagram_main'), validIg));
+  // Guest, other user, and admin cannot create
+  await assertFails(setDoc(doc(guestDb, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main'), validIg));
+  await assertFails(setDoc(doc(dbB, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main'), validIg));
+  await assertFails(setDoc(doc(adminDb, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main'), validIg));
+
+  // Owner creates successfully
+  await assertSucceeds(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main'), validIg));
+
+  // Public get & bounded list (<= 30) allowed
+  await assertSucceeds(getDoc(doc(guestDb, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main')));
+  await assertSucceeds(getDocs(query(collection(guestDb, 'users', 'uid_a', 'socialAccounts'), limit(20))));
+  await assertSucceeds(getDocs(query(collection(guestDb, 'users', 'uid_a', 'socialAccounts'), limit(30))));
+
+  // Unbounded list & over-30 list denied
+  await assertFails(getDocs(collection(guestDb, 'users', 'uid_a', 'socialAccounts')));
+  await assertFails(getDocs(query(collection(guestDb, 'users', 'uid_a', 'socialAccounts'), limit(31))));
+
+  // Non-owner, guest, and admin cannot update or delete
+  await assertFails(updateDoc(doc(guestDb, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main'), { username: 'hack', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(dbB, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main'), { username: 'hack', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(adminDb, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main'), { username: 'hack', updatedAt: serverTimestamp() }));
+  await assertFails(deleteDoc(doc(guestDb, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main')));
+  await assertFails(deleteDoc(doc(dbB, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main')));
+  await assertFails(deleteDoc(doc(adminDb, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main')));
+
+  // Owner can update allowed fields & delete
+  await assertSucceeds(
+    updateDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main'), {
+      username: 'social_a_new',
+      profileUrl: 'https://www.instagram.com/social_a_new/',
+      updatedAt: serverTimestamp()
+    })
+  );
+  await assertSucceeds(deleteDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main')));
+});
+
+test('35. socialAccounts Rejects Bad IDs, Extra Fields, Immutable Mutations, Unsafe URLs & Forged Timestamps', async () => {
+  await seedUser('uid_a', 'social_a', 'Social A');
+  const dbA = testEnv.authenticatedContext('uid_a').firestore();
+
+  const base = {
+    id: 'sa_telegram_1',
+    platform: 'telegram',
+    username: 'sainiwalaa_hub',
+    profileUrl: 'https://t.me/sainiwalaa_hub',
+    discoveryStatus: 'unavailable',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  };
+
+  // Bad accountId format / mismatched id
+  await assertFails(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'badid'), { ...base, id: 'badid' }));
+  await assertFails(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { ...base, id: 'sa_telegram_other' }));
+  // Unknown platform, extra field, blank username
+  await assertFails(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { ...base, platform: 'myspace' }));
+  await assertFails(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { ...base, extraHack: true }));
+  await assertFails(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { ...base, username: '   ' }));
+  // Unsafe URLs
+  for (const badUrl of [
+    'http://t.me/sainiwalaa_hub',
+    'javascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    ''
+  ]) {
+    await assertFails(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { ...base, profileUrl: badUrl }));
+  }
+  // Forged timestamps
+  await assertFails(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { ...base, createdAt: 1000 }));
+  await assertFails(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { ...base, updatedAt: 1000 }));
+
+  // Valid create then verify immutability of id, platform & createdAt on update
+  await assertSucceeds(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), base));
+  await assertFails(updateDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { id: 'sa_telegram_2', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { platform: 'x', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { updatedAt: 99999 }));
+});
+
+test('36. socialAccounts Restricts Verified Status & GitHub Avatar Host Allowlist', async () => {
+  await seedUser('uid_a', 'social_a', 'Social A');
+  const dbA = testEnv.authenticatedContext('uid_a').firestore();
+
+  // Valid verified GitHub account with avatars.githubusercontent.com
+  await assertSucceeds(
+    setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_github_octo'), {
+      id: 'sa_github_octo',
+      platform: 'github',
+      username: 'octocat',
+      profileUrl: 'https://github.com/octocat',
+      displayName: 'The Octocat',
+      avatarUrl: 'https://avatars.githubusercontent.com/u/583231?v=4',
+      discoveryStatus: 'verified',
+      discoverySource: 'github-public-api',
+      discoveryNote: 'GitHub Public API handle found.',
+      followersCount: 15000,
+      publicReposCount: 8,
+      isLegacySynced: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    })
+  );
+
+  // Non-GitHub platform spoofing verified status or GitHub metadata denied
+  await assertFails(
+    setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_spoof'), {
+      id: 'sa_instagram_spoof',
+      platform: 'instagram',
+      username: 'spoof',
+      profileUrl: 'https://www.instagram.com/spoof/',
+      discoveryStatus: 'verified',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    })
+  );
+  await assertFails(
+    setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_meta'), {
+      id: 'sa_instagram_meta',
+      platform: 'instagram',
+      username: 'spoof',
+      profileUrl: 'https://www.instagram.com/spoof/',
+      discoveryStatus: 'unavailable',
+      displayName: 'Fake',
+      avatarUrl: 'https://avatars.githubusercontent.com/u/1',
+      followersCount: 100,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    })
+  );
+
+  // GitHub with disallowed avatar hosts or port/scheme denied on both create and update
+  for (const badAvatar of [
+    'https://evil.example.com/avatar.png',
+    'https://avatars.githubusercontent.com.evil.com/u/1',
+    'https://avatars.githubusercontent.com:8443/u/1',
+    'http://avatars.githubusercontent.com/u/1',
+    'javascript:alert(1)'
+  ]) {
+    await assertFails(
+      updateDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_github_octo'), {
+        avatarUrl: badAvatar,
+        updatedAt: serverTimestamp()
+      })
+    );
+  }
+
+  // Non-verified GitHub entry cannot carry followersCount or avatarUrl
+  await assertFails(
+    setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_github_unver'), {
+      id: 'sa_github_unver',
+      platform: 'github',
+      username: 'someone',
+      profileUrl: 'https://github.com/someone',
+      discoveryStatus: 'unavailable',
+      followersCount: 5,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    })
+  );
+});
+
+test('37. socialAccounts Enforces Explicit WhatsApp Phone-Number Consent on Create & Update', async () => {
+  await seedUser('uid_a', 'social_a', 'Social A');
+  const dbA = testEnv.authenticatedContext('uid_a').firestore();
+
+  // Channel link (no phone number) allowed without consent
+  await assertSucceeds(
+    setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_whatsapp_chan'), {
+      id: 'sa_whatsapp_chan',
+      platform: 'whatsapp',
+      username: 'channel/0029VaAbCdEfGh',
+      profileUrl: 'https://whatsapp.com/channel/0029VaAbCdEfGh',
+      discoveryStatus: 'unavailable',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    })
+  );
+
+  // Phone-number WhatsApp URLs WITHOUT whatsappPhoneConsent: true MUST FAIL
+  for (const [idx, waPhoneUrl] of [
+    'https://wa.me/919876543210',
+    'https://wa.me/+919876543210',
+    'https://wa.me/%2B919876543210',
+    'HTTPS://WA.ME/919876543210',
+    'https://api.whatsapp.com/send?phone=919876543210',
+    'https://web.whatsapp.com/send?phone=919876543210'
+  ].entries()) {
+    await assertFails(
+      setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', `sa_wa_noconsent_${idx}`), {
+        id: `sa_wa_noconsent_${idx}`,
+        platform: 'whatsapp',
+        username: 'wa-3210',
+        profileUrl: waPhoneUrl,
+        discoveryStatus: 'unavailable',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      })
+    );
+    await assertFails(
+      setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', `sa_wa_false_${idx}`), {
+        id: `sa_wa_false_${idx}`,
+        platform: 'whatsapp',
+        username: 'wa-3210',
+        profileUrl: waPhoneUrl,
+        discoveryStatus: 'unavailable',
+        whatsappPhoneConsent: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      })
+    );
+  }
+
+  // whatsappPhoneConsent rejected on non-WhatsApp platforms
+  await assertFails(
+    setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_x_consent'), {
+      id: 'sa_x_consent',
+      platform: 'x',
+      username: 'sainiwalaa',
+      profileUrl: 'https://x.com/sainiwalaa',
+      discoveryStatus: 'unavailable',
+      whatsappPhoneConsent: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    })
+  );
+
+  // Consented phone-number WhatsApp URL succeeds & revoking consent while keeping phone URL fails
+  await assertSucceeds(
+    setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_wa_ok'), {
+      id: 'sa_wa_ok',
+      platform: 'whatsapp',
+      username: 'wa-3210',
+      profileUrl: 'https://wa.me/919876543210',
+      discoveryStatus: 'unavailable',
+      whatsappPhoneConsent: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    })
+  );
+  await assertFails(
+    updateDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_wa_ok'), {
+      whatsappPhoneConsent: false,
+      updatedAt: serverTimestamp()
+    })
+  );
+});
+
+
 
 

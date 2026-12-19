@@ -16,10 +16,20 @@ import {
 } from '../../services/communityService';
 import {
   buildLegacySocialLinksFromAccounts,
+  getSocialAccountDedupeKey,
   loadSocialAccounts,
   sanitizeSocialAccountsList,
   saveSocialAccounts
 } from '../../services/socialAccountsService';
+import {
+  createSocialAccountInFirestore,
+  deleteSocialAccountInFirestore,
+  fetchSocialAccountsFromFirestore,
+  mergeSocialAccountsSources,
+  migrateLocalSocialAccountsToFirestore,
+  syncLegacySocialLinksToUserDoc,
+  updateSocialAccountInFirestore
+} from '../../services/socialAccountsFirestore';
 import { isFirebaseStorageConfigured } from '../../services/firebaseClient';
 import {
   normalizeUsername,
@@ -75,6 +85,12 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
       isCurrentOwner: true
     })
   );
+  const [firestoreSocialAccounts, setFirestoreSocialAccounts] = useState<SocialAccountEntry[]>([]);
+  const [firestoreSocialReady, setFirestoreSocialReady] = useState(false);
+  const [firestoreSocialNotice, setFirestoreSocialNotice] = useState<string | null>(null);
+  const [migratingLocal, setMigratingLocal] = useState(false);
+  const [migrationFeedback, setMigrationFeedback] = useState<string | null>(null);
+  const [busySocialAccountId, setBusySocialAccountId] = useState<string | null>(null);
   const [socialDraftError, setSocialDraftError] = useState<string | null>(null);
 
   const [usernameCheckState, setUsernameCheckState] = useState<{
@@ -98,6 +114,177 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
       uploadAbortRef.current?.abort();
     };
   }, []);
+
+  // Load canonical Firestore users/{uid}/socialAccounts for existing profiles (bounded limit <= 30)
+  useEffect(() => {
+    if (isNew || !uid) return;
+    let cancelled = false;
+    (async () => {
+      const res = await fetchSocialAccountsFromFirestore(uid);
+      if (cancelled) return;
+      if (!res.ok) {
+        setFirestoreSocialReady(false);
+        setFirestoreSocialNotice(
+          res.error?.message ||
+            'Firestore सोशल खाते अभी लोड नहीं हो सके — स्थानीय खाते सुरक्षित हैं।'
+        );
+        return;
+      }
+      setFirestoreSocialAccounts(res.accounts);
+      setFirestoreSocialReady(true);
+      setFirestoreSocialNotice(null);
+      const merged = mergeSocialAccountsSources({
+        uid,
+        firestoreAccounts: res.accounts,
+        legacySocialLinks: existingProfile?.socialLinks,
+        isCurrentOwner: true
+      });
+      setSocialAccounts(merged.merged);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [existingProfile?.socialLinks, isNew, uid]);
+
+  const socialMergeInfo = useMemo(
+    () =>
+      mergeSocialAccountsSources({
+        uid,
+        firestoreAccounts: firestoreSocialReady ? firestoreSocialAccounts : existingProfile?.socialAccounts,
+        legacySocialLinks: existingProfile?.socialLinks,
+        isCurrentOwner: true,
+        includeLocalCache: true
+      }),
+    [existingProfile?.socialAccounts, existingProfile?.socialLinks, firestoreSocialAccounts, firestoreSocialReady, uid]
+  );
+
+  const syncedSocialKeys = useMemo(() => {
+    const keys = new Set<string>(socialMergeInfo.syncedKeys);
+    for (const acc of firestoreSocialAccounts) {
+      keys.add(getSocialAccountDedupeKey(acc.platform, acc.profileUrl, acc.username));
+    }
+    return keys;
+  }, [firestoreSocialAccounts, socialMergeInfo.syncedKeys]);
+
+  const pendingMigrationAccounts = useMemo(() => {
+    if (isNew || !firestoreSocialReady) return [];
+    const fsKeys = new Set(
+      firestoreSocialAccounts.map((acc) =>
+        getSocialAccountDedupeKey(acc.platform, acc.profileUrl, acc.username)
+      )
+    );
+    return socialMergeInfo.localOnlyPending.filter(
+      (acc) => !fsKeys.has(getSocialAccountDedupeKey(acc.platform, acc.profileUrl, acc.username))
+    );
+  }, [firestoreSocialAccounts, firestoreSocialReady, isNew, socialMergeInfo.localOnlyPending]);
+
+  const handleConfirmLocalMigration = async () => {
+    if (migratingLocal || isNew || !uid) return;
+    setMigratingLocal(true);
+    setMigrationFeedback(null);
+    setError(null);
+    try {
+      const res = await migrateLocalSocialAccountsToFirestore(uid);
+      setFirestoreSocialAccounts(res.accounts);
+      const merged = mergeSocialAccountsSources({
+        uid,
+        firestoreAccounts: res.accounts,
+        legacySocialLinks: existingProfile?.socialLinks,
+        isCurrentOwner: true
+      });
+      setSocialAccounts(merged.merged);
+      if (res.verified) {
+        setMigrationFeedback(
+          `सफलतापूर्वक ${res.migratedCount} स्थानीय खाते Firestore प्रोफ़ाइल में सेव व सत्यापित किए गए।`
+        );
+      } else {
+        setMigrationFeedback(
+          `${res.migratedCount} खाते सेव हुए, ${res.failed.length} असफल, ${res.skippedOverLimitCount} सीमा से बाहर। स्थानीय बैकअप सुरक्षित रखा गया है।`
+        );
+      }
+    } catch (err) {
+      setMigrationFeedback(
+        err instanceof Error
+          ? `${err.message} स्थानीय बैकअप सुरक्षित रखा गया है।`
+          : 'Migration पूरा नहीं हो सका। स्थानीय बैकअप सुरक्षित रखा गया है।'
+      );
+    } finally {
+      setMigratingLocal(false);
+    }
+  };
+
+  const handleAddSocialAccount = async (entry: SocialAccountEntry): Promise<boolean> => {
+    if (isNew || !firestoreSocialReady) {
+      setSocialAccounts((prev) => [...prev, entry]);
+      return true;
+    }
+    const created = await createSocialAccountInFirestore(uid, entry, {
+      existingAccounts: firestoreSocialAccounts
+    });
+    const nextFs = [...firestoreSocialAccounts, created];
+    setFirestoreSocialAccounts(nextFs);
+    const nextMerged = [...socialAccounts.filter((a) => a.id !== created.id), created];
+    setSocialAccounts(nextMerged);
+    try {
+      await syncLegacySocialLinksToUserDoc(uid, nextMerged);
+    } catch {
+      // Non-fatal: legacy fields also sync on full profile save
+    }
+    return true;
+  };
+
+  const handleUpdateSocialAccount = async (
+    accountId: string,
+    entry: SocialAccountEntry
+  ): Promise<boolean> => {
+    const isInFirestore = firestoreSocialAccounts.some((acc) => acc.id === accountId);
+    if (isNew || !firestoreSocialReady || !isInFirestore) {
+      setSocialAccounts((prev) => prev.map((acc) => (acc.id === accountId ? entry : acc)));
+      return true;
+    }
+    setBusySocialAccountId(accountId);
+    try {
+      const updated = await updateSocialAccountInFirestore(uid, accountId, entry, {
+        existingAccounts: firestoreSocialAccounts
+      });
+      const nextFs = firestoreSocialAccounts.map((acc) => (acc.id === accountId ? updated : acc));
+      setFirestoreSocialAccounts(nextFs);
+      const nextMerged = socialAccounts.map((acc) => (acc.id === accountId ? updated : acc));
+      setSocialAccounts(nextMerged);
+      try {
+        await syncLegacySocialLinksToUserDoc(uid, nextMerged);
+      } catch {
+        // Non-fatal
+      }
+      return true;
+    } finally {
+      setBusySocialAccountId(null);
+    }
+  };
+
+  const handleDeleteSocialAccount = async (accountId: string): Promise<boolean> => {
+    const isInFirestore = firestoreSocialAccounts.some((acc) => acc.id === accountId);
+    if (isNew || !firestoreSocialReady || !isInFirestore) {
+      setSocialAccounts((prev) => prev.filter((acc) => acc.id !== accountId));
+      return true;
+    }
+    setBusySocialAccountId(accountId);
+    try {
+      await deleteSocialAccountInFirestore(uid, accountId);
+      const nextFs = firestoreSocialAccounts.filter((acc) => acc.id !== accountId);
+      setFirestoreSocialAccounts(nextFs);
+      const nextMerged = socialAccounts.filter((acc) => acc.id !== accountId);
+      setSocialAccounts(nextMerged);
+      try {
+        await syncLegacySocialLinksToUserDoc(uid, nextMerged);
+      } catch {
+        // Non-fatal
+      }
+      return true;
+    } finally {
+      setBusySocialAccountId(null);
+    }
+  };
 
   const usernameValidation = useMemo(() => validateUsername(username), [username]);
 
@@ -250,9 +437,20 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
           socialLinks: safeLegacyLinks
         });
         const savedSocial = saveSocialAccounts(uid, socialAccounts);
+        const migratedNow: SocialAccountEntry[] = [];
+        for (const acc of savedSocial.sanitizedAccounts) {
+          try {
+            const fsAcc = await createSocialAccountInFirestore(uid, acc, {
+              existingAccounts: migratedNow
+            });
+            migratedNow.push(fsAcc);
+          } catch {
+            // Keep local backup untouched if any subcollection write fails
+          }
+        }
         onSaved({
           ...created,
-          socialAccounts: savedSocial.sanitizedAccounts
+          socialAccounts: migratedNow.length > 0 ? migratedNow : savedSocial.sanitizedAccounts
         });
       } else {
         const sanitized = await updateMyUserProfile(uid, {
@@ -537,6 +735,44 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
               accounts={socialAccounts}
               onChange={setSocialAccounts}
               onPendingValidationError={setSocialDraftError}
+              syncedKeys={isNew ? undefined : syncedSocialKeys}
+              onAddAccount={isNew ? undefined : handleAddSocialAccount}
+              onUpdateAccount={isNew ? undefined : handleUpdateSocialAccount}
+              onDeleteAccount={isNew ? undefined : handleDeleteSocialAccount}
+              busyAccountId={busySocialAccountId}
+              migrationBanner={
+                <>
+                  {firestoreSocialNotice && (
+                    <div className="community-social-hint-box is-warning" role="status">
+                      <span>{firestoreSocialNotice}</span>
+                    </div>
+                  )}
+                  {pendingMigrationAccounts.length > 0 && (
+                    <div className="community-social-hint-box is-info" role="region" aria-label="Migrate local social accounts">
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
+                        <span>
+                          इस डिवाइस पर {pendingMigrationAccounts.length} स्थानीय सोशल खाते मिले जो अभी सार्वजनिक Firestore प्रोफ़ाइल में सेव नहीं हैं। आपकी पुष्टि के बिना इन्हें बदला या हटाया नहीं जाएगा।
+                        </span>
+                        <div>
+                          <button
+                            type="button"
+                            disabled={migratingLocal}
+                            onClick={() => void handleConfirmLocalMigration()}
+                            className="community-secondary-btn"
+                          >
+                            {migratingLocal ? 'Migration जारी...' : `Firestore में Migrate करें (${pendingMigrationAccounts.length})`}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  {migrationFeedback && (
+                    <div className="community-social-hint-box is-info" role="status">
+                      <span>{migrationFeedback}</span>
+                    </div>
+                  )}
+                </>
+              }
             />
           </div>
 

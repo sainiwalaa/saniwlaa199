@@ -232,6 +232,238 @@ service cloud.firestore {
         && validSocialLinks(request.resource.data.get('socialLinks', {}));
 
       allow delete: if false;
+
+      // -----------------------------------------------------------------------
+      // users/{uid}/socialAccounts/{accountId}
+      // Owner-managed extended social media profile links (additive subcollection).
+      // Public get and bounded list (<= 30); zero-trust URL, avatar, status,
+      // WhatsApp phone-consent, and serverTimestamp validation.
+      // -----------------------------------------------------------------------
+      match /socialAccounts/{accountId} {
+        allow get: if true;
+        allow list: if request.query.limit != null && request.query.limit <= 30;
+
+        allow create: if isOwner(uid)
+          && exists(/databases/$(database)/documents/users/$(uid))
+          && accountId.matches('^sa_[a-zA-Z0-9_-]{3,80}$')
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'platform',
+            'username',
+            'profileUrl',
+            'displayName',
+            'avatarUrl',
+            'discoveryStatus',
+            'discoverySource',
+            'discoveryNote',
+            'followersCount',
+            'publicReposCount',
+            'whatsappPhoneConsent',
+            'isLegacySynced',
+            'createdAt',
+            'updatedAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'id',
+            'platform',
+            'username',
+            'profileUrl',
+            'discoveryStatus',
+            'createdAt',
+            'updatedAt'
+          ])
+          && request.resource.data.id == accountId
+          && request.resource.data.platform in [
+            'instagram',
+            'facebook',
+            'youtube',
+            'x',
+            'telegram',
+            'whatsapp',
+            'linkedin',
+            'pinterest',
+            'github',
+            'snapchat',
+            'threads',
+            'website'
+          ]
+          && validText(request.resource.data.username, 1, 100)
+          && validHttpsUrl(request.resource.data.profileUrl, 300)
+          && request.resource.data.discoveryStatus in [
+            'format-valid',
+            'url-generated',
+            'verified',
+            'not-found',
+            'rate-limited',
+            'unavailable'
+          ]
+          && (
+            request.resource.data.discoveryStatus != 'verified'
+            || request.resource.data.platform == 'github'
+          )
+          && validOptionalText(request.resource.data.get('displayName', ''), 80)
+          && (
+            request.resource.data.get('displayName', '') == ''
+            || (request.resource.data.platform == 'github' && request.resource.data.discoveryStatus == 'verified')
+          )
+          && (
+            request.resource.data.get('avatarUrl', '') == ''
+            || (
+              request.resource.data.platform == 'github'
+              && request.resource.data.discoveryStatus == 'verified'
+              && request.resource.data.avatarUrl is string
+              && request.resource.data.avatarUrl.size() <= 400
+              && request.resource.data.avatarUrl.matches('^https://avatars\\.githubusercontent\\.com/[a-zA-Z0-9._~/%?&=+-]*$')
+            )
+          )
+          && validOptionalText(request.resource.data.get('discoverySource', ''), 40)
+          && (
+            request.resource.data.get('discoverySource', '') == ''
+            || (request.resource.data.platform == 'github' && request.resource.data.discoveryStatus == 'verified')
+          )
+          && validOptionalText(request.resource.data.get('discoveryNote', ''), 220)
+          && (
+            !('followersCount' in request.resource.data)
+            || (
+              request.resource.data.platform == 'github'
+              && request.resource.data.discoveryStatus == 'verified'
+              && request.resource.data.followersCount is int
+              && request.resource.data.followersCount >= 0
+              && request.resource.data.followersCount <= 100000000
+            )
+          )
+          && (
+            !('publicReposCount' in request.resource.data)
+            || (
+              request.resource.data.platform == 'github'
+              && request.resource.data.discoveryStatus == 'verified'
+              && request.resource.data.publicReposCount is int
+              && request.resource.data.publicReposCount >= 0
+              && request.resource.data.publicReposCount <= 1000000
+            )
+          )
+          && (
+            !('whatsappPhoneConsent' in request.resource.data)
+            || (
+              request.resource.data.platform == 'whatsapp'
+              && request.resource.data.whatsappPhoneConsent is bool
+            )
+          )
+          && (
+            request.resource.data.platform != 'whatsapp'
+            || !(
+              request.resource.data.profileUrl.matches('(?i)^https://(www\\.)?wa\\.me/(\\+|%2[bB])?[0-9].*$')
+              || request.resource.data.profileUrl.matches('(?i)^https://(www\\.|api\\.|web\\.)?whatsapp\\.com/.*[?&]phone=.*$')
+            )
+            || request.resource.data.get('whatsappPhoneConsent', false) == true
+          )
+          && (
+            !('isLegacySynced' in request.resource.data)
+            || request.resource.data.isLegacySynced is bool
+          )
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+
+        allow update: if isOwner(uid)
+          && exists(/databases/$(database)/documents/users/$(uid))
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'platform',
+            'username',
+            'profileUrl',
+            'displayName',
+            'avatarUrl',
+            'discoveryStatus',
+            'discoverySource',
+            'discoveryNote',
+            'followersCount',
+            'publicReposCount',
+            'whatsappPhoneConsent',
+            'isLegacySynced',
+            'createdAt',
+            'updatedAt'
+          ])
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.platform == resource.data.platform
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && validText(request.resource.data.username, 1, 100)
+          && validHttpsUrl(request.resource.data.profileUrl, 300)
+          && request.resource.data.discoveryStatus in [
+            'format-valid',
+            'url-generated',
+            'verified',
+            'not-found',
+            'rate-limited',
+            'unavailable'
+          ]
+          && (
+            request.resource.data.discoveryStatus != 'verified'
+            || request.resource.data.platform == 'github'
+          )
+          && validOptionalText(request.resource.data.get('displayName', ''), 80)
+          && (
+            request.resource.data.get('displayName', '') == ''
+            || (request.resource.data.platform == 'github' && request.resource.data.discoveryStatus == 'verified')
+          )
+          && (
+            request.resource.data.get('avatarUrl', '') == ''
+            || (
+              request.resource.data.platform == 'github'
+              && request.resource.data.discoveryStatus == 'verified'
+              && request.resource.data.avatarUrl is string
+              && request.resource.data.avatarUrl.size() <= 400
+              && request.resource.data.avatarUrl.matches('^https://avatars\\.githubusercontent\\.com/[a-zA-Z0-9._~/%?&=+-]*$')
+            )
+          )
+          && validOptionalText(request.resource.data.get('discoverySource', ''), 40)
+          && (
+            request.resource.data.get('discoverySource', '') == ''
+            || (request.resource.data.platform == 'github' && request.resource.data.discoveryStatus == 'verified')
+          )
+          && validOptionalText(request.resource.data.get('discoveryNote', ''), 220)
+          && (
+            !('followersCount' in request.resource.data)
+            || (
+              request.resource.data.platform == 'github'
+              && request.resource.data.discoveryStatus == 'verified'
+              && request.resource.data.followersCount is int
+              && request.resource.data.followersCount >= 0
+              && request.resource.data.followersCount <= 100000000
+            )
+          )
+          && (
+            !('publicReposCount' in request.resource.data)
+            || (
+              request.resource.data.platform == 'github'
+              && request.resource.data.discoveryStatus == 'verified'
+              && request.resource.data.publicReposCount is int
+              && request.resource.data.publicReposCount >= 0
+              && request.resource.data.publicReposCount <= 1000000
+            )
+          )
+          && (
+            !('whatsappPhoneConsent' in request.resource.data)
+            || (
+              request.resource.data.platform == 'whatsapp'
+              && request.resource.data.whatsappPhoneConsent is bool
+            )
+          )
+          && (
+            request.resource.data.platform != 'whatsapp'
+            || !(
+              request.resource.data.profileUrl.matches('(?i)^https://(www\\.)?wa\\.me/(\\+|%2[bB])?[0-9].*$')
+              || request.resource.data.profileUrl.matches('(?i)^https://(www\\.|api\\.|web\\.)?whatsapp\\.com/.*[?&]phone=.*$')
+            )
+            || request.resource.data.get('whatsappPhoneConsent', false) == true
+          )
+          && (
+            !('isLegacySynced' in request.resource.data)
+            || request.resource.data.isLegacySynced is bool
+          );
+
+        allow delete: if isOwner(uid);
+      }
     }
 
     // -------------------------------------------------------------------------

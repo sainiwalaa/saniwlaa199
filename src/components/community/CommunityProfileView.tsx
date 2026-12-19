@@ -22,9 +22,12 @@ import {
   getSocialAccountDedupeKey,
   isAllowedGitHubAvatarUrl,
   isWhatsAppPhoneUrl,
-  loadSocialAccounts,
   maskWhatsAppDisplayLabel
 } from '../../services/socialAccountsService';
+import {
+  fetchSocialAccountsFromFirestore,
+  mergeSocialAccountsSources
+} from '../../services/socialAccountsFirestore';
 import { SITE_ORIGIN } from '../../utils/urlUtils';
 import { CommunityAvatar } from './CommunityAvatar';
 import { CommunityPostCard } from './CommunityPostCard';
@@ -79,6 +82,9 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
   const [followAuthNotice, setFollowAuthNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [brokenSocialAvatars, setBrokenSocialAvatars] = useState<Record<string, boolean>>({});
+  const [firestoreSocialAccounts, setFirestoreSocialAccounts] = useState<
+    CommunityUserProfile['socialAccounts']
+  >([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -100,13 +106,15 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
           setLoading(false);
           return;
         }
-        const [authorPosts, fStats] = await Promise.all([
+        const [authorPosts, fStats, socialRes] = await Promise.all([
           fetchApprovedPostsByAuthor(loadedProfile.uid, 20),
-          fetchUserFollowStats(loadedProfile.uid, currentUid)
+          fetchUserFollowStats(loadedProfile.uid, currentUid),
+          fetchSocialAccountsFromFirestore(loadedProfile.uid)
         ]);
         if (cancelled) return;
         setPosts(authorPosts);
         setFollowStats(fStats);
+        setFirestoreSocialAccounts(socialRes.ok ? socialRes.accounts : []);
         onProfileLoadedForSeo(loadedProfile, authorPosts.length, false);
 
         const statsBatch = await fetchPostStatsBatch(authorPosts, currentUid);
@@ -234,37 +242,38 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
   const isOwnProfile = Boolean(currentUid && profile && currentUid === profile.uid);
   const showFollowSignInState = !currentUid || Boolean(followStats.requiresAuth);
 
-  const visibleSocialAccounts = useMemo(() => {
-    if (!profile) return [];
-    return loadSocialAccounts(
-      profile.uid,
-      profile.socialLinks,
-      profile.socialAccounts,
-      { isCurrentOwner: isOwnProfile }
-    );
-  }, [isOwnProfile, profile, refreshNonce]);
-
-  const firestoreSocialKeys = useMemo(() => {
-    const keys = new Set<string>();
-    if (!profile?.socialAccounts) return keys;
-    for (const acc of profile.socialAccounts) {
-      keys.add(getSocialAccountDedupeKey(acc.platform, acc.profileUrl, acc.username));
+  const socialMerge = useMemo(() => {
+    if (!profile) {
+      return { merged: [], syncedKeys: new Set<string>(), localOnlyPending: [] };
     }
-    return keys;
-  }, [profile]);
+    const combinedFirestore = [
+      ...(Array.isArray(firestoreSocialAccounts) ? firestoreSocialAccounts : []),
+      ...(Array.isArray(profile.socialAccounts) ? profile.socialAccounts : [])
+    ];
+    return mergeSocialAccountsSources({
+      uid: profile.uid,
+      firestoreAccounts: combinedFirestore,
+      legacySocialLinks: profile.socialLinks,
+      isCurrentOwner: isOwnProfile
+    });
+  }, [firestoreSocialAccounts, isOwnProfile, profile, refreshNonce]);
+
+  const visibleSocialAccounts = socialMerge.merged;
 
   const localOnlySocialIds = useMemo(() => {
     if (!isOwnProfile) return new Set<string>();
-    const ids = getLocalOnlySocialAccountIds(visibleSocialAccounts);
-    if (firestoreSocialKeys.size > 0) {
-      for (const acc of visibleSocialAccounts) {
-        if (firestoreSocialKeys.has(getSocialAccountDedupeKey(acc.platform, acc.profileUrl, acc.username))) {
-          ids.delete(acc.id);
-        }
+    const ids = new Set<string>();
+    for (const acc of visibleSocialAccounts) {
+      const key = getSocialAccountDedupeKey(acc.platform, acc.profileUrl, acc.username);
+      if (!socialMerge.syncedKeys.has(key)) {
+        ids.add(acc.id);
       }
     }
+    if (ids.size === 0 && (!firestoreSocialAccounts || firestoreSocialAccounts.length === 0) && !profile?.socialAccounts?.length) {
+      return getLocalOnlySocialAccountIds(visibleSocialAccounts);
+    }
     return ids;
-  }, [firestoreSocialKeys, isOwnProfile, visibleSocialAccounts]);
+  }, [firestoreSocialAccounts, isOwnProfile, profile?.socialAccounts?.length, socialMerge.syncedKeys, visibleSocialAccounts]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

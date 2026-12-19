@@ -34,6 +34,12 @@ interface SmartSocialLinksManagerProps {
   accounts: SocialAccountEntry[];
   onChange: (nextAccounts: SocialAccountEntry[]) => void;
   onPendingValidationError?: (message: string | null) => void;
+  syncedKeys?: Set<string>;
+  migrationBanner?: React.ReactNode;
+  onAddAccount?: (entry: SocialAccountEntry) => Promise<boolean>;
+  onUpdateAccount?: (accountId: string, entry: SocialAccountEntry) => Promise<boolean>;
+  onDeleteAccount?: (accountId: string) => Promise<boolean>;
+  busyAccountId?: string | null;
 }
 
 function getStatusBadgeMeta(status: SocialDiscoveryStatus): {
@@ -64,13 +70,20 @@ function getStatusBadgeMeta(status: SocialDiscoveryStatus): {
 export const SmartSocialLinksManager: React.FC<SmartSocialLinksManagerProps> = ({
   accounts,
   onChange,
-  onPendingValidationError
+  onPendingValidationError,
+  syncedKeys,
+  migrationBanner,
+  onAddAccount,
+  onUpdateAccount,
+  onDeleteAccount,
+  busyAccountId
 }) => {
   const [rawInput, setRawInput] = useState('');
   const [manualPlatform, setManualPlatform] = useState<SocialPlatformId | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [whatsappConsent, setWhatsappConsent] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
   const [brokenAvatarUrls, setBrokenAvatarUrls] = useState<Record<string, boolean>>({});
 
   const [discoveryState, setDiscoveryState] = useState<{
@@ -109,14 +122,23 @@ export const SmartSocialLinksManager: React.FC<SmartSocialLinksManagerProps> = (
     );
   }, [accounts, activeUrl, activeUsername, editingId, effectivePlatform]);
 
-  const localOnlyIds = useMemo(
-    () => getLocalOnlySocialAccountIds(accounts),
-    [accounts]
-  );
+  const localOnlyIds = useMemo(() => {
+    if (syncedKeys) {
+      const unsynced = new Set<string>();
+      for (const acc of accounts) {
+        const key = getSocialAccountDedupeKey(acc.platform, acc.profileUrl, acc.username);
+        if (!syncedKeys.has(key)) {
+          unsynced.add(acc.id);
+        }
+      }
+      return unsynced;
+    }
+    return getLocalOnlySocialAccountIds(accounts);
+  }, [accounts, syncedKeys]);
 
   const extendedPendingRules = useMemo(
-    () => isExtendedAccountOutsideLegacy(accounts),
-    [accounts]
+    () => (syncedKeys ? localOnlyIds.size > 0 : isExtendedAccountOutsideLegacy(accounts)),
+    [accounts, localOnlyIds.size, syncedKeys]
   );
 
   const requiresWhatsAppConsent =
@@ -248,8 +270,9 @@ export const SmartSocialLinksManager: React.FC<SmartSocialLinksManagerProps> = (
     setDiscoveryState({ key: '', loading: false, status: 'idle' });
   };
 
-  const handleAddOrUpdate = () => {
+  const handleAddOrUpdate = async () => {
     setActionError(null);
+    if (savingDraft) return;
 
     if (!editingId && accounts.length >= MAX_SOCIAL_ACCOUNTS) {
       setActionError(`अधिकतम ${MAX_SOCIAL_ACCOUNTS} सोशल अकाउंट ही जोड़े जा सकते हैं।`);
@@ -273,6 +296,12 @@ export const SmartSocialLinksManager: React.FC<SmartSocialLinksManagerProps> = (
     }
     if (isDuplicate) {
       setActionError('यह सोशल अकाउंट पहले से जोड़ा जा चुका है।');
+      return;
+    }
+
+    const editingOriginal = editingId ? accounts.find(a => a.id === editingId) : undefined;
+    if (editingOriginal && editingOriginal.platform !== effectivePlatform) {
+      setActionError('मौजूदा अकाउंट का प्लेटफॉर्म बदला नहीं जा सकता। नया अकाउंट जोड़ने के लिए पहले इसे हटाएं।');
       return;
     }
 
@@ -306,6 +335,32 @@ export const SmartSocialLinksManager: React.FC<SmartSocialLinksManagerProps> = (
       updatedAt: Date.now()
     };
 
+    if (editingId && onUpdateAccount) {
+      setSavingDraft(true);
+      try {
+        const ok = await onUpdateAccount(editingId, entry);
+        if (ok) resetDraft();
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : 'अकाउंट अपडेट नहीं हो सका।');
+      } finally {
+        setSavingDraft(false);
+      }
+      return;
+    }
+
+    if (!editingId && onAddAccount) {
+      setSavingDraft(true);
+      try {
+        const ok = await onAddAccount(entry);
+        if (ok) resetDraft();
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : 'अकाउंट सेव नहीं हो सका।');
+      } finally {
+        setSavingDraft(false);
+      }
+      return;
+    }
+
     if (editingId) {
       onChange(accounts.map(acc => (acc.id === editingId ? entry : acc)));
     } else {
@@ -334,7 +389,17 @@ export const SmartSocialLinksManager: React.FC<SmartSocialLinksManagerProps> = (
     inputRef.current?.focus();
   };
 
-  const handleRemove = (id: string) => {
+  const handleRemove = async (id: string) => {
+    setActionError(null);
+    if (onDeleteAccount) {
+      try {
+        const ok = await onDeleteAccount(id);
+        if (ok && editingId === id) resetDraft();
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : 'अकाउंट हटाया नहीं जा सका।');
+      }
+      return;
+    }
     if (editingId === id) resetDraft();
     onChange(accounts.filter(acc => acc.id !== id));
   };
@@ -368,6 +433,8 @@ export const SmartSocialLinksManager: React.FC<SmartSocialLinksManagerProps> = (
         </div>
       </div>
 
+      {migrationBanner}
+
       {/* Universal Smart Input */}
       <div className="community-social-universal-row">
         <div className="community-social-input-wrap">
@@ -390,7 +457,7 @@ export const SmartSocialLinksManager: React.FC<SmartSocialLinksManagerProps> = (
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
-                handleAddOrUpdate();
+                void handleAddOrUpdate();
               }
             }}
           />
@@ -425,8 +492,10 @@ export const SmartSocialLinksManager: React.FC<SmartSocialLinksManagerProps> = (
             <button
               key={pid}
               type="button"
+              disabled={Boolean(editingId && !isSelected)}
               aria-pressed={isSelected}
               onClick={() => {
+                if (editingId) return;
                 setManualPlatform(isSelected ? null : pid);
                 setActionError(null);
               }}
@@ -613,12 +682,18 @@ export const SmartSocialLinksManager: React.FC<SmartSocialLinksManagerProps> = (
             )}
             <button
               type="button"
-              disabled={isDuplicate}
-              onClick={handleAddOrUpdate}
+              disabled={isDuplicate || savingDraft}
+              onClick={() => void handleAddOrUpdate()}
               className="community-primary-btn"
             >
-              <Plus size={15} />
-              <span>{editingId ? 'Save Account Update' : 'Add Social Account'}</span>
+              {savingDraft ? <Loader2 size={15} className="comm-spin" /> : <Plus size={15} />}
+              <span>
+                {savingDraft
+                  ? 'सेव हो रहा है...'
+                  : editingId
+                    ? 'Save Account Update'
+                    : 'Add Social Account'}
+              </span>
             </button>
             {editingId && (
               <button type="button" onClick={resetDraft} className="community-secondary-btn">
@@ -718,6 +793,7 @@ export const SmartSocialLinksManager: React.FC<SmartSocialLinksManagerProps> = (
                 <div className="community-social-saved-actions">
                   <button
                     type="button"
+                    disabled={busyAccountId === acc.id}
                     onClick={() => handleEdit(acc)}
                     aria-label={`Edit ${meta.label} ${acc.username}`}
                     className="community-social-action-btn"
@@ -727,11 +803,12 @@ export const SmartSocialLinksManager: React.FC<SmartSocialLinksManagerProps> = (
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleRemove(acc.id)}
+                    disabled={busyAccountId === acc.id}
+                    onClick={() => void handleRemove(acc.id)}
                     aria-label={`Remove ${meta.label} ${acc.username}`}
                     className="community-social-action-btn is-danger"
                   >
-                    <Trash2 size={14} />
+                    {busyAccountId === acc.id ? <Loader2 size={14} className="comm-spin" /> : <Trash2 size={14} />}
                     <span>Remove</span>
                   </button>
                 </div>
@@ -745,7 +822,7 @@ export const SmartSocialLinksManager: React.FC<SmartSocialLinksManagerProps> = (
         <div className="community-social-hint-box is-info" role="note">
           <Info size={15} />
           <span>
-            Instagram, Facebook, YouTube और Website का मुख्य लिंक Firestore प्रोफ़ाइल में सभी को दिखाई देगा। अतिरिक्त प्लेटफॉर्म/मल्टी-अकाउंट एंट्री अभी इस डिवाइस पर सहेजी गई हैं — सभी विज़िटर्स को सार्वजनिक रूप से दिखाने के लिए Firestore Rules अपडेट की अनुमति आवश्यक है।
+            Instagram, Facebook, YouTube और Website का मुख्य लिंक Firestore प्रोफ़ाइल में भी सिंक रहेगा। "Local only — not yet public" लेबल वाली एंट्री अभी केवल इस डिवाइस पर हैं — इन्हें सभी विज़िटर्स को सार्वजनिक रूप से दिखाने के लिए ऊपर दिए गए Migrate बटन से Firestore में सहेजें।
           </span>
         </div>
       )}

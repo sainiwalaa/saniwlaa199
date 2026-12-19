@@ -67,6 +67,7 @@ export interface SocialAccountEntry {
   publicReposCount?: number;
   whatsappPhoneConsent?: boolean;
   isLegacySynced?: boolean;
+  createdAt?: number;
   updatedAt: number;
 }
 
