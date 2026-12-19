@@ -19,6 +19,7 @@ import {
   limit,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -1828,6 +1829,47 @@ test('33. Concurrent Post Creation Race Enforces 30s userRateLimits Cooldown & P
   assert.equal(rejected, 1);
 });
 
+async function createSocialAtomicForTest(db, uid, accountId, data) {
+  const accountRef = doc(db, 'users', uid, 'socialAccounts', accountId);
+  const quotaRef = doc(db, 'users', uid, 'meta', 'socialQuota');
+  return runTransaction(db, async (tx) => {
+    const quotaSnap = await tx.get(quotaRef);
+    const nextCount = quotaSnap.exists() ? quotaSnap.data().count + 1 : 1;
+    tx.set(accountRef, data);
+    if (quotaSnap.exists()) {
+      tx.update(quotaRef, {
+        count: nextCount,
+        lastOp: 'create',
+        lastAccountId: accountId,
+        updatedAt: serverTimestamp()
+      });
+    } else {
+      tx.set(quotaRef, {
+        count: 1,
+        lastOp: 'create',
+        lastAccountId: accountId,
+        updatedAt: serverTimestamp()
+      });
+    }
+  });
+}
+
+async function deleteSocialAtomicForTest(db, uid, accountId) {
+  const accountRef = doc(db, 'users', uid, 'socialAccounts', accountId);
+  const quotaRef = doc(db, 'users', uid, 'meta', 'socialQuota');
+  return runTransaction(db, async (tx) => {
+    const quotaSnap = await tx.get(quotaRef);
+    const nextCount = quotaSnap.exists() ? quotaSnap.data().count - 1 : -1;
+    tx.delete(accountRef);
+    tx.update(quotaRef, {
+      count: nextCount,
+      lastOp: 'delete',
+      lastAccountId: accountId,
+      updatedAt: serverTimestamp()
+    });
+  });
+}
+
 test('34. socialAccounts Public Get, Bounded List (<= 30) & Strict Owner-Only Writes/Deletes', async () => {
   await seedAdmin('admin_1');
   await seedUser('uid_a', 'social_a', 'Social A');
@@ -1851,20 +1893,31 @@ test('34. socialAccounts Public Get, Bounded List (<= 30) & Strict Owner-Only Wr
     updatedAt: serverTimestamp()
   };
 
-  // Unprofiled user cannot create socialAccounts entry
-  await assertFails(setDoc(doc(noProfDb, 'users', 'uid_noprof', 'socialAccounts', 'sa_instagram_main'), validIg));
+  // Unprofiled user cannot create socialAccounts entry (with or without quota)
+  await assertFails(createSocialAtomicForTest(noProfDb, 'uid_noprof', 'sa_instagram_main', validIg));
   // Guest, other user, and admin cannot create
-  await assertFails(setDoc(doc(guestDb, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main'), validIg));
-  await assertFails(setDoc(doc(dbB, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main'), validIg));
-  await assertFails(setDoc(doc(adminDb, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main'), validIg));
+  await assertFails(createSocialAtomicForTest(guestDb, 'uid_a', 'sa_instagram_main', validIg));
+  await assertFails(createSocialAtomicForTest(dbB, 'uid_a', 'sa_instagram_main', validIg));
+  await assertFails(createSocialAtomicForTest(adminDb, 'uid_a', 'sa_instagram_main', validIg));
 
-  // Owner creates successfully
-  await assertSucceeds(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main'), validIg));
+  // Standalone create without quota counter fails
+  await assertFails(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main'), validIg));
 
-  // Public get & bounded list (<= 30) allowed
+  // Owner creates first account + quota counter atomically
+  await assertSucceeds(createSocialAtomicForTest(dbA, 'uid_a', 'sa_instagram_main', validIg));
+  const quotaAfterFirst = await assertSucceeds(getDoc(doc(dbA, 'users', 'uid_a', 'meta', 'socialQuota')));
+  assert.equal(quotaAfterFirst.data()?.count, 1);
+  assert.equal(quotaAfterFirst.data()?.lastOp, 'create');
+  assert.equal(quotaAfterFirst.data()?.lastAccountId, 'sa_instagram_main');
+
+  // Public get & bounded list (<= 30) allowed on socialAccounts, while meta/socialQuota is owner-only
   await assertSucceeds(getDoc(doc(guestDb, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main')));
   await assertSucceeds(getDocs(query(collection(guestDb, 'users', 'uid_a', 'socialAccounts'), limit(20))));
   await assertSucceeds(getDocs(query(collection(guestDb, 'users', 'uid_a', 'socialAccounts'), limit(30))));
+  await assertFails(getDoc(doc(guestDb, 'users', 'uid_a', 'meta', 'socialQuota')));
+  await assertFails(getDoc(doc(dbB, 'users', 'uid_a', 'meta', 'socialQuota')));
+  await assertFails(getDoc(doc(adminDb, 'users', 'uid_a', 'meta', 'socialQuota')));
+  await assertFails(getDocs(collection(dbA, 'users', 'uid_a', 'meta')));
 
   // Unbounded list & over-30 list denied
   await assertFails(getDocs(collection(guestDb, 'users', 'uid_a', 'socialAccounts')));
@@ -1874,11 +1927,14 @@ test('34. socialAccounts Public Get, Bounded List (<= 30) & Strict Owner-Only Wr
   await assertFails(updateDoc(doc(guestDb, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main'), { username: 'hack', updatedAt: serverTimestamp() }));
   await assertFails(updateDoc(doc(dbB, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main'), { username: 'hack', updatedAt: serverTimestamp() }));
   await assertFails(updateDoc(doc(adminDb, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main'), { username: 'hack', updatedAt: serverTimestamp() }));
-  await assertFails(deleteDoc(doc(guestDb, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main')));
-  await assertFails(deleteDoc(doc(dbB, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main')));
-  await assertFails(deleteDoc(doc(adminDb, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main')));
+  await assertFails(deleteSocialAtomicForTest(guestDb, 'uid_a', 'sa_instagram_main'));
+  await assertFails(deleteSocialAtomicForTest(dbB, 'uid_a', 'sa_instagram_main'));
+  await assertFails(deleteSocialAtomicForTest(adminDb, 'uid_a', 'sa_instagram_main'));
 
-  // Owner can update allowed fields & delete
+  // Standalone delete without quota decrement MUST FAIL
+  await assertFails(deleteDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main')));
+
+  // Owner can update allowed fields without touching quota, and delete atomically with quota decrement
   await assertSucceeds(
     updateDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main'), {
       username: 'social_a_new',
@@ -1886,7 +1942,11 @@ test('34. socialAccounts Public Get, Bounded List (<= 30) & Strict Owner-Only Wr
       updatedAt: serverTimestamp()
     })
   );
-  await assertSucceeds(deleteDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_main')));
+  await assertSucceeds(deleteSocialAtomicForTest(dbA, 'uid_a', 'sa_instagram_main'));
+  const quotaAfterDelete = await assertSucceeds(getDoc(doc(dbA, 'users', 'uid_a', 'meta', 'socialQuota')));
+  assert.equal(quotaAfterDelete.data()?.count, 0);
+  assert.equal(quotaAfterDelete.data()?.lastOp, 'delete');
+  assert.equal(quotaAfterDelete.data()?.lastAccountId, 'sa_instagram_main');
 });
 
 test('35. socialAccounts Rejects Bad IDs, Extra Fields, Immutable Mutations, Unsafe URLs & Forged Timestamps', async () => {
@@ -1904,12 +1964,12 @@ test('35. socialAccounts Rejects Bad IDs, Extra Fields, Immutable Mutations, Uns
   };
 
   // Bad accountId format / mismatched id
-  await assertFails(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'badid'), { ...base, id: 'badid' }));
-  await assertFails(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { ...base, id: 'sa_telegram_other' }));
+  await assertFails(createSocialAtomicForTest(dbA, 'uid_a', 'badid', { ...base, id: 'badid' }));
+  await assertFails(createSocialAtomicForTest(dbA, 'uid_a', 'sa_telegram_1', { ...base, id: 'sa_telegram_other' }));
   // Unknown platform, extra field, blank username
-  await assertFails(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { ...base, platform: 'myspace' }));
-  await assertFails(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { ...base, extraHack: true }));
-  await assertFails(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { ...base, username: '   ' }));
+  await assertFails(createSocialAtomicForTest(dbA, 'uid_a', 'sa_telegram_1', { ...base, platform: 'myspace' }));
+  await assertFails(createSocialAtomicForTest(dbA, 'uid_a', 'sa_telegram_1', { ...base, extraHack: true }));
+  await assertFails(createSocialAtomicForTest(dbA, 'uid_a', 'sa_telegram_1', { ...base, username: '   ' }));
   // Unsafe URLs
   for (const badUrl of [
     'http://t.me/sainiwalaa_hub',
@@ -1917,14 +1977,14 @@ test('35. socialAccounts Rejects Bad IDs, Extra Fields, Immutable Mutations, Uns
     'data:text/html,<script>alert(1)</script>',
     ''
   ]) {
-    await assertFails(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { ...base, profileUrl: badUrl }));
+    await assertFails(createSocialAtomicForTest(dbA, 'uid_a', 'sa_telegram_1', { ...base, profileUrl: badUrl }));
   }
   // Forged timestamps
-  await assertFails(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { ...base, createdAt: 1000 }));
-  await assertFails(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { ...base, updatedAt: 1000 }));
+  await assertFails(createSocialAtomicForTest(dbA, 'uid_a', 'sa_telegram_1', { ...base, createdAt: 1000 }));
+  await assertFails(createSocialAtomicForTest(dbA, 'uid_a', 'sa_telegram_1', { ...base, updatedAt: 1000 }));
 
   // Valid create then verify immutability of id, platform & createdAt on update
-  await assertSucceeds(setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), base));
+  await assertSucceeds(createSocialAtomicForTest(dbA, 'uid_a', 'sa_telegram_1', base));
   await assertFails(updateDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { id: 'sa_telegram_2', updatedAt: serverTimestamp() }));
   await assertFails(updateDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { platform: 'x', updatedAt: serverTimestamp() }));
   await assertFails(updateDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_telegram_1'), { createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
@@ -1937,7 +1997,7 @@ test('36. socialAccounts Restricts Verified Status & GitHub Avatar Host Allowlis
 
   // Valid verified GitHub account with avatars.githubusercontent.com
   await assertSucceeds(
-    setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_github_octo'), {
+    createSocialAtomicForTest(dbA, 'uid_a', 'sa_github_octo', {
       id: 'sa_github_octo',
       platform: 'github',
       username: 'octocat',
@@ -1957,7 +2017,7 @@ test('36. socialAccounts Restricts Verified Status & GitHub Avatar Host Allowlis
 
   // Non-GitHub platform spoofing verified status or GitHub metadata denied
   await assertFails(
-    setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_spoof'), {
+    createSocialAtomicForTest(dbA, 'uid_a', 'sa_instagram_spoof', {
       id: 'sa_instagram_spoof',
       platform: 'instagram',
       username: 'spoof',
@@ -1968,7 +2028,7 @@ test('36. socialAccounts Restricts Verified Status & GitHub Avatar Host Allowlis
     })
   );
   await assertFails(
-    setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_instagram_meta'), {
+    createSocialAtomicForTest(dbA, 'uid_a', 'sa_instagram_meta', {
       id: 'sa_instagram_meta',
       platform: 'instagram',
       username: 'spoof',
@@ -2000,7 +2060,7 @@ test('36. socialAccounts Restricts Verified Status & GitHub Avatar Host Allowlis
 
   // Non-verified GitHub entry cannot carry followersCount or avatarUrl
   await assertFails(
-    setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_github_unver'), {
+    createSocialAtomicForTest(dbA, 'uid_a', 'sa_github_unver', {
       id: 'sa_github_unver',
       platform: 'github',
       username: 'someone',
@@ -2019,7 +2079,7 @@ test('37. socialAccounts Enforces Explicit WhatsApp Phone-Number Consent on Crea
 
   // Channel link (no phone number) allowed without consent
   await assertSucceeds(
-    setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_whatsapp_chan'), {
+    createSocialAtomicForTest(dbA, 'uid_a', 'sa_whatsapp_chan', {
       id: 'sa_whatsapp_chan',
       platform: 'whatsapp',
       username: 'channel/0029VaAbCdEfGh',
@@ -2040,7 +2100,7 @@ test('37. socialAccounts Enforces Explicit WhatsApp Phone-Number Consent on Crea
     'https://web.whatsapp.com/send?phone=919876543210'
   ].entries()) {
     await assertFails(
-      setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', `sa_wa_noconsent_${idx}`), {
+      createSocialAtomicForTest(dbA, 'uid_a', `sa_wa_noconsent_${idx}`, {
         id: `sa_wa_noconsent_${idx}`,
         platform: 'whatsapp',
         username: 'wa-3210',
@@ -2051,7 +2111,7 @@ test('37. socialAccounts Enforces Explicit WhatsApp Phone-Number Consent on Crea
       })
     );
     await assertFails(
-      setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', `sa_wa_false_${idx}`), {
+      createSocialAtomicForTest(dbA, 'uid_a', `sa_wa_false_${idx}`, {
         id: `sa_wa_false_${idx}`,
         platform: 'whatsapp',
         username: 'wa-3210',
@@ -2066,7 +2126,7 @@ test('37. socialAccounts Enforces Explicit WhatsApp Phone-Number Consent on Crea
 
   // whatsappPhoneConsent rejected on non-WhatsApp platforms
   await assertFails(
-    setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_x_consent'), {
+    createSocialAtomicForTest(dbA, 'uid_a', 'sa_x_consent', {
       id: 'sa_x_consent',
       platform: 'x',
       username: 'sainiwalaa',
@@ -2080,7 +2140,7 @@ test('37. socialAccounts Enforces Explicit WhatsApp Phone-Number Consent on Crea
 
   // Consented phone-number WhatsApp URL succeeds & revoking consent while keeping phone URL fails
   await assertSucceeds(
-    setDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_wa_ok'), {
+    createSocialAtomicForTest(dbA, 'uid_a', 'sa_wa_ok', {
       id: 'sa_wa_ok',
       platform: 'whatsapp',
       username: 'wa-3210',
@@ -2098,6 +2158,215 @@ test('37. socialAccounts Enforces Explicit WhatsApp Phone-Number Consent on Crea
     })
   );
 });
+
+test('38. socialQuota Enforces Hard 20-Account Ceiling & Allows Updates at Count 20', async () => {
+  await seedUser('uid_a', 'social_cap', 'Social Cap');
+  const dbA = testEnv.authenticatedContext('uid_a').firestore();
+
+  const makeEntry = (idx) => ({
+    id: `sa_website_${idx}`,
+    platform: 'website',
+    username: `site${idx}.example.com`,
+    profileUrl: `https://site${idx}.example.com/`,
+    discoveryStatus: 'unavailable',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+
+  // Accounts 1..20 succeed with atomic quota updates
+  for (let i = 1; i <= 20; i++) {
+    await assertSucceeds(createSocialAtomicForTest(dbA, 'uid_a', `sa_website_${i}`, makeEntry(i)));
+  }
+  const quota20 = await assertSucceeds(getDoc(doc(dbA, 'users', 'uid_a', 'meta', 'socialQuota')));
+  assert.equal(quota20.data()?.count, 20);
+
+  // Account 21 MUST be rejected by Rules (both via helper and direct batch)
+  await assertFails(createSocialAtomicForTest(dbA, 'uid_a', 'sa_website_21', makeEntry(21)));
+  const overBatch = writeBatch(dbA);
+  overBatch.set(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_website_21'), makeEntry(21));
+  overBatch.update(doc(dbA, 'users', 'uid_a', 'meta', 'socialQuota'), {
+    count: 21,
+    lastOp: 'create',
+    lastAccountId: 'sa_website_21',
+    updatedAt: serverTimestamp()
+  });
+  await assertFails(overBatch.commit());
+
+  // Updating an existing account at count == 20 succeeds without touching quota
+  await assertSucceeds(
+    updateDoc(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_website_1'), {
+      username: 'site1-updated.example.com',
+      profileUrl: 'https://site1-updated.example.com/',
+      updatedAt: serverTimestamp()
+    })
+  );
+  const quotaStill20 = await assertSucceeds(getDoc(doc(dbA, 'users', 'uid_a', 'meta', 'socialQuota')));
+  assert.equal(quotaStill20.data()?.count, 20);
+});
+
+test('39. socialQuota Rejects Multi-Account WriteBatch Bypass & Incorrect lastAccountId', async () => {
+  await seedUser('uid_a', 'social_batch', 'Social Batch');
+  const dbA = testEnv.authenticatedContext('uid_a').firestore();
+
+  const makeEntry = (id) => {
+    const host = id.replace(/_/g, '-');
+    return {
+      id,
+      platform: 'website',
+      username: `${host}.example.com`,
+      profileUrl: `https://${host}.example.com/`,
+      discoveryStatus: 'unavailable',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    };
+  };
+
+  // Multi-account WriteBatch on initial create (2 docs, count: 1) MUST FAIL
+  const initBulk1 = writeBatch(dbA);
+  initBulk1.set(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_bulk_a'), makeEntry('sa_bulk_a'));
+  initBulk1.set(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_bulk_b'), makeEntry('sa_bulk_b'));
+  initBulk1.set(doc(dbA, 'users', 'uid_a', 'meta', 'socialQuota'), {
+    count: 1,
+    lastOp: 'create',
+    lastAccountId: 'sa_bulk_a',
+    updatedAt: serverTimestamp()
+  });
+  await assertFails(initBulk1.commit());
+
+  // Multi-account WriteBatch on initial create (2 docs, count: 2) MUST FAIL
+  const initBulk2 = writeBatch(dbA);
+  initBulk2.set(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_bulk_a'), makeEntry('sa_bulk_a'));
+  initBulk2.set(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_bulk_b'), makeEntry('sa_bulk_b'));
+  initBulk2.set(doc(dbA, 'users', 'uid_a', 'meta', 'socialQuota'), {
+    count: 2,
+    lastOp: 'create',
+    lastAccountId: 'sa_bulk_a',
+    updatedAt: serverTimestamp()
+  });
+  await assertFails(initBulk2.commit());
+
+  // Valid first create
+  await assertSucceeds(createSocialAtomicForTest(dbA, 'uid_a', 'sa_one', makeEntry('sa_one')));
+
+  // Multi-account WriteBatch on update (2 docs, count + 1) MUST FAIL
+  const updBulk = writeBatch(dbA);
+  updBulk.set(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_two'), makeEntry('sa_two'));
+  updBulk.set(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_three'), makeEntry('sa_three'));
+  updBulk.update(doc(dbA, 'users', 'uid_a', 'meta', 'socialQuota'), {
+    count: 2,
+    lastOp: 'create',
+    lastAccountId: 'sa_two',
+    updatedAt: serverTimestamp()
+  });
+  await assertFails(updBulk.commit());
+
+  // Wrong lastAccountId on create MUST FAIL
+  const wrongCreateId = writeBatch(dbA);
+  wrongCreateId.set(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_real'), makeEntry('sa_real'));
+  wrongCreateId.update(doc(dbA, 'users', 'uid_a', 'meta', 'socialQuota'), {
+    count: 2,
+    lastOp: 'create',
+    lastAccountId: 'sa_wrong',
+    updatedAt: serverTimestamp()
+  });
+  await assertFails(wrongCreateId.commit());
+
+  // Wrong lastAccountId on delete MUST FAIL
+  const wrongDeleteId = writeBatch(dbA);
+  wrongDeleteId.delete(doc(dbA, 'users', 'uid_a', 'socialAccounts', 'sa_one'));
+  wrongDeleteId.update(doc(dbA, 'users', 'uid_a', 'meta', 'socialQuota'), {
+    count: 0,
+    lastOp: 'delete',
+    lastAccountId: 'sa_other',
+    updatedAt: serverTimestamp()
+  });
+  await assertFails(wrongDeleteId.commit());
+
+  // Counter must still be intact at 1
+  const quotaAfterFails = await assertSucceeds(getDoc(doc(dbA, 'users', 'uid_a', 'meta', 'socialQuota')));
+  assert.equal(quotaAfterFails.data()?.count, 1);
+  assert.equal(quotaAfterFails.data()?.lastAccountId, 'sa_one');
+});
+
+test('40. socialQuota Rejects Standalone Tampering, Non-Int Counts, Deletes & Corrupt Existing Counters', async () => {
+  await seedUser('uid_a', 'social_tamper', 'Social Tamper');
+  const dbA = testEnv.authenticatedContext('uid_a').firestore();
+
+  // Standalone create without matching account MUST FAIL (including float count)
+  await assertFails(
+    setDoc(doc(dbA, 'users', 'uid_a', 'meta', 'socialQuota'), {
+      count: 1,
+      lastOp: 'create',
+      lastAccountId: 'sa_ghost',
+      updatedAt: serverTimestamp()
+    })
+  );
+  await assertFails(
+    setDoc(doc(dbA, 'users', 'uid_a', 'meta', 'socialQuota'), {
+      count: 1.5,
+      lastOp: 'create',
+      lastAccountId: 'sa_ghost',
+      updatedAt: serverTimestamp()
+    })
+  );
+
+  // Valid first account + quota
+  await assertSucceeds(
+    createSocialAtomicForTest(dbA, 'uid_a', 'sa_real_1', {
+      id: 'sa_real_1',
+      platform: 'telegram',
+      username: 'real_tg',
+      profileUrl: 'https://t.me/real_tg',
+      discoveryStatus: 'unavailable',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    })
+  );
+
+  // Standalone update & delete of socialQuota MUST FAIL
+  await assertFails(
+    updateDoc(doc(dbA, 'users', 'uid_a', 'meta', 'socialQuota'), {
+      count: 0,
+      lastOp: 'delete',
+      lastAccountId: 'sa_real_1',
+      updatedAt: serverTimestamp()
+    })
+  );
+  await assertFails(deleteDoc(doc(dbA, 'users', 'uid_a', 'meta', 'socialQuota')));
+
+  // Corrupt existing counter (non-int or > 20) must reject both create and delete
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'users', 'uid_a', 'meta', 'socialQuota'), {
+      count: 25,
+      lastOp: 'create',
+      lastAccountId: 'sa_real_1',
+      updatedAt: new Date()
+    });
+  });
+  await assertFails(
+    createSocialAtomicForTest(dbA, 'uid_a', 'sa_real_2', {
+      id: 'sa_real_2',
+      platform: 'x',
+      username: 'real_x',
+      profileUrl: 'https://x.com/real_x',
+      discoveryStatus: 'unavailable',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    })
+  );
+  await assertFails(deleteSocialAtomicForTest(dbA, 'uid_a', 'sa_real_1'));
+
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'users', 'uid_a', 'meta', 'socialQuota'), {
+      count: '1',
+      lastOp: 'create',
+      lastAccountId: 'sa_real_1',
+      updatedAt: new Date()
+    });
+  });
+  await assertFails(deleteSocialAtomicForTest(dbA, 'uid_a', 'sa_real_1'));
+});
+
 
 
 

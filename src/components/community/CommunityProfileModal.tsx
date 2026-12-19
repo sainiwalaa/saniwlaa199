@@ -460,11 +460,27 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
           avatarUrl,
           socialLinks: safeLegacyLinks
         });
-        const savedSocial = saveSocialAccounts(uid, socialAccounts);
+        const savedLocalOnly = (() => {
+          if (!firestoreSocialReady) {
+            return { sanitizedAccounts: sanitizedDraftAccounts };
+          }
+          const fsKeys = new Set(
+            firestoreSocialAccounts.map((acc) =>
+              getSocialAccountDedupeKey(acc.platform, acc.profileUrl, acc.username)
+            )
+          );
+          const localOnlyAccounts = sanitizedDraftAccounts.filter(
+            (acc) => !fsKeys.has(getSocialAccountDedupeKey(acc.platform, acc.profileUrl, acc.username))
+          );
+          if (localOnlyAccounts.length > 0) {
+            saveSocialAccounts(uid, localOnlyAccounts);
+          }
+          return { sanitizedAccounts: sanitizedDraftAccounts };
+        })();
         onSaved({
           ...existingProfile,
           ...sanitized,
-          socialAccounts: savedSocial.sanitizedAccounts,
+          socialAccounts: savedLocalOnly.sanitizedAccounts,
           updatedAt: Date.now()
         });
       }

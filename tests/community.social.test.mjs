@@ -512,15 +512,18 @@ test('Social 7. Phase 1 Security Hardening Regressions (Sanitization, Avatar All
   assert.ok(managerSrc.includes('Local only — not yet public'));
   assert.ok(profileViewSrc.includes('Local only — not yet public'));
 
-  // CommunityProfileModal calls saveSocialAccounts ONLY AFTER Firestore writes resolve
+  // CommunityProfileModal saves local backup AFTER Firestore writes resolve
+  // and does NOT re-save Firestore-synced accounts on ordinary existing-profile updates
   const createIdx = profileModalSrc.indexOf('await createUserProfileAtomic(');
   const updateIdx = profileModalSrc.indexOf('await updateMyUserProfile(');
   assert.ok(createIdx > 0 && updateIdx > 0);
   const createAfterIdx = profileModalSrc.indexOf('saveSocialAccounts(uid, socialAccounts)', createIdx);
-  const updateAfterIdx = profileModalSrc.indexOf('saveSocialAccounts(uid, socialAccounts)', updateIdx);
+  const updateFilterIdx = profileModalSrc.indexOf('saveSocialAccounts(uid, localOnlyAccounts)', updateIdx);
   const firstSaveIdx = profileModalSrc.indexOf('saveSocialAccounts(uid, socialAccounts)');
   assert.ok(firstSaveIdx > createIdx, 'saveSocialAccounts must run after createUserProfileAtomic');
-  assert.ok(createAfterIdx > createIdx && updateAfterIdx > updateIdx);
+  assert.ok(createAfterIdx > createIdx && createAfterIdx < updateIdx);
+  assert.ok(updateFilterIdx > updateIdx, 'update branch must only persist genuinely local-only accounts');
+  assert.ok(profileModalSrc.indexOf('saveSocialAccounts(uid, socialAccounts)', updateIdx) === -1);
 
   // Ensure localStorage is NOT cleared in these components/services
   assert.equal(profileModalSrc.includes('localStorage.clear'), false);

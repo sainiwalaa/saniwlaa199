@@ -362,7 +362,26 @@ service cloud.firestore {
             || request.resource.data.isLegacySynced is bool
           )
           && request.resource.data.createdAt == request.time
-          && request.resource.data.updatedAt == request.time;
+          && request.resource.data.updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(uid)/meta/socialQuota)
+          && getAfter(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.lastOp == 'create'
+          && getAfter(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.lastAccountId == accountId
+          && getAfter(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.updatedAt == request.time
+          && getAfter(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.count is int
+          && getAfter(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.count <= 20
+          && (
+            (
+              !exists(/databases/$(database)/documents/users/$(uid)/meta/socialQuota)
+              && getAfter(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.count == 1
+            ) || (
+              exists(/databases/$(database)/documents/users/$(uid)/meta/socialQuota)
+              && get(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.count is int
+              && get(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.count >= 0
+              && get(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.count <= 20
+              && getAfter(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.count
+                 == get(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.count + 1
+            )
+          );
 
         allow update: if isOwner(uid)
           && exists(/databases/$(database)/documents/users/$(uid))
@@ -462,7 +481,72 @@ service cloud.firestore {
             || request.resource.data.isLegacySynced is bool
           );
 
-        allow delete: if isOwner(uid);
+        allow delete: if isOwner(uid)
+          && exists(/databases/$(database)/documents/users/$(uid)/meta/socialQuota)
+          && existsAfter(/databases/$(database)/documents/users/$(uid)/meta/socialQuota)
+          && get(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.count is int
+          && get(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.count >= 0
+          && get(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.count <= 20
+          && getAfter(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.lastOp == 'delete'
+          && getAfter(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.lastAccountId == accountId
+          && getAfter(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.updatedAt == request.time
+          && getAfter(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.count is int
+          && getAfter(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.count >= 0
+          && getAfter(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.count
+             == get(/databases/$(database)/documents/users/$(uid)/meta/socialQuota).data.count - 1;
+      }
+
+      // -----------------------------------------------------------------------
+      // users/{uid}/meta/socialQuota
+      // Owner-scoped atomic quota counter enforcing max 20 socialAccounts.
+      // Binds every +1/-1 transition to exactly one accountId via lastOp and
+      // lastAccountId to prevent multi-document batch bypasses.
+      // -----------------------------------------------------------------------
+      match /meta/socialQuota {
+        allow get: if isOwner(uid);
+        allow list: if false;
+
+        allow create: if isOwner(uid)
+          && exists(/databases/$(database)/documents/users/$(uid))
+          && request.resource.data.keys().hasOnly(['count', 'lastOp', 'lastAccountId', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['count', 'lastOp', 'lastAccountId', 'updatedAt'])
+          && request.resource.data.count is int
+          && request.resource.data.count == 1
+          && request.resource.data.lastOp == 'create'
+          && request.resource.data.lastAccountId is string
+          && request.resource.data.lastAccountId.matches('^sa_[a-zA-Z0-9_-]{3,80}$')
+          && request.resource.data.updatedAt == request.time
+          && !exists(/databases/$(database)/documents/users/$(uid)/socialAccounts/$(request.resource.data.lastAccountId))
+          && existsAfter(/databases/$(database)/documents/users/$(uid)/socialAccounts/$(request.resource.data.lastAccountId));
+
+        allow update: if isOwner(uid)
+          && exists(/databases/$(database)/documents/users/$(uid))
+          && request.resource.data.keys().hasOnly(['count', 'lastOp', 'lastAccountId', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['count', 'lastOp', 'lastAccountId', 'updatedAt'])
+          && resource.data.count is int
+          && resource.data.count >= 0
+          && resource.data.count <= 20
+          && request.resource.data.count is int
+          && request.resource.data.lastAccountId is string
+          && request.resource.data.lastAccountId.matches('^sa_[a-zA-Z0-9_-]{3,80}$')
+          && request.resource.data.updatedAt == request.time
+          && (
+            (
+              request.resource.data.lastOp == 'create'
+              && request.resource.data.count == resource.data.count + 1
+              && request.resource.data.count <= 20
+              && !exists(/databases/$(database)/documents/users/$(uid)/socialAccounts/$(request.resource.data.lastAccountId))
+              && existsAfter(/databases/$(database)/documents/users/$(uid)/socialAccounts/$(request.resource.data.lastAccountId))
+            ) || (
+              request.resource.data.lastOp == 'delete'
+              && request.resource.data.count == resource.data.count - 1
+              && request.resource.data.count >= 0
+              && exists(/databases/$(database)/documents/users/$(uid)/socialAccounts/$(request.resource.data.lastAccountId))
+              && !existsAfter(/databases/$(database)/documents/users/$(uid)/socialAccounts/$(request.resource.data.lastAccountId))
+            )
+          );
+
+        allow delete: if false;
       }
     }
 

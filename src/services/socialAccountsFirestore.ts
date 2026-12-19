@@ -1,15 +1,14 @@
 import {
   Firestore,
   collection,
-  deleteDoc,
   deleteField,
   doc,
   getDoc,
   getDocs,
   limit,
   query,
+  runTransaction,
   serverTimestamp,
-  setDoc,
   updateDoc
 } from 'firebase/firestore';
 import { SocialAccountEntry, SocialLinks } from '../types/community';
@@ -32,6 +31,17 @@ import {
 
 export const SOCIAL_ACCOUNTS_QUERY_LIMIT = 30;
 export const SOCIAL_ACCOUNTS_SUBCOLLECTION = 'socialAccounts';
+export const SOCIAL_QUOTA_COLLECTION = 'meta';
+export const SOCIAL_QUOTA_DOC_ID = 'socialQuota';
+
+function isValidQuotaCount(val: unknown): val is number {
+  return (
+    typeof val === 'number' &&
+    Number.isInteger(val) &&
+    val >= 0 &&
+    val <= MAX_SOCIAL_ACCOUNTS
+  );
+}
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -422,7 +432,61 @@ export async function createSocialAccountInFirestore(
   }
 
   try {
-    await setDoc(doc(db, 'users', uid, SOCIAL_ACCOUNTS_SUBCOLLECTION, built.accountId), built.payload);
+    const accountRef = doc(db, 'users', uid, SOCIAL_ACCOUNTS_SUBCOLLECTION, built.accountId);
+    const quotaRef = doc(db, 'users', uid, SOCIAL_QUOTA_COLLECTION, SOCIAL_QUOTA_DOC_ID);
+    const hasKnownExistingAccounts = Array.isArray(currentAccounts) && currentAccounts.length > 0;
+
+    await runTransaction(db, async (tx) => {
+      // Read both target account and quota counter before any writes
+      const accountSnap = await tx.get(accountRef);
+      const quotaSnap = await tx.get(quotaRef);
+
+      if (accountSnap.exists()) {
+        throw new CommunityActionError(
+          'invalid-content',
+          'यह सोशल अकाउंट ID पहले से सहेजा जा चुका है।'
+        );
+      }
+
+      if (quotaSnap.exists()) {
+        const rawCount = quotaSnap.data()?.count;
+        if (!isValidQuotaCount(rawCount)) {
+          throw new CommunityActionError(
+            'permission-denied',
+            'अकाउंट कोटा रिकॉर्ड अमान्य है। कृपया सहायता से संपर्क करें।'
+          );
+        }
+        if (rawCount >= MAX_SOCIAL_ACCOUNTS) {
+          throw new CommunityActionError(
+            'invalid-content',
+            `अधिकतम ${MAX_SOCIAL_ACCOUNTS} सोशल अकाउंट ही जोड़े जा सकते हैं।`
+          );
+        }
+
+        tx.set(accountRef, built.payload);
+        tx.update(quotaRef, {
+          count: rawCount + 1,
+          lastOp: 'create',
+          lastAccountId: built.accountId,
+          updatedAt: serverTimestamp()
+        });
+      } else {
+        if (hasKnownExistingAccounts) {
+          throw new CommunityActionError(
+            'permission-denied',
+            'अकाउंट कोटा रिकॉर्ड उपलब्ध नहीं है। मौजूदा खाते सुरक्षित हैं; नया खाता नहीं जोड़ा गया।'
+          );
+        }
+        tx.set(accountRef, built.payload);
+        tx.set(quotaRef, {
+          count: 1,
+          lastOp: 'create',
+          lastAccountId: built.accountId,
+          updatedAt: serverTimestamp()
+        });
+      }
+    });
+
     const now = Date.now();
     return {
       ...built.sanitized,
@@ -430,6 +494,9 @@ export async function createSocialAccountInFirestore(
       updatedAt: now
     };
   } catch (err) {
+    if (err instanceof CommunityActionError) {
+      throw err;
+    }
     throw formatCommunityActionError(err, 'general');
   }
 }
@@ -531,8 +598,44 @@ export async function deleteSocialAccountInFirestore(
   }
 
   try {
-    await deleteDoc(doc(db, 'users', uid, SOCIAL_ACCOUNTS_SUBCOLLECTION, accountId));
+    const accountRef = doc(db, 'users', uid, SOCIAL_ACCOUNTS_SUBCOLLECTION, accountId);
+    const quotaRef = doc(db, 'users', uid, SOCIAL_QUOTA_COLLECTION, SOCIAL_QUOTA_DOC_ID);
+
+    await runTransaction(db, async (tx) => {
+      // Read both target account and quota counter before any writes
+      const accountSnap = await tx.get(accountRef);
+      const quotaSnap = await tx.get(quotaRef);
+
+      if (!accountSnap.exists()) {
+        throw new CommunityActionError('invalid-content', 'यह सोशल अकाउंट अब उपलब्ध नहीं है।');
+      }
+      if (!quotaSnap.exists()) {
+        throw new CommunityActionError(
+          'permission-denied',
+          'अकाउंट कोटा रिकॉर्ड उपलब्ध नहीं है। सुरक्षित रूप से हटाया नहीं जा सका।'
+        );
+      }
+
+      const rawCount = quotaSnap.data()?.count;
+      if (!isValidQuotaCount(rawCount) || rawCount <= 0) {
+        throw new CommunityActionError(
+          'permission-denied',
+          'अकाउंट कोटा रिकॉर्ड अमान्य है। कृपया सहायता से संपर्क करें।'
+        );
+      }
+
+      tx.delete(accountRef);
+      tx.update(quotaRef, {
+        count: rawCount - 1,
+        lastOp: 'delete',
+        lastAccountId: accountId,
+        updatedAt: serverTimestamp()
+      });
+    });
   } catch (err) {
+    if (err instanceof CommunityActionError) {
+      throw err;
+    }
     throw formatCommunityActionError(err, 'general');
   }
 }
@@ -704,6 +807,8 @@ export async function migrateLocalSocialAccountsToFirestore(
     );
   }
 
+  const knownAccounts = [...initialRes.accounts];
+  const existingIds = new Set(initialRes.accounts.map((acc) => acc.id));
   const existingKeys = new Set(
     initialRes.accounts.map((acc) =>
       getSocialAccountDedupeKey(acc.platform, acc.profileUrl, acc.username)
@@ -723,16 +828,26 @@ export async function migrateLocalSocialAccountsToFirestore(
       expectedKeys.add(key);
       continue;
     }
+    if (existingIds.has(localAcc.id)) {
+      failed.push({
+        id: localAcc.id,
+        platform: localAcc.platform,
+        error: 'यह सोशल अकाउंट ID पहले से किसी अन्य लिंक के साथ सहेजा जा चुका है।'
+      });
+      continue;
+    }
     if (totalCount >= MAX_SOCIAL_ACCOUNTS) {
       skippedOverLimitCount += 1;
       continue;
     }
 
     try {
-      await createSocialAccountInFirestore(uid, localAcc, {
+      const created = await createSocialAccountInFirestore(uid, localAcc, {
         db,
-        skipPrecheck: true
+        existingAccounts: knownAccounts
       });
+      knownAccounts.push(created);
+      existingIds.add(created.id);
       existingKeys.add(key);
       expectedKeys.add(key);
       totalCount += 1;

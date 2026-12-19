@@ -453,3 +453,237 @@ test('FS 4. Ownership Isolation, Safe Formatted Errors & Unconsented WhatsApp Re
     })
   );
 });
+
+test('FS 5. Concurrent Create Race at Count 19, Committed ID Retry & Failed-Transaction Counter Integrity', async () => {
+  await seedProfile('uid_race', 'race_user');
+  const dbRace = testEnv.authenticatedContext('uid_race').firestore();
+
+  // Seed 19 accounts atomically via service transaction
+  for (let i = 1; i <= 19; i++) {
+    await socialFs.createSocialAccountInFirestore(
+      'uid_race',
+      {
+        id: `sa_website_r${i}`,
+        platform: 'website',
+        username: `r${i}.example.com`,
+        profileUrl: `https://r${i}.example.com/`,
+        discoveryStatus: 'unavailable'
+      },
+      { db: dbRace }
+    );
+  }
+  const quota19 = await getDoc(doc(dbRace, 'users', 'uid_race', 'meta', 'socialQuota'));
+  assert.equal(quota19.data()?.count, 19);
+
+  // Concurrent race: two distinct accounts compete for slot #20
+  const raceResults = await Promise.allSettled([
+    socialFs.createSocialAccountInFirestore(
+      'uid_race',
+      {
+        id: 'sa_website_race_a',
+        platform: 'website',
+        username: 'race-a.example.com',
+        profileUrl: 'https://race-a.example.com/',
+        discoveryStatus: 'unavailable'
+      },
+      { db: dbRace, skipPrecheck: true }
+    ),
+    socialFs.createSocialAccountInFirestore(
+      'uid_race',
+      {
+        id: 'sa_website_race_b',
+        platform: 'website',
+        username: 'race-b.example.com',
+        profileUrl: 'https://race-b.example.com/',
+        discoveryStatus: 'unavailable'
+      },
+      { db: dbRace, skipPrecheck: true }
+    )
+  ]);
+
+  const fulfilled = raceResults.filter((r) => r.status === 'fulfilled');
+  const rejected = raceResults.filter((r) => r.status === 'rejected');
+  assert.equal(fulfilled.length, 1, 'Exactly one concurrent create at count 19 must win');
+  assert.equal(rejected.length, 1, 'Exactly one concurrent create at count 19 must be rejected');
+
+  const quota20 = await getDoc(doc(dbRace, 'users', 'uid_race', 'meta', 'socialQuota'));
+  assert.equal(quota20.data()?.count, 20);
+  const allAfterRace = await socialFs.fetchSocialAccountsFromFirestore('uid_race', { db: dbRace });
+  assert.equal(allAfterRace.accounts.length, 20);
+
+  // Delete one account (20 -> 19) so we can test retrying an already committed account ID
+  await socialFs.deleteSocialAccountInFirestore('uid_race', 'sa_website_r1', { db: dbRace });
+  const quotaBack19 = await getDoc(doc(dbRace, 'users', 'uid_race', 'meta', 'socialQuota'));
+  assert.equal(quotaBack19.data()?.count, 19);
+
+  // Retry already committed account ID (sa_website_r2) must fail and NOT increment counter
+  await assert.rejects(
+    socialFs.createSocialAccountInFirestore(
+      'uid_race',
+      {
+        id: 'sa_website_r2',
+        platform: 'website',
+        username: 'r2.example.com',
+        profileUrl: 'https://r2.example.com/',
+        discoveryStatus: 'unavailable'
+      },
+      { db: dbRace, skipPrecheck: true }
+    )
+  );
+  const quotaStill19 = await getDoc(doc(dbRace, 'users', 'uid_race', 'meta', 'socialQuota'));
+  assert.equal(quotaStill19.data()?.count, 19);
+
+  // Failed transaction (invalid/unconsented WhatsApp) leaves counter intact
+  await assert.rejects(
+    socialFs.createSocialAccountInFirestore(
+      'uid_race',
+      {
+        id: 'sa_wa_bad_tx',
+        platform: 'whatsapp',
+        username: 'wa-3210',
+        profileUrl: 'https://wa.me/919876543210',
+        discoveryStatus: 'unavailable',
+        whatsappPhoneConsent: false
+      },
+      { db: dbRace }
+    )
+  );
+  const quotaUnchanged = await getDoc(doc(dbRace, 'users', 'uid_race', 'meta', 'socialQuota'));
+  assert.equal(quotaUnchanged.data()?.count, 19);
+});
+
+test('FS 6. Partial Migration at Count 18, Missing/Corrupt Counter Safety & Atomic Retry', async () => {
+  await seedProfile('uid_mig', 'mig_user');
+  const dbMig = testEnv.authenticatedContext('uid_mig').firestore();
+  const storage = createMemoryStorage();
+
+  // Create 18 existing accounts atomically
+  for (let i = 1; i <= 18; i++) {
+    await socialFs.createSocialAccountInFirestore(
+      'uid_mig',
+      {
+        id: `sa_website_m${i}`,
+        platform: 'website',
+        username: `m${i}.example.com`,
+        profileUrl: `https://m${i}.example.com/`,
+        discoveryStatus: 'unavailable'
+      },
+      { db: dbMig }
+    );
+  }
+
+  // Local cache has 3 new accounts (2 should commit -> count 20, 1 skipped over limit)
+  const localCache = [
+    {
+      id: 'sa_github_m19',
+      platform: 'github',
+      username: 'dev19',
+      profileUrl: 'https://github.com/dev19',
+      discoveryStatus: 'unavailable',
+      updatedAt: 100
+    },
+    {
+      id: 'sa_telegram_m20',
+      platform: 'telegram',
+      username: 'tg_twenty',
+      profileUrl: 'https://t.me/tg_twenty',
+      discoveryStatus: 'unavailable',
+      updatedAt: 101
+    },
+    {
+      id: 'sa_x_m21',
+      platform: 'x',
+      username: 'x_overflow',
+      profileUrl: 'https://x.com/x_overflow',
+      discoveryStatus: 'unavailable',
+      updatedAt: 102
+    }
+  ];
+  socialCore.saveSocialAccounts('uid_mig', localCache, { storage });
+  const cacheKey = `${socialCore.SOCIAL_ACCOUNTS_STORAGE_PREFIX}uid_mig`;
+
+  const migRes = await socialFs.migrateLocalSocialAccountsToFirestore('uid_mig', {
+    db: dbMig,
+    storage
+  });
+  assert.equal(migRes.migratedCount, 2);
+  assert.equal(migRes.skippedOverLimitCount, 1);
+  assert.equal(migRes.failed.length, 0);
+  assert.equal(migRes.verified, false);
+  assert.equal(migRes.clearedLocalCache, false);
+  assert.ok(storage.getItem(cacheKey), 'localStorage must remain intact after partial migration');
+
+  const quotaAfterMig = await getDoc(doc(dbMig, 'users', 'uid_mig', 'meta', 'socialQuota'));
+  assert.equal(quotaAfterMig.data()?.count, 20);
+
+  // Re-running migration skips the 2 already committed entries without incrementing counter
+  const retryMig = await socialFs.migrateLocalSocialAccountsToFirestore('uid_mig', {
+    db: dbMig,
+    storage
+  });
+  assert.equal(retryMig.migratedCount, 0);
+  assert.equal(retryMig.skippedDuplicateCount, 2);
+  assert.equal(retryMig.skippedOverLimitCount, 1);
+  assert.equal(retryMig.clearedLocalCache, false);
+  const quotaAfterRetry = await getDoc(doc(dbMig, 'users', 'uid_mig', 'meta', 'socialQuota'));
+  assert.equal(quotaAfterRetry.data()?.count, 20);
+
+  // Corrupt existing counter -> both create and delete fail safely without silently resetting
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'users', 'uid_mig', 'meta', 'socialQuota'), {
+      count: 'corrupt',
+      lastOp: 'create',
+      lastAccountId: 'sa_telegram_m20',
+      updatedAt: new Date()
+    });
+  });
+  await assert.rejects(
+    socialFs.deleteSocialAccountInFirestore('uid_mig', 'sa_telegram_m20', { db: dbMig })
+  );
+  await assert.rejects(
+    socialFs.createSocialAccountInFirestore(
+      'uid_mig',
+      {
+        id: 'sa_x_corrupt_test',
+        platform: 'x',
+        username: 'x_corrupt',
+        profileUrl: 'https://x.com/x_corrupt',
+        discoveryStatus: 'unavailable'
+      },
+      { db: dbMig, skipPrecheck: true }
+    )
+  );
+  const stillCorrupt = await getDoc(doc(dbMig, 'users', 'uid_mig', 'meta', 'socialQuota'));
+  assert.equal(stillCorrupt.data()?.count, 'corrupt');
+
+  // Missing counter when existing accounts exist -> create refuses instead of resetting count to 1
+  await seedProfile('uid_nocounter', 'nc_user');
+  const dbNc = testEnv.authenticatedContext('uid_nocounter').firestore();
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'users', 'uid_nocounter', 'socialAccounts', 'sa_preexisting'), {
+      id: 'sa_preexisting',
+      platform: 'website',
+      username: 'old.example.com',
+      profileUrl: 'https://old.example.com/',
+      discoveryStatus: 'unavailable',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    });
+  });
+  await assert.rejects(
+    socialFs.createSocialAccountInFirestore(
+      'uid_nocounter',
+      {
+        id: 'sa_new_nc',
+        platform: 'x',
+        username: 'new_nc',
+        profileUrl: 'https://x.com/new_nc',
+        discoveryStatus: 'unavailable'
+      },
+      { db: dbNc }
+    )
+  );
+  const stillNoQuota = await getDoc(doc(dbNc, 'users', 'uid_nocounter', 'meta', 'socialQuota'));
+  assert.equal(stillNoQuota.exists(), false);
+});
+
