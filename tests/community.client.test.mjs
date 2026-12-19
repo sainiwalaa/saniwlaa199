@@ -762,15 +762,35 @@ test('Client 14. Sitemap Audit Recognizes Pre-Rendered Community Profile/Post HT
   }
 });
 
-test('Client 15. Premium Visual Redesign: SAINIWALAA Navy/Amber Theme, Tablet 2-Col Grid, Single Logout & Non-Duplicated Sidebar Widgets', () => {
+test('Client 15. Independent Social Network Redesign: Violet/Mint Theme, Three-Dot Menu, Social Composer, Tablet 2-Col Grid & Single Logout', () => {
   const workspaceSrc = fs.readFileSync(path.join(ROOT, 'src/components/community/CommunityWorkspace.tsx'), 'utf8');
+  const postCardSrc = fs.readFileSync(path.join(ROOT, 'src/components/community/CommunityPostCard.tsx'), 'utf8');
   const postModalSrc = fs.readFileSync(path.join(ROOT, 'src/components/community/CommunityPostModal.tsx'), 'utf8');
   const communityCss = fs.readFileSync(path.join(ROOT, 'src/styles/community.css'), 'utf8');
 
-  // Exact SAINIWALAA Navy & Amber theme palette tokens in community.css
-  for (const token of ['#101D35', '#1B2B49', '#F4B942', '#F5F7FB', '#FFFFFF', '#172033', '#64748B', '#E5EAF1']) {
-    assert.ok(communityCss.includes(token), `Expected theme token ${token} in community.css`);
+  // Independent Violet & Mint social media palette tokens in community.css
+  for (const token of ['#F4F1FA', '#6D4AFF', '#5135C9', '#20BFA9', '#FFFFFF', '#24213A', '#85819A', '#EAE6F2', '#EEE9FF']) {
+    assert.ok(communityCss.includes(token), `Expected social theme token ${token} in community.css`);
   }
+
+  // Zero leftover Deals Navy/Amber palette tokens in community.css
+  for (const legacyToken of ['#101D35', '#1B2B49', '#F4B942', '#F5F7FB', '#E5EAF1', '#172033']) {
+    assert.equal(communityCss.includes(legacyToken), false, `Legacy Deals token ${legacyToken} should not appear in community.css`);
+  }
+
+  // Independent social network header & brand mark
+  assert.ok(workspaceSrc.includes('community-brand-btn'));
+  assert.ok(workspaceSrc.includes('Social Community'));
+
+  // Prominent social composer card with Photo URL quick action & Publish button
+  assert.ok(workspaceSrc.includes('क्या साझा करना चाहते हैं?'));
+  assert.ok(workspaceSrc.includes('Photo URL'));
+  assert.ok(workspaceSrc.includes('Publish'));
+  assert.ok(postModalSrc.includes('focusImages'));
+
+  // Three-dot post menu with permission-gated existing actions
+  assert.ok(postCardSrc.includes('MoreHorizontal'));
+  assert.ok(postCardSrc.includes('community-menu-popover'));
 
   // Tablet 2-column breakpoint between 768px and 1023px
   assert.ok(communityCss.includes('@media (min-width: 768px) and (max-width: 1023px)'));

@@ -200,31 +200,30 @@ export const CommunityPostDetailView: React.FC<CommunityPostDetailViewProps> = (
     return (
       <div
         key={comment.id}
-        className={`community-comment-wrapper ${showInlineProfileCard ? 'has-profile-card' : ''}`}
-        style={{ marginLeft: isReply ? '20px' : '0', backgroundColor: isReply ? '#ffffff' : '#F5F7FB' }}
+        className={`community-comment-wrapper ${isReply ? 'is-reply' : ''} ${showInlineProfileCard ? 'has-profile-card' : ''}`}
       >
         <div style={{ minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
+          <div className="community-comment-head">
             <a
               href={`/community/@${comment.authorUsername}`}
               onClick={(e) => {
                 e.preventDefault();
                 onOpenProfile(comment.authorUsername);
               }}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '9px' }}
             >
               <CommunityAvatar
                 name={comment.authorDisplayName}
                 avatarUrl={comment.authorAvatarUrl}
-                size={30}
+                size={isReply ? 30 : 34}
               />
               <div>
-                <span style={{ fontWeight: 800, fontSize: '0.84rem', color: '#172033' }}>
+                <div style={{ fontWeight: 800, fontSize: '0.86rem', color: '#24213A', lineHeight: 1.25 }}>
                   {comment.authorDisplayName}
-                </span>{' '}
-                <span style={{ fontSize: '0.74rem', color: '#64748B' }}>
+                </div>
+                <div style={{ fontSize: '0.74rem', color: '#85819A', fontWeight: 600 }}>
                   @{comment.authorUsername} &bull; {formatRelativeDate(comment.createdAt)}
-                </span>
+                </div>
               </div>
             </a>
 
@@ -244,7 +243,7 @@ export const CommunityPostDetailView: React.FC<CommunityPostDetailViewProps> = (
                   type="button"
                   onClick={() => handleDeleteComment(comment.id)}
                   className="community-icon-btn"
-                  style={{ color: '#b91c1c' }}
+                  style={{ color: '#b4233d' }}
                   aria-label="Delete comment"
                 >
                   <Trash2 size={13} />
@@ -253,10 +252,12 @@ export const CommunityPostDetailView: React.FC<CommunityPostDetailViewProps> = (
             </div>
           </div>
 
-          <SafeRichText text={comment.body} color={comment.textColor} />
+          <div className="community-comment-body">
+            <SafeRichText text={comment.body} color={comment.textColor} />
+          </div>
 
           {comment.externalLink && (
-            <div style={{ marginTop: '6px' }}>
+            <div style={{ marginTop: '6px', paddingLeft: '4px' }}>
               <a
                 href={comment.externalLink}
                 target="_blank"
@@ -271,7 +272,7 @@ export const CommunityPostDetailView: React.FC<CommunityPostDetailViewProps> = (
           )}
 
           {!isReply && (repliesByParent[comment.id] || []).length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px' }}>
+            <div className="community-replies-stack">
               {(repliesByParent[comment.id] || []).map(reply => renderComment(reply, true))}
             </div>
           )}
@@ -279,7 +280,7 @@ export const CommunityPostDetailView: React.FC<CommunityPostDetailViewProps> = (
 
         {showInlineProfileCard && prof && (
           <aside className="community-mini-profile-card" aria-label={`Profile card of ${prof.displayName}`}>
-            <div style={{ fontSize: '0.72rem', fontWeight: 800, color: '#1B2B49', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '0.71rem', fontWeight: 800, color: '#6D4AFF', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               Member Profile
             </div>
             <a
@@ -288,12 +289,12 @@ export const CommunityPostDetailView: React.FC<CommunityPostDetailViewProps> = (
                 e.preventDefault();
                 onOpenProfile(prof.username);
               }}
-              style={{ fontWeight: 800, fontSize: '0.84rem', color: '#172033' }}
+              style={{ fontWeight: 800, fontSize: '0.84rem', color: '#24213A' }}
             >
               {prof.displayName} (@{prof.username})
             </a>
             {prof.bio && (
-              <p style={{ fontSize: '0.74rem', color: '#64748B', lineHeight: 1.45 }}>
+              <p style={{ fontSize: '0.74rem', color: '#85819A', lineHeight: 1.45 }}>
                 {prof.bio.slice(0, 90)}{prof.bio.length > 90 ? '...' : ''}
               </p>
             )}
@@ -355,7 +356,7 @@ export const CommunityPostDetailView: React.FC<CommunityPostDetailViewProps> = (
           <h1 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '8px' }}>
             चर्चा उपलब्ध नहीं है
           </h1>
-          <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
+          <p style={{ color: '#85819A', fontSize: '0.9rem' }}>
             यह पोस्ट हटाई जा चुकी है या अभी Pending Moderation में है।
           </p>
         </div>
@@ -375,26 +376,26 @@ export const CommunityPostDetailView: React.FC<CommunityPostDetailViewProps> = (
           />
 
           <section className="community-card" aria-label="Comments and replies">
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#172033', marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '7px' }}>
-              <MessageSquare size={18} color="#F4B942" />
+            <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#24213A', marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '7px' }}>
+              <MessageSquare size={18} color="#6D4AFF" />
               <span>Public Comments &amp; Replies ({comments.length})</span>
             </h3>
 
             {error && (
-              <div style={{ backgroundColor: '#fee2e2', color: '#991b1b', padding: '9px 12px', borderRadius: '10px', marginBottom: '12px', fontSize: '0.84rem' }}>
+              <div style={{ backgroundColor: '#fff2f5', color: '#9e1b33', border: '1px solid #f9cbd4', padding: '9px 12px', borderRadius: '12px', marginBottom: '12px', fontSize: '0.84rem' }}>
                 {error}
               </div>
             )}
 
             {post.status === 'approved' ? (
               currentProfile ? (
-                <form onSubmit={handleSubmitComment} noValidate style={{ marginBottom: '18px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <form onSubmit={handleSubmitComment} noValidate style={{ marginBottom: '20px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {replyTo && (
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#F5F7FB', border: '1px solid #E5EAF1', padding: '7px 12px', borderRadius: '9px', fontSize: '0.8rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#EEE9FF', border: '1px solid rgba(109, 74, 255, 0.25)', padding: '7px 12px', borderRadius: '11px', fontSize: '0.8rem', color: '#24213A' }}>
                       <span>
                         <strong>@{replyTo.authorUsername}</strong> को Reply कर रहे हैं
                       </span>
-                      <button type="button" onClick={() => setReplyTo(null)} className="community-icon-btn" style={{ color: '#1B2B49' }}>
+                      <button type="button" onClick={() => setReplyTo(null)} className="community-icon-btn" style={{ color: '#5135C9' }}>
                         Cancel
                       </button>
                     </div>
@@ -430,16 +431,23 @@ export const CommunityPostDetailView: React.FC<CommunityPostDetailViewProps> = (
                     </div>
                   </div>
 
-                  <textarea
-                    rows={3}
-                    required
-                    minLength={2}
-                    maxLength={1200}
-                    className="community-textarea"
-                    placeholder="अपना कमेंट लिखें..."
-                    value={commentBody}
-                    onChange={(e) => setCommentBody(e.target.value)}
-                  />
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                    <CommunityAvatar
+                      name={currentProfile.displayName}
+                      avatarUrl={currentProfile.avatarUrl}
+                      size={36}
+                    />
+                    <textarea
+                      rows={3}
+                      required
+                      minLength={2}
+                      maxLength={1200}
+                      className="community-textarea"
+                      placeholder="अपना कमेंट लिखें..."
+                      value={commentBody}
+                      onChange={(e) => setCommentBody(e.target.value)}
+                    />
+                  </div>
 
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', justifyContent: 'space-between' }}>
                     <input
@@ -457,8 +465,8 @@ export const CommunityPostDetailView: React.FC<CommunityPostDetailViewProps> = (
                   </div>
                 </form>
               ) : (
-                <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '14px', marginBottom: '16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
-                  <span style={{ fontSize: '0.86rem', color: '#475569', fontWeight: 600 }}>
+                <div style={{ backgroundColor: '#F4F1FA', border: '1px solid #EAE6F2', borderRadius: '14px', padding: '14px', marginBottom: '16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                  <span style={{ fontSize: '0.86rem', color: '#24213A', fontWeight: 600 }}>
                     {currentUid
                       ? 'कम्युनिटी में भाग लेने के लिए पहले अपनी प्रोफ़ाइल पूरी करें।'
                       : 'कमेंट या Reply करने के लिए Google Sign-In आवश्यक है।'}
@@ -469,13 +477,13 @@ export const CommunityPostDetailView: React.FC<CommunityPostDetailViewProps> = (
                 </div>
               )
             ) : (
-              <p style={{ fontSize: '0.86rem', color: '#92400e', marginBottom: '12px' }}>
+              <p style={{ fontSize: '0.86rem', color: '#5135C9', marginBottom: '12px' }}>
                 यह पोस्ट अभी Pending है। Approve होने के बाद Comments खुलेंगे।
               </p>
             )}
 
             {topComments.length === 0 ? (
-              <p style={{ color: '#64748b', fontSize: '0.88rem' }}>
+              <p style={{ color: '#85819A', fontSize: '0.88rem' }}>
                 अभी तक कोई कमेंट नहीं है। पहली प्रतिक्रिया आप दें!
               </p>
             ) : (

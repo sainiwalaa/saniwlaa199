@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  CheckCircle2,
   Cpu,
   Edit3,
   ExternalLink,
@@ -9,12 +10,14 @@ import {
   Landmark,
   MessageCircle,
   MessageSquare,
+  MoreHorizontal,
   Share2,
   ShoppingBag,
   Star,
   Trash2,
   UserCheck,
-  UserPlus
+  UserPlus,
+  XCircle
 } from 'lucide-react';
 import { CommunityCategoryId, CommunityPost, CommunityPostStats } from '../../types/community';
 import {
@@ -73,19 +76,47 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
   onRejectPost
 }) => {
   const [showShare, setShowShare] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
   const catMeta = getCategoryMeta(post.category);
   const extCheck = validateOptionalHttpsUrl(post.externalLink, 400);
   const imgCheck = validateOptionalHttpsImageUrls(post.imageUrls || [], 2, 500);
   const safeImages = (imgCheck.valid ? imgCheck.urls : []).filter(url => !brokenImages[url]);
   const isAuthor = Boolean(currentUid && currentUid === post.authorUid);
-  const canDelete = Boolean(isAuthor || isAdmin);
+  const canApproveReject = Boolean(isAdmin && post.status === 'pending' && onApprovePost && onRejectPost);
+  const canReport = Boolean(onReportPost && post.status === 'approved' && currentUid !== post.authorUid);
+  const canEdit = Boolean(isAuthor && onEditPost);
+  const canDelete = Boolean((isAuthor || isAdmin) && onDeletePost);
+  const hasMenuActions = canApproveReject || canReport || canEdit || canDelete;
+
   const postUrl = `${SITE_ORIGIN}/community/post/${post.id}`;
   const shareExcerpt = getPlainExcerpt(post.body, 110);
 
-  const previewText = compact && post.body.length > 360
-    ? `${getPlainExcerpt(post.body, 320)}`
+  const previewText = compact && post.body.length > 380
+    ? `${getPlainExcerpt(post.body, 340)}`
     : post.body;
+
+  useEffect(() => {
+    if (!showMenu) return;
+    const handleOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setShowMenu(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [showMenu]);
 
   return (
     <article className="community-card community-post-card" aria-label={post.title}>
@@ -102,77 +133,186 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
             <CommunityAvatar
               name={post.authorDisplayName}
               avatarUrl={post.authorAvatarUrl}
-              size={40}
+              size={44}
             />
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 800, fontSize: '0.94rem', color: '#172033', lineHeight: 1.25 }}>
+              <div style={{ fontWeight: 800, fontSize: '0.96rem', color: '#24213A', lineHeight: 1.25 }}>
                 {post.authorDisplayName}
               </div>
-              <div style={{ fontSize: '0.76rem', color: '#64748B', marginTop: '2px' }}>
+              <div style={{ fontSize: '0.78rem', color: '#85819A', marginTop: '2px', fontWeight: 600 }}>
                 @{post.authorUsername} &bull; {formatRelativeDate(post.createdAt)}
               </div>
             </div>
           </a>
+        </div>
 
+        <div className="community-post-header-right">
           {onToggleFollowAuthor && currentUid !== post.authorUid && (
             <button
               type="button"
               onClick={() => onToggleFollowAuthor(post.authorUid)}
-              className="community-icon-btn"
-              style={{
-                backgroundColor: isFollowingAuthor ? '#F5F7FB' : '#fef6e2',
-                borderColor: isFollowingAuthor ? '#E5EAF1' : '#F4B942',
-                color: '#101D35'
-              }}
+              className={`community-follow-pill ${isFollowingAuthor ? 'following' : ''}`}
             >
               {isFollowingAuthor ? <UserCheck size={14} /> : <UserPlus size={14} />}
               <span>{isFollowingAuthor ? 'Following' : 'Follow'}</span>
             </button>
           )}
-        </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+          {hasMenuActions && (
+            <div className="community-menu-wrap" ref={menuRef}>
+              <button
+                type="button"
+                className="community-menu-trigger"
+                aria-label="Post options menu"
+                aria-haspopup="menu"
+                aria-expanded={showMenu}
+                onClick={() => setShowMenu(prev => !prev)}
+              >
+                <MoreHorizontal size={20} />
+              </button>
+
+              {showMenu && (
+                <div className="community-menu-popover" role="menu" aria-label="Post actions">
+                  {canApproveReject && onApprovePost && onRejectPost && (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="community-menu-item approve"
+                        onClick={() => {
+                          setShowMenu(false);
+                          onApprovePost(post.id);
+                        }}
+                      >
+                        <CheckCircle2 size={15} />
+                        <span>Approve</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="community-menu-item danger"
+                        onClick={() => {
+                          setShowMenu(false);
+                          onRejectPost(post.id);
+                        }}
+                      >
+                        <XCircle size={15} />
+                        <span>Reject</span>
+                      </button>
+                    </>
+                  )}
+
+                  {canReport && onReportPost && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="community-menu-item"
+                      onClick={() => {
+                        setShowMenu(false);
+                        onReportPost(post.id);
+                      }}
+                    >
+                      <Flag size={15} />
+                      <span>Report</span>
+                    </button>
+                  )}
+
+                  {canEdit && onEditPost && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="community-menu-item"
+                      onClick={() => {
+                        setShowMenu(false);
+                        onEditPost(post);
+                      }}
+                    >
+                      <Edit3 size={15} />
+                      <span>Edit</span>
+                    </button>
+                  )}
+
+                  {canDelete && onDeletePost && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="community-menu-item danger"
+                      onClick={() => {
+                        setShowMenu(false);
+                        onDeletePost(post.id);
+                      }}
+                    >
+                      <Trash2 size={15} />
+                      <span>Delete</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="community-post-meta-strip">
+        <span
+          className="community-category-badge"
+          style={{
+            backgroundColor: catMeta.badgeBg,
+            color: catMeta.badgeColor
+          }}
+        >
+          {renderCategoryBadgeIcon(post.category, catMeta.badgeColor)}
+          <span>{catMeta.shortLabel}</span>
+        </span>
+
+        {typeof post.rating === 'number' && post.rating >= 1 && (
           <span
-            className="community-category-badge"
+            className="community-rating-pill"
+            aria-label={`Rating ${post.rating} out of 5`}
+          >
+            {[1, 2, 3, 4, 5].map(n => (
+              <Star
+                key={n}
+                size={12}
+                color="#0e7a6b"
+                fill={n <= (post.rating || 0) ? '#20BFA9' : 'none'}
+              />
+            ))}
+            <span style={{ fontSize: '0.73rem', fontWeight: 800, color: '#0e7a6b', marginLeft: '4px' }}>
+              {post.rating}/5
+            </span>
+          </span>
+        )}
+
+        {post.status === 'pending' && (
+          <span
             style={{
-              backgroundColor: catMeta.badgeBg,
-              color: catMeta.badgeColor
+              backgroundColor: '#EEE9FF',
+              color: '#5135C9',
+              fontSize: '0.72rem',
+              fontWeight: 800,
+              padding: '5px 10px',
+              borderRadius: '999px'
             }}
           >
-            {renderCategoryBadgeIcon(post.category, catMeta.badgeColor)}
-            <span>{catMeta.shortLabel}</span>
+            Pending Review
           </span>
+        )}
 
-          {post.status === 'pending' && (
-            <span
-              style={{
-                backgroundColor: '#fef3c7',
-                color: '#92400e',
-                fontSize: '0.72rem',
-                fontWeight: 800,
-                padding: '5px 10px',
-                borderRadius: '999px'
-              }}
-            >
-              Pending Review
-            </span>
-          )}
-
-          {post.status === 'rejected' && (
-            <span
-              style={{
-                backgroundColor: '#fee2e2',
-                color: '#b91c1c',
-                fontSize: '0.72rem',
-                fontWeight: 800,
-                padding: '5px 10px',
-                borderRadius: '999px'
-              }}
-            >
-              Rejected
-            </span>
-          )}
-        </div>
+        {post.status === 'rejected' && (
+          <span
+            style={{
+              backgroundColor: '#fff0f4',
+              color: '#b4233d',
+              fontSize: '0.72rem',
+              fontWeight: 800,
+              padding: '5px 10px',
+              borderRadius: '999px'
+            }}
+          >
+            Rejected
+          </span>
+        )}
       </div>
 
       <h2 className="community-post-title">
@@ -186,34 +326,6 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
           {post.title}
         </a>
       </h2>
-
-      {typeof post.rating === 'number' && post.rating >= 1 && (
-        <div
-          aria-label={`Rating ${post.rating} out of 5`}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '3px',
-            marginBottom: '10px',
-            padding: '4px 10px',
-            borderRadius: '999px',
-            backgroundColor: '#fef6e2',
-            border: '1px solid #F4B942'
-          }}
-        >
-          {[1, 2, 3, 4, 5].map(n => (
-            <Star
-              key={n}
-              size={13}
-              color="#d97706"
-              fill={n <= (post.rating || 0) ? '#F4B942' : 'none'}
-            />
-          ))}
-          <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#101D35', marginLeft: '4px' }}>
-            {post.rating}/5
-          </span>
-        </div>
-      )}
 
       <div className="community-post-body-wrap">
         <SafeRichText text={previewText} color={post.textColor} />
@@ -259,7 +371,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
       )}
 
       {post.tags.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '12px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '13px' }}>
           {post.tags.map(tag => (
             <span key={tag} className="community-tag-preview-pill">
               #{tag}
@@ -269,7 +381,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
       )}
 
       <div className="community-post-actions">
-        <div className="community-action-group">
+        <div className="community-engagement-bar">
           {post.status === 'approved' && onToggleLike && (
             <button
               type="button"
@@ -277,7 +389,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
               className={`community-icon-btn ${stats?.isLikedByMe ? 'liked' : ''}`}
               aria-label="Like discussion"
             >
-              <Heart size={15} fill={stats?.isLikedByMe ? '#e11d48' : 'none'} />
+              <Heart size={16} fill={stats?.isLikedByMe ? '#d41c4e' : 'none'} />
               <span>{stats?.likesCount ?? post.likesCount ?? 0}</span>
             </button>
           )}
@@ -290,7 +402,7 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
             }}
             className="community-icon-btn"
           >
-            <MessageSquare size={15} />
+            <MessageSquare size={16} />
             <span>{stats?.commentsCount ?? 0} Comments</span>
           </a>
 
@@ -301,75 +413,15 @@ export const CommunityPostCard: React.FC<CommunityPostCardProps> = ({
               className="community-icon-btn"
               aria-expanded={showShare}
             >
-              <Share2 size={14} />
+              <Share2 size={15} />
               <span>Share</span>
-            </button>
-          )}
-        </div>
-
-        <div className="community-action-group">
-          {isAdmin && post.status === 'pending' && onApprovePost && onRejectPost && (
-            <>
-              <button
-                type="button"
-                onClick={() => onApprovePost(post.id)}
-                className="community-icon-btn"
-                style={{ backgroundColor: '#dcfce7', borderColor: '#86efac', color: '#166534' }}
-              >
-                Approve
-              </button>
-              <button
-                type="button"
-                onClick={() => onRejectPost(post.id)}
-                className="community-icon-btn"
-                style={{ backgroundColor: '#fee2e2', borderColor: '#fca5a5', color: '#991b1b' }}
-              >
-                Reject
-              </button>
-            </>
-          )}
-
-          {onReportPost && post.status === 'approved' && currentUid !== post.authorUid && (
-            <button
-              type="button"
-              onClick={() => onReportPost(post.id)}
-              className="community-icon-btn"
-              aria-label="Report post"
-            >
-              <Flag size={14} />
-              <span>Report</span>
-            </button>
-          )}
-
-          {isAuthor && onEditPost && (
-            <button
-              type="button"
-              onClick={() => onEditPost(post)}
-              className="community-icon-btn"
-              aria-label="Edit post"
-            >
-              <Edit3 size={14} />
-              <span>Edit</span>
-            </button>
-          )}
-
-          {canDelete && onDeletePost && (
-            <button
-              type="button"
-              onClick={() => onDeletePost(post.id)}
-              className="community-icon-btn"
-              style={{ color: '#b91c1c' }}
-              aria-label="Delete post"
-            >
-              <Trash2 size={14} />
-              <span>Delete</span>
             </button>
           )}
         </div>
       </div>
 
       {showShare && post.status === 'approved' && (
-        <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px dashed #e2e8f0' }}>
+        <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px dashed #EAE6F2' }}>
           <CommunityShareBar url={postUrl} title={post.title} excerpt={shareExcerpt} />
         </div>
       )}

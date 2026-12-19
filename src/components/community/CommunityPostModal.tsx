@@ -47,6 +47,7 @@ interface CommunityPostModalProps {
   profile: CommunityUserProfile;
   editingPost?: CommunityPost | null;
   initialCategory?: CommunityCategoryId;
+  focusImages?: boolean;
   onClose: () => void;
   onSaved: (post: CommunityPost, isEdit: boolean) => void;
 }
@@ -69,27 +70,27 @@ const POST_TYPE_CARDS: Array<{
     id: 'sarkari-naukri',
     title: 'Sarkari Kaam',
     subtitle: 'फॉर्म, रिजल्ट व योजनाएँ',
-    accentColor: '#0f766e',
+    accentColor: '#0e7a6b',
     icon: 'sarkari'
   },
   {
     id: 'gyan-tech',
     title: 'Gyan & Technology',
     subtitle: 'AI, ऐप्स व टेक टिप्स',
-    accentColor: '#1d4ed8',
+    accentColor: '#5135C9',
     icon: 'tech'
   },
   {
     id: 'questions-answers',
     title: 'Questions & Answers',
     subtitle: 'सवाल पूछें व मदद करें',
-    accentColor: '#7e22ce',
+    accentColor: '#6D4AFF',
     icon: 'qa'
   }
 ];
 
 function renderPostTypeIcon(icon: 'deals' | 'sarkari' | 'tech' | 'qa', active: boolean, accent: string) {
-  const color = active ? '#101D35' : accent;
+  const color = active ? '#FFFFFF' : accent;
   if (icon === 'deals') return <ShoppingBag size={17} color={color} />;
   if (icon === 'sarkari') return <Landmark size={17} color={color} />;
   if (icon === 'tech') return <Cpu size={17} color={color} />;
@@ -100,6 +101,7 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
   profile,
   editingPost = null,
   initialCategory = 'shopping-deals',
+  focusImages = false,
   onClose,
   onSaved
 }) => {
@@ -164,6 +166,16 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const isFirstRenderRef = useRef(true);
+  const imageInput1Ref = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!focusImages) return;
+    const timer = window.setTimeout(() => {
+      imageInput1Ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      imageInput1Ref.current?.focus();
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [focusImages]);
 
   const parsedTags = useMemo(
     () =>
@@ -381,8 +393,8 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
                   </span>
                 )}
               </div>
-              <p style={{ fontSize: '0.78rem', color: '#cbd5e1', marginTop: '3px' }}>
-                {profile.displayName} (@{profile.username}) &bull; SAINIWALAA Community
+              <p style={{ fontSize: '0.78rem', color: 'rgba(255, 255, 255, 0.86)', marginTop: '3px' }}>
+                {profile.displayName} (@{profile.username}) &bull; SAINIWALAA Social
               </p>
             </div>
           </div>
@@ -399,7 +411,7 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
 
         <div className="community-composer-body">
           <div className="community-publish-notice">
-            <Sparkles size={16} color="#101D35" style={{ flexShrink: 0, marginTop: '2px' }} />
+            <Sparkles size={16} color="#6D4AFF" style={{ flexShrink: 0, marginTop: '2px' }} />
             <span>
               {isEdit
                 ? editingPost?.status === 'approved'
@@ -594,10 +606,10 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
             <section className="community-composer-subcard" aria-label="Section B — Images and Media">
               <div className="community-subcard-title">
                 <span className="community-section-badge">Section B</span>
-                <ImageIcon size={15} color="#0f766e" />
+                <ImageIcon size={15} color="#20BFA9" />
                 <span>इमेज व मीडिया URL (वैकल्पिक — अधिकतम 2 सुरक्षित https:// लिंक)</span>
               </div>
-              <p style={{ fontSize: '0.76rem', color: '#475569', marginBottom: '10px', lineHeight: 1.45 }}>
+              <p style={{ fontSize: '0.76rem', color: '#85819A', marginBottom: '10px', lineHeight: 1.45 }}>
                 सुरक्षा कारणों से केवल बाहरी <code>https://</code> इमेज लिंक ही जोड़े जा सकते हैं (केवल टेक्स्ट चर्चा के लिए इन्हें खाली छोड़ सकते हैं)।
               </p>
 
@@ -607,6 +619,7 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
                     Image URL #1 (https://)
                   </label>
                   <input
+                    ref={imageInput1Ref}
                     id="comm-post-image-1"
                     type="url"
                     maxLength={500}
@@ -656,7 +669,7 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
                   {imagesCheck.urls.map((imgUrl, idx) => (
                     <div key={`${imgUrl}_${idx}`} className="community-composer-img-preview-card">
                       {brokenPreviewUrls[imgUrl] ? (
-                        <span style={{ fontSize: '0.76rem', color: '#64748b', padding: '10px', textAlign: 'center', fontWeight: 600 }}>
+                        <span style={{ fontSize: '0.76rem', color: '#85819A', padding: '10px', textAlign: 'center', fontWeight: 600 }}>
                           इमेज प्रीव्यू लोड नहीं हो सका — कृपया URL जाँचें
                         </span>
                       ) : (
@@ -686,15 +699,15 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
               >
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   <span className="community-section-badge">Section C</span>
-                  <ExternalLink size={15} color="#1d4ed8" />
+                  <ExternalLink size={15} color="#6D4AFF" />
                   <span>संदर्भ या उत्पाद लिंक जोड़ें (Reference Links — पूर्णतः वैकल्पिक)</span>
                 </span>
                 {showReferenceSection ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
               </button>
 
               {showReferenceSection && (
-                <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px dashed #cbd5e1' }}>
-                  <p style={{ fontSize: '0.76rem', color: '#475569', marginBottom: '10px', lineHeight: 1.45 }}>
+                <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px dashed #EAE6F2' }}>
+                  <p style={{ fontSize: '0.76rem', color: '#5A5572', marginBottom: '10px', lineHeight: 1.45 }}>
                     टेक्स्ट पोस्ट के लिए कोई लिंक आवश्यक नहीं है। यदि कोई डील, आधिकारिक नोटिस या लेख साझा करना चाहें, तो सुरक्षित <code>https://</code> लिंक जोड़ें।
                   </p>
                   <div className="community-composer-row-2">
@@ -739,7 +752,7 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
             <section className="community-composer-subcard" aria-label="Section D — Tags and Rating">
               <div className="community-subcard-title">
                 <span className="community-section-badge">Section D</span>
-                <Tag size={15} color="#475569" />
+                <Tag size={15} color="#6D4AFF" />
                 <span>टैग्स व रेटिंग (Tags &amp; Rating)</span>
               </div>
 
@@ -780,13 +793,13 @@ export const CommunityPostModal: React.FC<CommunityPostModalProps> = ({
                       >
                         <Star
                           size={19}
-                          color="#F4B942"
-                          fill={rating !== null && star <= rating ? '#F4B942' : 'none'}
+                          color="#20BFA9"
+                          fill={rating !== null && star <= rating ? '#20BFA9' : 'none'}
                         />
                       </button>
                     ))}
                     {rating !== null && (
-                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#101D35', marginLeft: '6px' }}>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#5135C9', marginLeft: '6px' }}>
                         {rating}/5
                       </span>
                     )}

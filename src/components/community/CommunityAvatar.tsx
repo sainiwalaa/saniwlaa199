@@ -42,8 +42,8 @@ export const CommunityAvatar: React.FC<CommunityAvatarProps> = ({
           borderRadius: '50%',
           objectFit: 'cover',
           flexShrink: 0,
-          backgroundColor: '#F5F7FB',
-          border: '2px solid #F4B942'
+          backgroundColor: '#EEE9FF',
+          border: '2px solid #D6CCFF'
         }}
       />
     );
@@ -56,15 +56,15 @@ export const CommunityAvatar: React.FC<CommunityAvatarProps> = ({
         width: `${size}px`,
         height: `${size}px`,
         borderRadius: '50%',
-        backgroundColor: '#E5EAF1',
-        color: '#101D35',
+        backgroundColor: '#EEE9FF',
+        color: '#5135C9',
         fontWeight: 800,
         fontSize: `${Math.max(13, Math.round(size * 0.42))}px`,
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
         flexShrink: 0,
-        border: '2px solid #F4B942'
+        border: '2px solid #D6CCFF'
       }}
     >
       {initial}

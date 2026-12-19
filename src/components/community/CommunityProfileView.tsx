@@ -251,7 +251,7 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
           <h1 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '8px' }}>
             {error ? 'प्रोफ़ाइल लोड करने में त्रुटि' : 'सदस्य प्रोफ़ाइल नहीं मिली'}
           </h1>
-          <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
+          <p style={{ color: '#85819A', fontSize: '0.9rem' }}>
             {error ? error : `@${username} नाम से कोई सक्रिय प्रोफ़ाइल नहीं मिली।`}
           </p>
         </div>
@@ -268,15 +268,15 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
                     size={68}
                   />
                   <div style={{ minWidth: 0 }}>
-                    <h1 style={{ fontSize: 'clamp(1.18rem, 2.5vw, 1.42rem)', fontWeight: 800, color: '#172033', overflowWrap: 'anywhere' }}>
+                    <h1 style={{ fontSize: 'clamp(1.18rem, 2.5vw, 1.42rem)', fontWeight: 800, color: '#24213A', overflowWrap: 'anywhere' }}>
                       {profile.displayName}
                     </h1>
-                    <div style={{ fontSize: '0.88rem', color: '#64748B', fontWeight: 600, overflowWrap: 'anywhere' }}>
+                    <div style={{ fontSize: '0.88rem', color: '#6D4AFF', fontWeight: 700, overflowWrap: 'anywhere' }}>
                       @{profile.username}
                     </div>
                     {profile.city && (
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', color: '#64748B', marginTop: '3px' }}>
-                        <MapPin size={13} />
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', color: '#85819A', marginTop: '3px' }}>
+                        <MapPin size={13} color="#20BFA9" />
                         <span>{profile.city}</span>
                       </div>
                     )}
@@ -304,7 +304,7 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
               </div>
 
               {profile.bio && (
-                <p style={{ marginTop: '14px', fontSize: '0.94rem', color: '#172033', lineHeight: 1.65, overflowWrap: 'anywhere', maxWidth: '68ch' }}>
+                <p style={{ marginTop: '14px', fontSize: '0.94rem', color: '#24213A', lineHeight: 1.65, overflowWrap: 'anywhere', maxWidth: '68ch' }}>
                   {profile.bio}
                 </p>
               )}
@@ -339,8 +339,8 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
                   style={{
                     marginTop: '12px',
                     padding: '10px 12px',
-                    backgroundColor: '#f8fafc',
-                    border: '1px solid #cbd5e1',
+                    backgroundColor: '#F4F1FA',
+                    border: '1px solid #EAE6F2',
                     borderRadius: '10px',
                     display: 'flex',
                     flexWrap: 'wrap',
@@ -349,7 +349,7 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
                     gap: '10px'
                   }}
                 >
-                  <span style={{ fontSize: '0.82rem', color: '#334155', fontWeight: 600 }}>
+                  <span style={{ fontSize: '0.82rem', color: '#24213A', fontWeight: 600 }}>
                     {followAuthNotice || 'Followers/Following संख्या और सूची देखने के लिए Google Sign-In आवश्यक है।'}
                   </span>
                   <button type="button" onClick={onRequireLogin} className="community-secondary-btn">
@@ -395,10 +395,10 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
               )}
 
               {followersList && (
-                <div style={{ marginTop: '14px', padding: '12px', backgroundColor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-                  <div style={{ fontWeight: 800, fontSize: '0.84rem', marginBottom: '8px' }}>Followers</div>
+                <div style={{ marginTop: '14px', padding: '12px', backgroundColor: '#F4F1FA', borderRadius: '12px', border: '1px solid #EAE6F2' }}>
+                  <div style={{ fontWeight: 800, fontSize: '0.84rem', marginBottom: '8px', color: '#24213A' }}>Followers</div>
                   {followersList.length === 0 ? (
-                    <p style={{ fontSize: '0.82rem', color: '#64748b' }}>अभी कोई Follower नहीं है।</p>
+                    <p style={{ fontSize: '0.82rem', color: '#85819A' }}>अभी कोई Follower नहीं है।</p>
                   ) : (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                       {followersList.map(f => (
@@ -417,10 +417,10 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
               )}
 
               {followingList && (
-                <div style={{ marginTop: '14px', padding: '12px', backgroundColor: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-                  <div style={{ fontWeight: 800, fontSize: '0.84rem', marginBottom: '8px' }}>Following</div>
+                <div style={{ marginTop: '14px', padding: '12px', backgroundColor: '#F4F1FA', borderRadius: '12px', border: '1px solid #EAE6F2' }}>
+                  <div style={{ fontWeight: 800, fontSize: '0.84rem', marginBottom: '8px', color: '#24213A' }}>Following</div>
                   {followingList.length === 0 ? (
-                    <p style={{ fontSize: '0.82rem', color: '#64748b' }}>अभी किसी को Follow नहीं किया है।</p>
+                    <p style={{ fontSize: '0.82rem', color: '#85819A' }}>अभी किसी को Follow नहीं किया है।</p>
                   ) : (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                       {followingList.map(f => (
@@ -440,16 +440,16 @@ export const CommunityProfileView: React.FC<CommunityProfileViewProps> = ({
             </div>
           </section>
 
-          <h2 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#172033' }}>
+          <h2 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#24213A' }}>
             @{profile.username} की प्रकाशित पोस्ट ({posts.length})
           </h2>
 
           {posts.length === 0 ? (
-            <div className="community-card" style={{ color: '#64748B', fontSize: '0.9rem' }}>
+            <div className="community-card" style={{ color: '#85819A', fontSize: '0.9rem' }}>
               अभी तक कोई Approved पोस्ट प्रकाशित नहीं हुई है।
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
               {posts.map(p => (
                 <CommunityPostCard
                   key={p.id}

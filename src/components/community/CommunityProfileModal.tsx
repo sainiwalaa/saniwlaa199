@@ -281,7 +281,7 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
             marginBottom: '12px'
           }}
         >
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#172033', minWidth: 0 }}>
+          <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#24213A', minWidth: 0 }}>
             {isNew ? 'अपनी कम्युनिटी प्रोफ़ाइल पूरी करें' : 'प्रोफ़ाइल संपादित करें'}
           </h2>
           <button
@@ -309,7 +309,7 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
           <div>
             <label htmlFor="comm-prof-username" className="community-field-label">
               अपना Username चुनें *{' '}
-              <span style={{ fontWeight: 600, color: '#64748b' }}>
+              <span style={{ fontWeight: 600, color: '#85819A' }}>
                 {isNew ? '(बाद में बदला नहीं जाएगा)' : '(स्थायी)'}
               </span>
             </label>
@@ -330,7 +330,7 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
             />
             <p
               id="comm-prof-username-hint"
-              style={{ fontSize: '0.75rem', color: '#475569', marginTop: '5px', lineHeight: 1.5 }}
+              style={{ fontSize: '0.75rem', color: '#5A5572', marginTop: '5px', lineHeight: 1.5 }}
             >
               केवल username/handle लिखें (उदा: <code>sunil.saini</code>; <code>sainiwalaa</code> / <code>admin</code> जैसे ब्रांड नाम आरक्षित हैं) — वेबसाइट या प्रोफ़ाइल लिंक यहाँ न डालें। केवल <code>a-z</code>, <code>0-9</code>, <code>_</code> और <code>.</code> (3–30 अक्षर)।
             </p>
@@ -450,7 +450,7 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
                         </button>
                       )}
                     </div>
-                    <p style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '6px' }}>
+                    <p style={{ fontSize: '0.74rem', color: '#85819A', marginTop: '6px' }}>
                       केवल JPG, PNG या WebP (अधिकतम 2 MB)
                     </p>
                   </>
@@ -478,7 +478,7 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
                         )}
                       </div>
                     )}
-                    <p style={{ fontSize: '0.77rem', color: '#475569', lineHeight: 1.5 }}>
+                    <p style={{ fontSize: '0.77rem', color: '#5A5572', lineHeight: 1.5 }}>
                       प्रोफ़ाइल फोटो अपलोड की सुविधा जल्द उपलब्ध होगी। फिलहाल आपका Google प्रोफ़ाइल फोटो या SAINIWALAA डिफ़ॉल्ट अवतार इस्तेमाल होगा।
                     </p>
                   </div>
@@ -510,11 +510,11 @@ export const CommunityProfileModal: React.FC<CommunityProfileModalProps> = ({
           </div>
 
           {/* 6. Social Links (optional) */}
-          <div style={{ borderTop: '1px solid #E5EAF1', paddingTop: '12px' }}>
-            <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#172033', marginBottom: '4px' }}>
+          <div style={{ borderTop: '1px solid #EAE6F2', paddingTop: '12px' }}>
+            <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#24213A', marginBottom: '4px' }}>
               Social Links (पूरी तरह वैकल्पिक — Username से अलग)
             </div>
-            <p style={{ fontSize: '0.75rem', color: '#64748B', marginBottom: '10px', lineHeight: 1.5 }}>
+            <p style={{ fontSize: '0.75rem', color: '#85819A', marginBottom: '10px', lineHeight: 1.5 }}>
               Social Links भरना ज़रूरी नहीं है; इन्हें खाली छोड़ने पर भी आपकी प्रोफ़ाइल पूरी हो जाएगी। जोड़ने पर केवल मान्य <code>https://</code> लिंक दर्ज करें।
             </p>
             <div className="community-social-grid">
