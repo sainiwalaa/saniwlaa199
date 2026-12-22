@@ -18,12 +18,17 @@ import { BrandLoader, BrandLoaderVariant } from './components/BrandLoader';
 import { ApiResponse, Product, SortOption } from './types/deals';
 import { getStableId } from './utils/productUtils';
 import {
+  clearProgrammaticScrollGuard,
+  clearSavedScrollForLocation,
   configureManualScrollRestoration,
   getLocationKey,
   getSavedScrollForLocation,
+  isProgrammaticScrollActive,
   isReloadNavigation,
   restoreScrollWhenStable,
-  saveScrollForLocation
+  saveScrollForLocation,
+  ScrollRestoreResult,
+  scrollToTopForNavigation
 } from './utils/navigationState';
 import {
   AppRoute,
@@ -249,10 +254,14 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
   ]);
 
   const handleLogoClick = () => {
+    const wasDifferentRoute = typeof window !== 'undefined' && window.location.pathname !== '/';
+    if (wasDifferentRoute) {
+      clearSavedScrollForLocation('/');
+    }
     setIsDirectProductLanding(false);
     resetFilters();
     setSelectedFooterPage(null);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTopForNavigation(wasDifferentRoute ? 'auto' : 'smooth');
   };
 
   const handleOpenProduct = useCallback(
@@ -271,7 +280,7 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
     if (activeInfoPage) {
       resetFilters();
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTopForNavigation('smooth');
     setTimeout(() => {
       searchInputRef.current?.focus();
     }, 120);
@@ -661,9 +670,9 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
                       product={product}
                       index={globalIdx}
                       productPath={getProductPath(product, globalIdx)}
-                      onCardClick={() => handleOpenProduct(product)}
+                      onCardClick={handleOpenProduct}
                       isWishlisted={wishlist.has(id)}
-                      onToggleWishlist={() => toggleWishlist(id)}
+                      onToggleWishlist={toggleWishlist}
                       onAffiliateClick={handleAffiliateClick}
                     />
                   );
@@ -803,9 +812,9 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
                       product={product}
                       index={globalIdx}
                       productPath={getProductPath(product, globalIdx)}
-                      onCardClick={() => handleOpenProduct(product)}
+                      onCardClick={handleOpenProduct}
                       isWishlisted={wishlist.has(id)}
-                      onToggleWishlist={() => toggleWishlist(id)}
+                      onToggleWishlist={toggleWishlist}
                       onAffiliateClick={handleAffiliateClick}
                     />
                   );
@@ -890,7 +899,10 @@ export const App: React.FC<AppProps> = ({
   const wasPopStateRef = useRef<boolean>(false);
 
   const cancelScrollRestoreRef = useRef<(() => void) | null>(null);
+  const clearScrollTimerRef = useRef<(() => void) | null>(null);
   const isRestoringScrollRef = useRef<boolean>(false);
+  const pendingRestoreRef = useRef<{ key: string; targetY: number; retried: boolean } | null>(null);
+  const runRestoreRef = useRef<((key: string, targetY: number, isRetry?: boolean) => void) | null>(null);
   const lastLocationKeyRef = useRef<string>(
     typeof window !== 'undefined' ? getLocationKey() : resolvedInitialPath
   );
@@ -905,19 +917,29 @@ export const App: React.FC<AppProps> = ({
         scrollTimer = null;
       }
     };
+    clearScrollTimerRef.current = clearScrollTimer;
 
-    const runRestore = (key: string, targetY: number) => {
+    const runRestore = (key: string, targetY: number, isRetry = false) => {
+      clearScrollTimer();
+      clearProgrammaticScrollGuard();
       cancelScrollRestoreRef.current?.();
       isRestoringScrollRef.current = true;
+      pendingRestoreRef.current = { key, targetY, retried: isRetry };
       const stop = restoreScrollWhenStable(
         targetY,
         () => getLocationKey() !== key,
-        () => {
+        (result: ScrollRestoreResult) => {
           isRestoringScrollRef.current = false;
+          if (result === 'done' || result === 'cancelled' || isRetry) {
+            if (pendingRestoreRef.current?.key === key) {
+              pendingRestoreRef.current = null;
+            }
+          }
         }
       );
       cancelScrollRestoreRef.current = stop;
     };
+    runRestoreRef.current = runRestore;
 
     // Restore scroll position on full page reload if saved for this exact URL
     const initialKey = getLocationKey();
@@ -930,12 +952,20 @@ export const App: React.FC<AppProps> = ({
     }
 
     const handleScroll = () => {
-      if (isRestoringScrollRef.current) return;
+      if (isRestoringScrollRef.current || isProgrammaticScrollActive()) {
+        clearScrollTimer();
+        return;
+      }
+      pendingRestoreRef.current = null;
       clearScrollTimer();
       const liveKey = getLocationKey();
       scrollTimer = setTimeout(() => {
         scrollTimer = null;
-        if (!isRestoringScrollRef.current && getLocationKey() === liveKey) {
+        if (
+          !isRestoringScrollRef.current &&
+          !isProgrammaticScrollActive() &&
+          getLocationKey() === liveKey
+        ) {
           saveScrollForLocation(liveKey);
         }
       }, 160);
@@ -943,15 +973,17 @@ export const App: React.FC<AppProps> = ({
 
     const persistCurrentScroll = () => {
       clearScrollTimer();
-      if (!isRestoringScrollRef.current) {
+      if (!isRestoringScrollRef.current && !isProgrammaticScrollActive()) {
         saveScrollForLocation(getLocationKey());
       }
     };
 
     const handlePopState = () => {
       clearScrollTimer();
+      clearProgrammaticScrollGuard();
       cancelScrollRestoreRef.current?.();
       cancelScrollRestoreRef.current = null;
+      pendingRestoreRef.current = null;
       isRestoringScrollRef.current = false;
 
       inAppHistoryRef.current = Math.max(0, inAppHistoryRef.current - 1);
@@ -965,7 +997,7 @@ export const App: React.FC<AppProps> = ({
       if (savedY !== null && savedY > 0) {
         runRestore(nextKey, savedY);
       } else {
-        window.scrollTo({ top: 0, behavior: 'auto' });
+        scrollToTopForNavigation('auto');
       }
     };
 
@@ -975,14 +1007,28 @@ export const App: React.FC<AppProps> = ({
     window.addEventListener('beforeunload', persistCurrentScroll);
     return () => {
       clearScrollTimer();
+      clearScrollTimerRef.current = null;
+      clearProgrammaticScrollGuard();
       cancelScrollRestoreRef.current?.();
       cancelScrollRestoreRef.current = null;
+      pendingRestoreRef.current = null;
+      runRestoreRef.current = null;
       isRestoringScrollRef.current = false;
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('pagehide', persistCurrentScroll);
       window.removeEventListener('beforeunload', persistCurrentScroll);
     };
+  }, []);
+
+  const handleScrollContentReady = useCallback(() => {
+    const pending = pendingRestoreRef.current;
+    if (!pending || pending.retried || isRestoringScrollRef.current) return;
+    if (typeof window === 'undefined' || pending.key !== getLocationKey()) {
+      pendingRestoreRef.current = null;
+      return;
+    }
+    runRestoreRef.current?.(pending.key, pending.targetY, true);
   }, []);
 
   useEffect(() => {
@@ -1011,10 +1057,14 @@ export const App: React.FC<AppProps> = ({
   }, [route]);
 
   const cancelPendingRestoreAndSave = () => {
+    clearScrollTimerRef.current?.();
+    const shouldSaveCurrent = !isRestoringScrollRef.current && !isProgrammaticScrollActive();
+    clearProgrammaticScrollGuard();
     cancelScrollRestoreRef.current?.();
     cancelScrollRestoreRef.current = null;
+    pendingRestoreRef.current = null;
     isRestoringScrollRef.current = false;
-    if (typeof window !== 'undefined') {
+    if (shouldSaveCurrent && typeof window !== 'undefined') {
       saveScrollForLocation(getLocationKey());
     }
   };
@@ -1023,39 +1073,43 @@ export const App: React.FC<AppProps> = ({
     cancelPendingRestoreAndSave();
     inAppHistoryRef.current += 1;
     const nextPath = getResourcesPath();
-    navigateToPath(nextPath);
+    clearSavedScrollForLocation(nextPath);
+    navigateToPath(nextPath, false, undefined, true);
     lastLocationKeyRef.current = nextPath;
     setRoute({ type: 'resources' });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTopForNavigation('auto');
   };
 
   const navigateToSarkariKaam = () => {
     cancelPendingRestoreAndSave();
     inAppHistoryRef.current += 1;
     const nextPath = getSarkariKaamPath();
-    navigateToPath(nextPath);
+    clearSavedScrollForLocation(nextPath);
+    navigateToPath(nextPath, false, undefined, true);
     lastLocationKeyRef.current = nextPath;
     setRoute({ type: 'sarkari-kaam' });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTopForNavigation('auto');
   };
 
   const navigateToBlogArticle = (slug: string) => {
     cancelPendingRestoreAndSave();
     inAppHistoryRef.current += 1;
     const nextPath = getBlogArticlePath(slug);
-    navigateToPath(nextPath);
+    clearSavedScrollForLocation(nextPath);
+    navigateToPath(nextPath, false, undefined, true);
     lastLocationKeyRef.current = nextPath;
     setRoute({ type: 'blog', slug });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTopForNavigation('auto');
   };
 
   const navigateToDealsHome = () => {
     cancelPendingRestoreAndSave();
     inAppHistoryRef.current += 1;
-    navigateToPath('/');
+    clearSavedScrollForLocation('/');
+    navigateToPath('/', false, undefined, true);
     lastLocationKeyRef.current = '/';
     setRoute({ type: 'home' });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTopForNavigation('auto');
   };
 
   const navigateToCommunityHub = () => {
@@ -1063,10 +1117,11 @@ export const App: React.FC<AppProps> = ({
     wasPopStateRef.current = false;
     inAppHistoryRef.current += 1;
     const nextPath = getCommunityPath();
-    navigateToPath(nextPath);
+    clearSavedScrollForLocation(nextPath);
+    navigateToPath(nextPath, false, undefined, true);
     lastLocationKeyRef.current = nextPath;
     setRoute({ type: 'community', subRoute: { kind: 'hub' } });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTopForNavigation('auto');
   };
 
   const navigateToCommunityProfile = (username: string) => {
@@ -1075,10 +1130,11 @@ export const App: React.FC<AppProps> = ({
     const clean = username.trim().replace(/^@+/, '').toLowerCase();
     inAppHistoryRef.current += 1;
     const nextPath = getCommunityProfilePath(clean);
-    navigateToPath(nextPath);
+    clearSavedScrollForLocation(nextPath);
+    navigateToPath(nextPath, false, undefined, true);
     lastLocationKeyRef.current = nextPath;
     setRoute({ type: 'community', subRoute: { kind: 'profile', username: clean } });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTopForNavigation('auto');
   };
 
   const navigateToCommunityPost = (postId: string) => {
@@ -1086,10 +1142,11 @@ export const App: React.FC<AppProps> = ({
     wasPopStateRef.current = false;
     inAppHistoryRef.current += 1;
     const nextPath = getCommunityPostPath(postId);
-    navigateToPath(nextPath);
+    clearSavedScrollForLocation(nextPath);
+    navigateToPath(nextPath, false, undefined, true);
     lastLocationKeyRef.current = nextPath;
     setRoute({ type: 'community', subRoute: { kind: 'post', postId } });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTopForNavigation('auto');
   };
 
   const handleRestoreCommunitySubPath = (path: string) => {
@@ -1113,10 +1170,11 @@ export const App: React.FC<AppProps> = ({
       return;
     }
 
-    navigateToPath('/');
+    clearSavedScrollForLocation('/');
+    navigateToPath('/', false, undefined, true);
     lastLocationKeyRef.current = '/';
     setRoute({ type: 'home' });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToTopForNavigation('auto');
   };
 
   const renderRouteFallback = (variant: BrandLoaderVariant) => (
@@ -1190,6 +1248,7 @@ export const App: React.FC<AppProps> = ({
           subRoute={route.subRoute}
           allowSubPathRestore={!wasPopStateRef.current && inAppHistoryRef.current > 0}
           onRestoreSubPath={handleRestoreCommunitySubPath}
+          onScrollContentReady={handleScrollContentReady}
           onGoHomeDeals={navigateToDealsHome}
           onOpenResources={navigateToResources}
           onOpenSarkariKaam={navigateToSarkariKaam}

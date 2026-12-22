@@ -88,9 +88,9 @@ export const DealSection: React.FC<DealSectionProps> = ({
                 product={product}
                 index={globalIdx}
                 productPath={getProductPath(product, globalIdx)}
-                onCardClick={() => onProductClick(product)}
+                onCardClick={onProductClick}
                 isWishlisted={wishlist.has(id)}
-                onToggleWishlist={() => onToggleWishlist(id)}
+                onToggleWishlist={onToggleWishlist}
                 onAffiliateClick={onAffiliateClick}
               />
             </div>

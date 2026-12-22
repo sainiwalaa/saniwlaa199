@@ -5,6 +5,7 @@ import {
   formatPrice,
   getDiscountPercentage,
   getOptionalRating,
+  getStableId,
   hasValidLink,
   isTopPick,
   normalizeMarket
@@ -16,9 +17,9 @@ interface ProductCardProps {
   product: Product;
   index: number;
   productPath?: string;
-  onCardClick: () => void;
+  onCardClick: (product: Product) => void;
   isWishlisted: boolean;
-  onToggleWishlist: () => void;
+  onToggleWishlist: (id: string) => void;
   onAffiliateClick?: () => void;
 }
 
@@ -44,6 +45,7 @@ const ProductCardBase: React.FC<ProductCardProps> = ({
   const rating = getOptionalRating(product);
   const top = isTopPick(product);
   const validLink = hasValidLink(product.LINK);
+  const stableId = getStableId(product, index);
   const resolvedProductPath = productPath || getProductPath(product, index);
 
   const getMarketColor = (m: string) => {
@@ -58,7 +60,7 @@ const ProductCardBase: React.FC<ProductCardProps> = ({
   return (
     <div
       className="product-card-hover"
-      onClick={onCardClick}
+      onClick={() => onCardClick(product)}
       style={{
         backgroundColor: '#ffffff',
         borderRadius: '14px',
@@ -152,7 +154,7 @@ const ProductCardBase: React.FC<ProductCardProps> = ({
           className="product-card-wishlist-btn"
           onClick={(e) => {
             e.stopPropagation();
-            onToggleWishlist();
+            onToggleWishlist(stableId);
           }}
           aria-label={isWishlisted ? 'Remove from Wishlist' : 'Save to Wishlist'}
           title="Save to Wishlist"
@@ -235,7 +237,7 @@ const ProductCardBase: React.FC<ProductCardProps> = ({
               if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
                 e.preventDefault();
                 e.stopPropagation();
-                onCardClick();
+                onCardClick(product);
               } else {
                 e.stopPropagation();
               }
@@ -349,7 +351,10 @@ export const ProductCard = React.memo(ProductCardBase, (prev, next) => {
     prev.product === next.product &&
     prev.index === next.index &&
     prev.productPath === next.productPath &&
-    prev.isWishlisted === next.isWishlisted
+    prev.isWishlisted === next.isWishlisted &&
+    prev.onCardClick === next.onCardClick &&
+    prev.onToggleWishlist === next.onToggleWishlist &&
+    prev.onAffiliateClick === next.onAffiliateClick
   );
 });
 

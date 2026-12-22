@@ -104,6 +104,7 @@ interface CommunityWorkspaceProps {
   subRoute: CommunitySubRoute;
   allowSubPathRestore?: boolean;
   onRestoreSubPath?: (path: string) => void;
+  onScrollContentReady?: () => void;
   onGoHomeDeals: () => void;
   onOpenResources: () => void;
   onOpenSarkariKaam: () => void;
@@ -145,6 +146,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
   subRoute,
   allowSubPathRestore = false,
   onRestoreSubPath,
+  onScrollContentReady,
   onGoHomeDeals,
   onOpenResources,
   onOpenSarkariKaam,
@@ -168,7 +170,6 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
 
   const [activeTab, setActiveTab] = useState<CommunityFeedTab>('all');
   const [stateRestored, setStateRestored] = useState(false);
-  const [pendingScrollY, setPendingScrollY] = useState<number | null>(null);
   const [hasUnfinishedDraft, setHasUnfinishedDraft] = useState(false);
   const [detailRefreshNonce, setDetailRefreshNonce] = useState(0);
 
@@ -316,55 +317,28 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
       ) {
         didAttemptSubRouteRestoreRef.current = true;
         onRestoreSubPath(restored.lastSubPath);
-      } else if (subRoute.kind === 'hub' && restored.scrollY > 40) {
-        setPendingScrollY(restored.scrollY);
       }
     }
     setStateRestored(true);
   }, [authResolved, stateRestored, authUser, isAdmin, subRoute.kind, allowSubPathRestore, onRestoreSubPath]);
 
-  // Persist current Community working location safely (tab, sub-path, debounced scrollY)
+  // Persist current Community working location safely (tab, sub-path).
+  // Scroll position saving and restoration are owned centrally by App.tsx.
   useEffect(() => {
     if (!stateRestored || typeof window === 'undefined') return;
     const subPath = getCurrentSubPath(subRoute);
     saveCommunityUiState({
       activeTab,
       lastSubPath: subPath,
-      scrollY: window.scrollY || 0
+      scrollY: 0
     });
-
-    let scrollTimer: number | null = null;
-    const onScroll = () => {
-      if (scrollTimer !== null) {
-        window.clearTimeout(scrollTimer);
-      }
-      scrollTimer = window.setTimeout(() => {
-        saveCommunityUiState({
-          activeTab,
-          lastSubPath: subPath,
-          scrollY: window.scrollY || 0
-        });
-      }, 280);
-    };
-
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      if (scrollTimer !== null) {
-        window.clearTimeout(scrollTimer);
-      }
-    };
   }, [stateRestored, activeTab, subRoute]);
 
-  // Restore scroll once posts settle on Hub
+  // Notify the authoritative scroll controller (App.tsx) once Hub posts finish loading
   useEffect(() => {
-    if (pendingScrollY === null || loadingPosts || typeof window === 'undefined') return;
-    const timer = window.setTimeout(() => {
-      window.scrollTo({ top: pendingScrollY, behavior: 'auto' });
-      setPendingScrollY(null);
-    }, 80);
-    return () => window.clearTimeout(timer);
-  }, [pendingScrollY, loadingPosts, posts.length]);
+    if (!stateRestored || subRoute.kind !== 'hub' || loadingPosts || posts.length === 0) return;
+    onScrollContentReady?.();
+  }, [stateRestored, subRoute.kind, loadingPosts, posts.length, onScrollContentReady]);
 
   // Check if an unfinished create draft exists so user can resume in 1 click
   useEffect(() => {

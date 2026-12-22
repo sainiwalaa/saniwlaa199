@@ -29,9 +29,11 @@ import {
 } from '../utils/urlUtils';
 import {
   clearDealsFilterState,
+  clearSavedScrollForLocation,
   isReloadNavigation,
   readDealsFilterState,
-  saveDealsFilterState
+  saveDealsFilterState,
+  scrollToTopForNavigation
 } from '../utils/navigationState';
 
 const EMPTY_WISHLIST = new Set<string>();
@@ -206,18 +208,20 @@ export function useDeals(options: UseDealsOptions = {}) {
     }
   }, []);
 
-  const filterHydratedRef = useRef<boolean>(false);
+  const [filterHydrated, setFilterHydrated] = useState<boolean>(false);
+  const prevRouteTypeRef = useRef<AppRoute['type']>(initialRoute.type);
 
   useEffect(() => {
     setWishlist(getWishlistIds());
 
     if (typeof window !== 'undefined') {
       const currentRoute = parseRouteFromPathname(window.location.pathname);
+      prevRouteTypeRef.current = currentRoute.type;
       const queryFilters = parseQueryFilterParams(window.location.search);
       const hasUrlQuery = Boolean(queryFilters.query);
       const hasUrlStore = Boolean(queryFilters.store);
 
-      if (currentRoute.type === 'home') {
+      if (currentRoute.type === 'home' || currentRoute.type === 'category') {
         if (queryFilters.query) {
           setSearchQueryState(queryFilters.query);
         }
@@ -227,7 +231,7 @@ export function useDeals(options: UseDealsOptions = {}) {
             setSelectedMarketState(normalized);
           }
         }
-        if (queryFilters.category) {
+        if (currentRoute.type === 'home' && queryFilters.category) {
           pendingRouteRef.current = { type: 'category', param: queryFilters.category };
         }
       }
@@ -257,7 +261,7 @@ export function useDeals(options: UseDealsOptions = {}) {
       }
     }
 
-    filterHydratedRef.current = true;
+    setFilterHydrated(true);
 
     const cached = getCachedApiResponse();
     if (cached) {
@@ -375,10 +379,12 @@ export function useDeals(options: UseDealsOptions = {}) {
         const idx = Math.max(0, allProducts.indexOf(matched));
         setSelectedProductState(matched);
         setIsNotFoundRoute(false);
+        prevRouteTypeRef.current = 'product';
         navigateToPath(getProductPath(matched, idx), true);
       } else if (allProducts.length > 0) {
         setSelectedProductState(null);
         setIsNotFoundRoute(true);
+        prevRouteTypeRef.current = 'not-found';
       }
     } else if (route.type === 'category') {
       const matched = findCategoryByUrlParam(categories, route.param);
@@ -386,12 +392,15 @@ export function useDeals(options: UseDealsOptions = {}) {
       if (matched && matchedCount > 0) {
         setSelectedCategoryState(matched);
         setIsNotFoundRoute(false);
+        prevRouteTypeRef.current = 'category';
       } else if (allProducts.length > 0) {
         setSelectedCategoryState('All');
         setIsNotFoundRoute(true);
+        prevRouteTypeRef.current = 'not-found';
       } else {
         const readable = decodeRouteLabel(route.param);
         setSelectedCategoryState(readable || 'All');
+        prevRouteTypeRef.current = 'category';
       }
     }
   }, [isLoading, allProducts, categories, categoryCounts]);
@@ -409,18 +418,61 @@ export function useDeals(options: UseDealsOptions = {}) {
 
   // Browser Back & Forward button handling
   useEffect(() => {
+    const applyListRouteFilters = (returningFromProduct: boolean) => {
+      const queryFilters = parseQueryFilterParams(window.location.search);
+      const hasUrlQuery = Boolean(queryFilters.query);
+      const hasUrlStore = Boolean(queryFilters.store);
+      const saved = returningFromProduct ? readDealsFilterState(window.location.pathname) : null;
+
+      if (hasUrlQuery) {
+        setSearchQueryState(queryFilters.query || '');
+      } else {
+        setSearchQueryState(saved?.searchQuery || '');
+      }
+
+      if (hasUrlStore) {
+        const normalized = normalizeMarket(queryFilters.store || '');
+        setSelectedMarketState(normalized && normalized !== 'Online' ? normalized : 'All');
+      } else {
+        setSelectedMarketState(saved?.selectedMarket || 'All');
+      }
+
+      setSortOption(saved?.sortOption || 'smart');
+      setOnlyTopPicksState(Boolean(saved?.onlyTopPicks));
+      setOnlyWishlistState(Boolean(saved?.onlyWishlist));
+    };
+
     const handlePopState = () => {
       const route = parseRouteFromPathname(window.location.pathname);
+      if (
+        route.type === 'resources' ||
+        route.type === 'sarkari-kaam' ||
+        route.type === 'blog' ||
+        route.type === 'community'
+      ) {
+        return;
+      }
+
+      const wasProductRoute = prevRouteTypeRef.current === 'product';
+      prevRouteTypeRef.current = route.type;
       setSelectedFooterPage(null);
 
       if (route.type === 'not-found') {
         setActiveInfoPage(null);
         setSelectedProductState(null);
         setSelectedCategoryState('All');
+        setSearchQueryState('');
+        setSelectedMarketState('All');
+        setSortOption('smart');
+        setOnlyTopPicksState(false);
+        setOnlyWishlistState(false);
         setIsNotFoundRoute(true);
       } else if (route.type === 'page') {
         setActiveInfoPage(route.slug);
         setSelectedProductState(null);
+        setSearchQueryState('');
+        setSelectedMarketState('All');
+        setSortOption('smart');
         setOnlyTopPicksState(false);
         setOnlyWishlistState(false);
         setSelectedCategoryState('All');
@@ -433,8 +485,7 @@ export function useDeals(options: UseDealsOptions = {}) {
       } else if (route.type === 'category') {
         setActiveInfoPage(null);
         setSelectedProductState(null);
-        setOnlyTopPicksState(false);
-        setOnlyWishlistState(false);
+        applyListRouteFilters(wasProductRoute);
         const matched = findCategoryByUrlParam(categories, route.param);
         const matchedCount = matched ? categoryCounts[matched.trim().toLowerCase()] || 0 : 0;
         if (matched && matchedCount > 0) {
@@ -449,14 +500,7 @@ export function useDeals(options: UseDealsOptions = {}) {
         setSelectedProductState(null);
         setSelectedCategoryState('All');
         setIsNotFoundRoute(false);
-        const queryFilters = parseQueryFilterParams(window.location.search);
-        setSearchQueryState(queryFilters.query || '');
-        if (queryFilters.store) {
-          const normalized = normalizeMarket(queryFilters.store);
-          setSelectedMarketState(normalized && normalized !== 'Online' ? normalized : 'All');
-        } else {
-          setSelectedMarketState('All');
-        }
+        applyListRouteFilters(wasProductRoute);
       }
     };
 
@@ -466,7 +510,17 @@ export function useDeals(options: UseDealsOptions = {}) {
 
   // Persist non-sensitive UI filters per route path for safe reload restoration
   useEffect(() => {
-    if (!filterHydratedRef.current || activeInfoPage || isNotFoundRoute || selectedProduct) {
+    const currentRouteType =
+      typeof window !== 'undefined'
+        ? parseRouteFromPathname(window.location.pathname).type
+        : 'home';
+    if (
+      !filterHydrated ||
+      activeInfoPage ||
+      isNotFoundRoute ||
+      selectedProduct ||
+      (currentRouteType !== 'home' && currentRouteType !== 'category')
+    ) {
       return;
     }
     saveDealsFilterState({
@@ -477,6 +531,7 @@ export function useDeals(options: UseDealsOptions = {}) {
       onlyWishlist
     });
   }, [
+    filterHydrated,
     searchQuery,
     selectedMarket,
     sortOption,
@@ -583,6 +638,7 @@ export function useDeals(options: UseDealsOptions = {}) {
     setActiveInfoPage(null);
     setSelectedProductState(null);
     setSelectedCategoryState(cat);
+    prevRouteTypeRef.current = cat === 'All' ? 'home' : 'category';
     navigateToPath(cat === 'All' ? '/' : getCategoryPath(cat));
   }, []);
 
@@ -592,11 +648,38 @@ export function useDeals(options: UseDealsOptions = {}) {
       if (product) {
         const directIdx = allProducts.indexOf(product);
         const idx = directIdx >= 0 ? directIdx : 0;
+        const currentDepth =
+          typeof window !== 'undefined'
+            ? (window.history.state as { modalDepth?: unknown } | null)?.modalDepth
+            : undefined;
+        const nextModalDepth =
+          typeof currentDepth === 'number' && Number.isInteger(currentDepth) && currentDepth >= 1
+            ? currentDepth + 1
+            : 1;
         setActiveInfoPage(null);
         setSelectedProductState(product);
-        navigateToPath(getProductPath(product, idx));
+        prevRouteTypeRef.current = 'product';
+        navigateToPath(getProductPath(product, idx), false, { modalDepth: nextModalDepth });
       } else {
+        const modalDepth =
+          typeof window !== 'undefined'
+            ? (window.history.state as { modalDepth?: unknown } | null)?.modalDepth
+            : undefined;
         setSelectedProductState(null);
+        if (
+          typeof window !== 'undefined' &&
+          typeof modalDepth === 'number' &&
+          Number.isInteger(modalDepth) &&
+          modalDepth >= 1
+        ) {
+          if (modalDepth === 1) {
+            window.history.back();
+          } else {
+            window.history.go(-modalDepth);
+          }
+          return;
+        }
+        prevRouteTypeRef.current = selectedCategory !== 'All' ? 'category' : 'home';
         navigateToPath(selectedCategory !== 'All' ? getCategoryPath(selectedCategory) : '/');
       }
     },
@@ -614,9 +697,12 @@ export function useDeals(options: UseDealsOptions = {}) {
     setSelectedProductState(null);
     setSelectedFooterPage(null);
     setActiveInfoPage(slug);
+    prevRouteTypeRef.current = 'page';
     clearDealsFilterState('/');
-    navigateToPath(getInfoPagePath(slug));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const nextPath = getInfoPagePath(slug);
+    clearSavedScrollForLocation(nextPath);
+    navigateToPath(nextPath);
+    scrollToTopForNavigation('auto');
   }, []);
 
   const resetFilters = useCallback(() => {
@@ -629,6 +715,7 @@ export function useDeals(options: UseDealsOptions = {}) {
     setOnlyWishlistState(false);
     setSelectedProductState(null);
     setActiveInfoPage(null);
+    prevRouteTypeRef.current = 'home';
     clearDealsFilterState('/');
     clearDealsFilterState();
     navigateToPath('/');

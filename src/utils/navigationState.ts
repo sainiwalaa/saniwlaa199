@@ -23,6 +23,100 @@ const VALID_SORT_OPTIONS: ReadonlySet<SortOption> = new Set<SortOption>([
 ]);
 
 let scrollRestorationConfigured = false;
+let programmaticScrollActive = false;
+let cleanupProgrammaticScroll: (() => void) | null = null;
+
+export type ScrollRestoreResult = 'done' | 'cancelled' | 'timeout';
+
+export function isProgrammaticScrollActive(): boolean {
+  return programmaticScrollActive;
+}
+
+export function clearProgrammaticScrollGuard(): void {
+  if (cleanupProgrammaticScroll) {
+    cleanupProgrammaticScroll();
+    cleanupProgrammaticScroll = null;
+  }
+  programmaticScrollActive = false;
+}
+
+/**
+ * Scrolls the window to top while suppressing debounced scroll-position saves
+ * so intermediate scroll coordinates are never recorded under a destination route.
+ */
+export function scrollToTopForNavigation(behavior: ScrollBehavior = 'auto'): () => void {
+  if (typeof window === 'undefined') {
+    return () => {};
+  }
+
+  clearProgrammaticScrollGuard();
+  programmaticScrollActive = true;
+
+  let stopped = false;
+  let rafId = 0;
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    if (rafId) window.cancelAnimationFrame(rafId);
+    if (timeoutId) clearTimeout(timeoutId);
+    window.removeEventListener('wheel', stop);
+    window.removeEventListener('touchstart', stop);
+    window.removeEventListener('pointerdown', stop);
+    window.removeEventListener('keydown', handleKeyCancel);
+    window.removeEventListener('scroll', handleScrollSettle);
+    window.removeEventListener('scrollend', stop);
+    if (cleanupProgrammaticScroll === stop) {
+      cleanupProgrammaticScroll = null;
+    }
+    programmaticScrollActive = false;
+  };
+
+  const handleKeyCancel = (e: KeyboardEvent) => {
+    if (
+      e.key === 'ArrowDown' ||
+      e.key === 'ArrowUp' ||
+      e.key === 'PageDown' ||
+      e.key === 'PageUp' ||
+      e.key === 'Home' ||
+      e.key === 'End' ||
+      e.key === ' '
+    ) {
+      stop();
+    }
+  };
+
+  const handleScrollSettle = () => {
+    if (window.scrollY <= 4) {
+      stop();
+    }
+  };
+
+  cleanupProgrammaticScroll = stop;
+  window.scrollTo({ top: 0, left: 0, behavior });
+
+  if (behavior === 'auto') {
+    rafId = window.requestAnimationFrame(() => {
+      stop();
+    });
+    timeoutId = setTimeout(stop, 120);
+  } else {
+    if (window.scrollY <= 4) {
+      stop();
+    } else {
+      window.addEventListener('wheel', stop, { passive: true });
+      window.addEventListener('touchstart', stop, { passive: true });
+      window.addEventListener('pointerdown', stop, { passive: true });
+      window.addEventListener('keydown', handleKeyCancel);
+      window.addEventListener('scroll', handleScrollSettle, { passive: true });
+      window.addEventListener('scrollend', stop, { passive: true });
+      timeoutId = setTimeout(stop, 1000);
+    }
+  }
+
+  return stop;
+}
 
 export function configureManualScrollRestoration(): void {
   if (typeof window === 'undefined' || scrollRestorationConfigured) return;
@@ -42,9 +136,8 @@ export function getLocationKey(): string {
 }
 
 export function getFilterRouteKey(pathname?: string): string {
-  if (pathname) return pathname.replace(/\/+$/, '') || '/';
-  if (typeof window === 'undefined') return '/';
-  return window.location.pathname.replace(/\/+$/, '') || '/';
+  const raw = pathname || (typeof window !== 'undefined' ? window.location.pathname : '/');
+  return (raw.replace(/\/+$/, '') || '/').toLowerCase();
 }
 
 export function isReloadNavigation(): boolean {
@@ -136,10 +229,10 @@ export function clearSavedScrollForLocation(key?: string): void {
 export function restoreScrollWhenStable(
   targetY: number,
   isCancelled?: () => boolean,
-  onDone?: () => void
+  onDone?: (result: ScrollRestoreResult) => void
 ): () => void {
   if (typeof window === 'undefined' || !Number.isFinite(targetY) || targetY <= 0) {
-    onDone?.();
+    onDone?.('done');
     return () => {};
   }
 
@@ -150,16 +243,20 @@ export function restoreScrollWhenStable(
   const maxAttempts = 28; // ~2.8s max retry window
   const deadline = Date.now() + 3000;
 
-  const stop = () => {
+  const stop = (result: ScrollRestoreResult = 'cancelled') => {
     if (stopped) return;
     stopped = true;
     if (rafId) window.cancelAnimationFrame(rafId);
     if (timeoutId) clearTimeout(timeoutId);
-    window.removeEventListener('wheel', stop);
-    window.removeEventListener('touchstart', stop);
-    window.removeEventListener('pointerdown', stop);
+    window.removeEventListener('wheel', handleUserCancel);
+    window.removeEventListener('touchstart', handleUserCancel);
+    window.removeEventListener('pointerdown', handleUserCancel);
     window.removeEventListener('keydown', handleKeyCancel);
-    onDone?.();
+    onDone?.(result);
+  };
+
+  const handleUserCancel = () => {
+    stop('cancelled');
   };
 
   const handleKeyCancel = (e: KeyboardEvent) => {
@@ -172,18 +269,18 @@ export function restoreScrollWhenStable(
       e.key === 'End' ||
       e.key === ' '
     ) {
-      stop();
+      stop('cancelled');
     }
   };
 
-  window.addEventListener('wheel', stop, { passive: true });
-  window.addEventListener('touchstart', stop, { passive: true });
-  window.addEventListener('pointerdown', stop, { passive: true });
+  window.addEventListener('wheel', handleUserCancel, { passive: true });
+  window.addEventListener('touchstart', handleUserCancel, { passive: true });
+  window.addEventListener('pointerdown', handleUserCancel, { passive: true });
   window.addEventListener('keydown', handleKeyCancel);
 
   const attemptRestore = () => {
     if (stopped || (isCancelled && isCancelled())) {
-      stop();
+      stop('cancelled');
       return;
     }
 
@@ -200,7 +297,7 @@ export function restoreScrollWhenStable(
         if (!stopped && !(isCancelled && isCancelled()) && Math.abs(window.scrollY - targetY) > 12) {
           window.scrollTo({ top: targetY, left: 0, behavior: 'auto' });
         }
-        stop();
+        stop('done');
       });
       return;
     }
@@ -214,7 +311,7 @@ export function restoreScrollWhenStable(
       if (maxScrollable > 0) {
         window.scrollTo({ top: Math.min(targetY, maxScrollable), left: 0, behavior: 'auto' });
       }
-      stop();
+      stop('timeout');
       return;
     }
 
@@ -224,7 +321,7 @@ export function restoreScrollWhenStable(
   };
 
   rafId = window.requestAnimationFrame(attemptRestore);
-  return stop;
+  return () => stop('cancelled');
 }
 
 export function saveDealsFilterState(
