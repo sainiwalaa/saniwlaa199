@@ -15,7 +15,10 @@ import { MobileBottomNav } from './components/MobileBottomNav';
 import { LoadingSkeleton } from './components/LoadingSkeleton';
 import { EmptyState } from './components/EmptyState';
 import { BrandLoader, BrandLoaderVariant } from './components/BrandLoader';
+import { AssistantLauncher } from './components/assistant/AssistantLauncher';
 import { ApiResponse, Product, SortOption } from './types/deals';
+import { AssistantContextData, AssistantDealFilterAction } from './types/assistant';
+import { getCachedApiResponse } from './services/cacheService';
 import { getStableId } from './utils/productUtils';
 import {
   clearProgrammaticScrollGuard,
@@ -111,6 +114,7 @@ interface DealsWorkspaceProps {
   onNavigateResources: () => void;
   onNavigateSarkariKaam: () => void;
   onNavigateCommunity: () => void;
+  onNavigateBlogArticle: (slug: string) => void;
   initialApiData?: ApiResponse | null;
   initialPathname?: string;
 }
@@ -125,6 +129,7 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
   onNavigateResources,
   onNavigateSarkariKaam,
   onNavigateCommunity,
+  onNavigateBlogArticle,
   initialApiData = null,
   initialPathname
 }) => {
@@ -875,6 +880,32 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
         onToggleWishlist={() => setOnlyWishlist(!onlyWishlist)}
         onRefresh={refresh}
       />
+
+      {/* Lazy-Loaded SAINIWALAA AI Assistant (Phase 1A) */}
+      <AssistantLauncher
+        context={{
+          products: allProducts,
+          productIndexMap,
+          selectedProduct,
+          selectedProductIndex,
+          isDealsRoute: true,
+          onOpenProduct: (product) => handleOpenProduct(product),
+          onApplyDealsFilter: (action: AssistantDealFilterAction) => {
+            setIsDirectProductLanding(false);
+            setOnlyTopPicks(false);
+            setOnlyWishlist(false);
+            if (action.market !== undefined) setSelectedMarket(action.market);
+            if (action.category !== undefined) setSelectedCategory(action.category);
+            if (action.searchQuery !== undefined) setSearchQuery(action.searchQuery);
+            if (action.sortOption !== undefined) setSortOption(action.sortOption);
+            scrollToTopForNavigation('auto');
+          },
+          onOpenArticle: onNavigateBlogArticle,
+          onOpenSarkariKaam: onNavigateSarkariKaam,
+          onOpenResources: onNavigateResources,
+          onOpenCommunity: onNavigateCommunity
+        }}
+      />
     </div>
   );
 };
@@ -1165,82 +1196,125 @@ export const App: React.FC<AppProps> = ({
     <BrandLoader variant={variant} fullHeight showSkeletonBars />
   );
 
+  const buildSharedAssistantContext = (): AssistantContextData => {
+    const products =
+      (initialApiData?.products && initialApiData.products.length > 0
+        ? initialApiData.products
+        : typeof window !== 'undefined'
+          ? getCachedApiResponse(true)?.products || []
+          : []) as Product[];
+    const indexMap = new Map<Product, number>();
+    products.forEach((p, idx) => indexMap.set(p, idx));
+    return {
+      products,
+      productIndexMap: indexMap,
+      selectedProduct: null,
+      selectedProductIndex: -1,
+      isDealsRoute: false,
+      onOpenProduct: (product, index) => {
+        cancelPendingRestoreAndSave();
+        inAppHistoryRef.current += 1;
+        const nextPath = getProductPath(product, index);
+        clearSavedScrollForLocation(nextPath);
+        navigateToPath(nextPath, false, undefined, true);
+        setRoute({ type: 'product', param: nextPath.replace(/^\/product\//, '') });
+        scrollToTopForNavigation('auto');
+      },
+      onOpenArticle: navigateToBlogArticle,
+      onOpenSarkariKaam: navigateToSarkariKaam,
+      onOpenResources: navigateToResources,
+      onOpenCommunity: navigateToCommunityHub
+    };
+  };
+
   if (route.type === 'resources') {
     return (
-      <Suspense fallback={renderRouteFallback('blog')}>
-        <BlogLayoutShell
-          onBack={handleBlogBack}
-          onGoHomeDeals={navigateToDealsHome}
-          onOpenResources={navigateToResources}
-          onOpenSarkariKaam={navigateToSarkariKaam}
-        >
-          <BlogHomeView
-            onOpenArticle={navigateToBlogArticle}
-            onOpenSarkariKaam={navigateToSarkariKaam}
+      <>
+        <Suspense fallback={renderRouteFallback('blog')}>
+          <BlogLayoutShell
+            onBack={handleBlogBack}
             onGoHomeDeals={navigateToDealsHome}
-          />
-        </BlogLayoutShell>
-      </Suspense>
+            onOpenResources={navigateToResources}
+            onOpenSarkariKaam={navigateToSarkariKaam}
+          >
+            <BlogHomeView
+              onOpenArticle={navigateToBlogArticle}
+              onOpenSarkariKaam={navigateToSarkariKaam}
+              onGoHomeDeals={navigateToDealsHome}
+            />
+          </BlogLayoutShell>
+        </Suspense>
+        <AssistantLauncher context={buildSharedAssistantContext()} />
+      </>
     );
   }
 
   if (route.type === 'sarkari-kaam') {
     return (
-      <Suspense fallback={renderRouteFallback('sarkari')}>
-        <BlogLayoutShell
-          onBack={handleBlogBack}
-          onGoHomeDeals={navigateToDealsHome}
-          onOpenResources={navigateToResources}
-          onOpenSarkariKaam={navigateToSarkariKaam}
-        >
-          <SarkariKaamView
-            onOpenArticle={navigateToBlogArticle}
-            onOpenResourcesIndex={navigateToResources}
+      <>
+        <Suspense fallback={renderRouteFallback('sarkari')}>
+          <BlogLayoutShell
+            onBack={handleBlogBack}
             onGoHomeDeals={navigateToDealsHome}
-          />
-        </BlogLayoutShell>
-      </Suspense>
+            onOpenResources={navigateToResources}
+            onOpenSarkariKaam={navigateToSarkariKaam}
+          >
+            <SarkariKaamView
+              onOpenArticle={navigateToBlogArticle}
+              onOpenResourcesIndex={navigateToResources}
+              onGoHomeDeals={navigateToDealsHome}
+            />
+          </BlogLayoutShell>
+        </Suspense>
+        <AssistantLauncher context={buildSharedAssistantContext()} />
+      </>
     );
   }
 
   if (route.type === 'blog') {
     return (
-      <Suspense fallback={renderRouteFallback('blog')}>
-        <BlogLayoutShell
-          onBack={handleBlogBack}
-          onGoHomeDeals={navigateToDealsHome}
-          onOpenResources={navigateToResources}
-          onOpenSarkariKaam={navigateToSarkariKaam}
-        >
-          <BlogArticleView
-            slug={route.slug}
+      <>
+        <Suspense fallback={renderRouteFallback('blog')}>
+          <BlogLayoutShell
             onBack={handleBlogBack}
-            onOpenArticle={navigateToBlogArticle}
-            onOpenResourcesIndex={navigateToResources}
-            onOpenSarkariKaam={navigateToSarkariKaam}
             onGoHomeDeals={navigateToDealsHome}
-          />
-        </BlogLayoutShell>
-      </Suspense>
+            onOpenResources={navigateToResources}
+            onOpenSarkariKaam={navigateToSarkariKaam}
+          >
+            <BlogArticleView
+              slug={route.slug}
+              onBack={handleBlogBack}
+              onOpenArticle={navigateToBlogArticle}
+              onOpenResourcesIndex={navigateToResources}
+              onOpenSarkariKaam={navigateToSarkariKaam}
+              onGoHomeDeals={navigateToDealsHome}
+            />
+          </BlogLayoutShell>
+        </Suspense>
+        <AssistantLauncher context={buildSharedAssistantContext()} />
+      </>
     );
   }
 
   if (route.type === 'community') {
     return (
-      <Suspense fallback={renderRouteFallback('community')}>
-        <CommunityWorkspace
-          subRoute={route.subRoute}
-          allowSubPathRestore={!wasPopStateRef.current && inAppHistoryRef.current > 0}
-          onRestoreSubPath={handleRestoreCommunitySubPath}
-          onScrollContentReady={handleScrollContentReady}
-          onGoHomeDeals={navigateToDealsHome}
-          onOpenResources={navigateToResources}
-          onOpenSarkariKaam={navigateToSarkariKaam}
-          onNavigateCommunityHub={navigateToCommunityHub}
-          onNavigateProfile={navigateToCommunityProfile}
-          onNavigatePost={navigateToCommunityPost}
-        />
-      </Suspense>
+      <>
+        <Suspense fallback={renderRouteFallback('community')}>
+          <CommunityWorkspace
+            subRoute={route.subRoute}
+            allowSubPathRestore={!wasPopStateRef.current && inAppHistoryRef.current > 0}
+            onRestoreSubPath={handleRestoreCommunitySubPath}
+            onScrollContentReady={handleScrollContentReady}
+            onGoHomeDeals={navigateToDealsHome}
+            onOpenResources={navigateToResources}
+            onOpenSarkariKaam={navigateToSarkariKaam}
+            onNavigateCommunityHub={navigateToCommunityHub}
+            onNavigateProfile={navigateToCommunityProfile}
+            onNavigatePost={navigateToCommunityPost}
+          />
+        </Suspense>
+        <AssistantLauncher context={buildSharedAssistantContext()} />
+      </>
     );
   }
 
@@ -1249,8 +1323,9 @@ export const App: React.FC<AppProps> = ({
       onNavigateResources={navigateToResources}
       onNavigateSarkariKaam={navigateToSarkariKaam}
       onNavigateCommunity={navigateToCommunityHub}
+      onNavigateBlogArticle={navigateToBlogArticle}
       initialApiData={initialApiData}
-      initialPathname={resolvedInitialPath}
+      initialPathname={initialPathname}
     />
   );
 };
