@@ -182,7 +182,11 @@ export function useDeals(options: UseDealsOptions = {}) {
     };
   }, []);
 
+  const isManualRefreshInFlightRef = useRef<boolean>(false);
+
   const loadData = useCallback(async (isManualRefresh = false) => {
+    if (isManualRefresh && isManualRefreshInFlightRef.current) return;
+    if (isManualRefresh) isManualRefreshInFlightRef.current = true;
     activeLoadsRef.current += 1;
     if (isManualRefresh) setIsRefreshing(true);
     else if (!hasDataRef.current) setIsLoading(true);
@@ -198,8 +202,11 @@ export function useDeals(options: UseDealsOptions = {}) {
       if (!isMountedRef.current) return;
       if (!hasDataRef.current) {
         setError(err?.message || 'Unable to connect to SAINIWALAA Deals server.');
+      } else if (isManualRefresh) {
+        setError('Could not refresh latest deals. Showing saved deals.');
       }
     } finally {
+      if (isManualRefresh) isManualRefreshInFlightRef.current = false;
       activeLoadsRef.current = Math.max(0, activeLoadsRef.current - 1);
       if (isMountedRef.current && activeLoadsRef.current === 0) {
         setIsLoading(false);

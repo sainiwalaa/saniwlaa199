@@ -208,6 +208,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
 
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [feedSettled, setFeedSettled] = useState<boolean>(false);
 
   const feedCacheRef = useRef<Map<string, FeedCacheEntry>>(new Map());
   const contributorCacheRef = useRef<{ posts: CommunityPost[]; ts: number } | null>(null);
@@ -240,6 +241,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
     if (!firebaseReady) {
       logFirebaseConfigDiagnosticsOnce();
       setAuthResolved(true);
+      setFeedSettled(true);
       return;
     }
     return subscribeCommunityAuth(async (user, redirectError) => {
@@ -334,11 +336,12 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
     });
   }, [stateRestored, activeTab, subRoute]);
 
-  // Notify the authoritative scroll controller (App.tsx) once Hub posts finish loading
+  // Notify the authoritative scroll controller (App.tsx) once initial Hub feed attempt settles
+  // (including empty feed or failed request, so restoration never hangs indefinitely).
   useEffect(() => {
-    if (!stateRestored || subRoute.kind !== 'hub' || loadingPosts || posts.length === 0) return;
+    if (!stateRestored || subRoute.kind !== 'hub' || loadingPosts || !feedSettled) return;
     onScrollContentReady?.();
-  }, [stateRestored, subRoute.kind, loadingPosts, posts.length, onScrollContentReady]);
+  }, [stateRestored, subRoute.kind, loadingPosts, feedSettled, onScrollContentReady]);
 
   // Check if an unfinished create draft exists so user can resume in 1 click
   useEffect(() => {
@@ -368,6 +371,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
         setLastPostDoc(cached.lastDoc);
         setHasMorePosts(cached.hasMore);
         setLoadingPosts(false);
+        setFeedSettled(true);
         setFeedError(null);
         setErrorMessage(null);
         const missingStats = cached.posts.filter(p => postStatsMap[p.id] === undefined);
@@ -442,6 +446,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
     } finally {
       if (isMountedRef.current && reqId === feedRequestIdRef.current) {
         setLoadingPosts(false);
+        setFeedSettled(true);
       }
     }
   };

@@ -387,16 +387,33 @@ export function updateDocumentSeo({
     isLoading &&
     (parsedWindowRoute?.type === 'product' || parsedWindowRoute?.type === 'category')
   ) {
+    const formatSlugLabel = (rawSlug: string): string => {
+      let decoded = rawSlug;
+      try {
+        decoded = decodeURIComponent(rawSlug);
+      } catch {
+        decoded = rawSlug;
+      }
+      const cleaned = decoded
+        .replace(/[-_]+/g, ' ')
+        .replace(/[^\p{L}\p{N}\s&]/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 60);
+      if (!cleaned) return '';
+      return cleaned.replace(/\b[a-z]/g, ch => ch.toUpperCase());
+    };
+
     canonicalUrl = `${SITE_ORIGIN}${currentPathname}`;
     robots = hasLowValueFilter ? 'noindex, follow' : 'index, follow';
     if (parsedWindowRoute.type === 'category') {
-      const catLabel = parsedWindowRoute.param.replace(/-/g, ' ').trim();
+      const catLabel = formatSlugLabel(parsedWindowRoute.param);
       if (catLabel) {
         title = `${catLabel} Deals & Offers – SAINIWALAA Deals`;
         description = `Browse ${catLabel} deals and offers from Amazon, Flipkart, Meesho & AJIO on SAINIWALAA Deals.`;
       }
     } else {
-      const rawNamePart = parsedWindowRoute.param.split('--')[0]?.replace(/-/g, ' ').trim();
+      const rawNamePart = formatSlugLabel(parsedWindowRoute.param.split('--')[0] || '');
       if (rawNamePart) {
         title = `${rawNamePart} – Deal | SAINIWALAA Deals`;
         description = `View details and current store link for ${rawNamePart} on SAINIWALAA Deals.`;
@@ -417,7 +434,7 @@ export function updateDocumentSeo({
   upsertMeta('property', 'og:type', ogType);
   upsertMeta('property', 'og:title', title);
   upsertMeta('property', 'og:description', description);
-  upsertMeta('property', 'og:url', canonicalUrl || `${SITE_ORIGIN}${currentPathname}`);
+  upsertMeta('property', 'og:url', canonicalUrl);
   upsertMeta('property', 'og:image', ogImage);
 
   upsertMeta(

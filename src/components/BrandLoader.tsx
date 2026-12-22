@@ -34,6 +34,83 @@ const VARIANT_COPY: Record<BrandLoaderVariant, { message: string; subMessage: st
   }
 };
 
+const BrandBagSvg: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
+  const size = compact ? 36 : 68;
+  return (
+    <svg
+      className="brand-loader-mascot"
+      width={size}
+      height={size}
+      viewBox="0 0 64 64"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        d="M22 24C22 16.82 26.48 12 32 12C37.52 12 42 16.82 42 24"
+        stroke="#0f172a"
+        strokeWidth={compact ? '4.5' : '4.2'}
+        strokeLinecap="round"
+      />
+      {!compact && (
+        <path
+          className="brand-loader-spark"
+          d="M54 9L55.3 12.7L59 14L55.3 15.3L54 19L52.7 15.3L49 14L52.7 12.7L54 9Z"
+          fill="#f59e0b"
+        />
+      )}
+      <path
+        d="M14 23C14 20.79 15.79 19 18 19H46C48.21 19 50 20.79 50 23L53 47C53.36 49.94 51.07 52.5 48.11 52.5H15.89C12.93 52.5 10.64 49.94 11 47L14 23Z"
+        fill={compact ? '#f59e0b' : '#fbbf24'}
+        stroke="#0f172a"
+        strokeWidth={compact ? '3' : '2.8'}
+        strokeLinejoin="round"
+      />
+      {!compact && (
+        <path
+          d="M12 42H52L53 47C53.36 49.94 51.07 52.5 48.11 52.5H15.89C12.93 52.5 10.64 49.94 11 47L12 42Z"
+          fill="#f59e0b"
+          opacity="0.55"
+        />
+      )}
+      <path
+        d={compact ? 'M18 23.5H46' : 'M18.5 23.5H45.5'}
+        stroke={compact ? '#fde68a' : '#fef3c7'}
+        strokeWidth={compact ? '2.5' : '2.4'}
+        strokeLinecap="round"
+        opacity={compact ? '0.85' : undefined}
+      />
+      {!compact && (
+        <>
+          <circle cx="22" cy="24.5" r="2.2" fill="#0f172a" />
+          <circle cx="42" cy="24.5" r="2.2" fill="#0f172a" />
+        </>
+      )}
+      <circle cx="25.5" cy="34.5" r={compact ? '2.6' : '2.7'} fill="#0f172a" />
+      <circle cx="38.5" cy="34.5" r={compact ? '2.6' : '2.7'} fill="#0f172a" />
+      <circle cx="26.4" cy={compact ? '33.6' : '33.5'} r={compact ? '0.9' : '0.95'} fill="#ffffff" />
+      <circle cx="39.4" cy={compact ? '33.6' : '33.5'} r={compact ? '0.9' : '0.95'} fill="#ffffff" />
+      {!compact && (
+        <>
+          <ellipse cx="20.5" cy="38.5" rx="2.4" ry="1.3" fill="#e11d48" opacity="0.28" />
+          <ellipse cx="43.5" cy="38.5" rx="2.4" ry="1.3" fill="#e11d48" opacity="0.28" />
+        </>
+      )}
+      <path
+        d={compact ? 'M27.5 40.5C29 42.8 35 42.8 36.5 40.5' : 'M27.2 40.2C29 43 35 43 36.8 40.2'}
+        stroke="#0f172a"
+        strokeWidth={compact ? '2.6' : '2.5'}
+        strokeLinecap="round"
+      />
+      <g className="brand-loader-leg-left">
+        <ellipse cx="25" cy="56" rx={compact ? '4.2' : '4.5'} ry={compact ? '2.6' : '2.7'} fill="#0f172a" />
+      </g>
+      <g className="brand-loader-leg-right">
+        <ellipse cx="39" cy="56" rx={compact ? '4.2' : '4.5'} ry={compact ? '2.6' : '2.7'} fill="#0f172a" />
+      </g>
+    </svg>
+  );
+};
+
 export const BrandLoader: React.FC<BrandLoaderProps> = ({
   variant = 'route',
   message,
@@ -55,57 +132,7 @@ export const BrandLoader: React.FC<BrandLoaderProps> = ({
         aria-busy="true"
       >
         <div className="brand-loader-mascot-wrap brand-loader-mascot-wrap--sm" aria-hidden="true">
-          <svg
-            className="brand-loader-mascot"
-            width="36"
-            height="36"
-            viewBox="0 0 64 64"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            {/* Friendly navy shopping bag handle */}
-            <path
-              d="M22 24C22 16.82 26.48 12 32 12C37.52 12 42 16.82 42 24"
-              stroke="#0f172a"
-              strokeWidth="4.5"
-              strokeLinecap="round"
-            />
-            {/* Amber bag body */}
-            <path
-              d="M14 23C14 20.79 15.79 19 18 19H46C48.21 19 50 20.79 50 23L53 47C53.36 49.94 51.07 52.5 48.11 52.5H15.89C12.93 52.5 10.64 49.94 11 47L14 23Z"
-              fill="#f59e0b"
-              stroke="#0f172a"
-              strokeWidth="3"
-              strokeLinejoin="round"
-            />
-            {/* Highlight ribbon */}
-            <path
-              d="M18 23.5H46"
-              stroke="#fde68a"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              opacity="0.85"
-            />
-            {/* Friendly eyes */}
-            <circle cx="25.5" cy="34.5" r="2.6" fill="#0f172a" />
-            <circle cx="38.5" cy="34.5" r="2.6" fill="#0f172a" />
-            <circle cx="26.4" cy="33.6" r="0.9" fill="#ffffff" />
-            <circle cx="39.4" cy="33.6" r="0.9" fill="#ffffff" />
-            {/* Warm smile */}
-            <path
-              d="M27.5 40.5C29 42.8 35 42.8 36.5 40.5"
-              stroke="#0f172a"
-              strokeWidth="2.6"
-              strokeLinecap="round"
-            />
-            {/* Little walking feet */}
-            <g className="brand-loader-leg-left">
-              <ellipse cx="25" cy="56" rx="4.2" ry="2.6" fill="#0f172a" />
-            </g>
-            <g className="brand-loader-leg-right">
-              <ellipse cx="39" cy="56" rx="4.2" ry="2.6" fill="#0f172a" />
-            </g>
-          </svg>
+          <BrandBagSvg compact />
         </div>
         <div className="brand-loader-compact-text">
           <span className="brand-loader-compact-title">{resolvedMessage}</span>
@@ -125,74 +152,7 @@ export const BrandLoader: React.FC<BrandLoaderProps> = ({
       <div className="brand-loader-card">
         <div className="brand-loader-stage" aria-hidden="true">
           <div className="brand-loader-mascot-wrap">
-            <svg
-              className="brand-loader-mascot"
-              width="68"
-              height="68"
-              viewBox="0 0 64 64"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              {/* Handle */}
-              <path
-                d="M22 24C22 16.82 26.48 12 32 12C37.52 12 42 16.82 42 24"
-                stroke="#0f172a"
-                strokeWidth="4.2"
-                strokeLinecap="round"
-              />
-              {/* Sparkle star */}
-              <path
-                className="brand-loader-spark"
-                d="M54 9L55.3 12.7L59 14L55.3 15.3L54 19L52.7 15.3L49 14L52.7 12.7L54 9Z"
-                fill="#f59e0b"
-              />
-              {/* Bag body */}
-              <path
-                d="M14 23C14 20.79 15.79 19 18 19H46C48.21 19 50 20.79 50 23L53 47C53.36 49.94 51.07 52.5 48.11 52.5H15.89C12.93 52.5 10.64 49.94 11 47L14 23Z"
-                fill="#fbbf24"
-                stroke="#0f172a"
-                strokeWidth="2.8"
-                strokeLinejoin="round"
-              />
-              {/* Lower amber shade for depth */}
-              <path
-                d="M12 42H52L53 47C53.36 49.94 51.07 52.5 48.11 52.5H15.89C12.93 52.5 10.64 49.94 11 47L12 42Z"
-                fill="#f59e0b"
-                opacity="0.55"
-              />
-              {/* Rim highlight */}
-              <path
-                d="M18.5 23.5H45.5"
-                stroke="#fef3c7"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-              />
-              {/* Handle rivets */}
-              <circle cx="22" cy="24.5" r="2.2" fill="#0f172a" />
-              <circle cx="42" cy="24.5" r="2.2" fill="#0f172a" />
-              {/* Cute eyes */}
-              <circle cx="25.5" cy="34.5" r="2.7" fill="#0f172a" />
-              <circle cx="38.5" cy="34.5" r="2.7" fill="#0f172a" />
-              <circle cx="26.4" cy="33.5" r="0.95" fill="#ffffff" />
-              <circle cx="39.4" cy="33.5" r="0.95" fill="#ffffff" />
-              {/* Rosy cheeks */}
-              <ellipse cx="20.5" cy="38.5" rx="2.4" ry="1.3" fill="#e11d48" opacity="0.28" />
-              <ellipse cx="43.5" cy="38.5" rx="2.4" ry="1.3" fill="#e11d48" opacity="0.28" />
-              {/* Smile */}
-              <path
-                d="M27.2 40.2C29 43 35 43 36.8 40.2"
-                stroke="#0f172a"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              />
-              {/* Walking feet */}
-              <g className="brand-loader-leg-left">
-                <ellipse cx="25" cy="56" rx="4.5" ry="2.7" fill="#0f172a" />
-              </g>
-              <g className="brand-loader-leg-right">
-                <ellipse cx="39" cy="56" rx="4.5" ry="2.7" fill="#0f172a" />
-              </g>
-            </svg>
+            <BrandBagSvg />
           </div>
           <div className="brand-loader-shadow" />
         </div>

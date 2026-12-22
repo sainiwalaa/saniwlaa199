@@ -66,6 +66,10 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
       mq.addEventListener('change', onChange);
       return () => mq.removeEventListener('change', onChange);
     }
+    if (mq.addListener) {
+      mq.addListener(onChange);
+      return () => mq.removeListener(onChange);
+    }
     return undefined;
   }, []);
 
@@ -145,10 +149,11 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
 
           <div style={{ marginTop: '16px', display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
             <button
+              type="button"
               onClick={onExploreClick}
               style={{
                 backgroundColor: 'var(--color-saffron)',
-                color: '#ffffff',
+                color: '#0f172a',
                 padding: '8px 18px',
                 borderRadius: '8px',
                 fontSize: '0.85rem',
@@ -268,6 +273,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
         {validItems.length > 1 && (
           <>
             <button
+              type="button"
               aria-label="Previous banner"
               className="hero-nav-btn hero-nav-prev"
               onClick={(e) => {
@@ -291,6 +297,7 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
               <ChevronLeft size={18} />
             </button>
             <button
+              type="button"
               aria-label="Next banner"
               className="hero-nav-btn hero-nav-next"
               onClick={(e) => {
@@ -349,13 +356,13 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
                   }}
                 >
                   <span
+                    className="hero-dot-pill"
                     style={{
                       display: 'block',
                       width: idx === safeIndex ? '20px' : '6px',
                       height: '6px',
                       borderRadius: '3px',
-                      backgroundColor: idx === safeIndex ? (validColor || 'var(--color-saffron)') : 'rgba(255,255,255,0.55)',
-                      transition: 'all 0.2s ease'
+                      backgroundColor: idx === safeIndex ? (validColor || 'var(--color-saffron)') : 'rgba(255,255,255,0.55)'
                     }}
                   />
                 </button>

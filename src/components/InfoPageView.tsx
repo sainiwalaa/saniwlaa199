@@ -243,7 +243,7 @@ export const InfoPageView: React.FC<InfoPageViewProps> = ({
                   padding: '6px 12px',
                   borderRadius: '20px',
                   backgroundColor: isCurrent ? 'var(--color-saffron)' : '#f8fafc',
-                  color: isCurrent ? '#ffffff' : 'var(--color-text-muted)',
+                  color: isCurrent ? '#0f172a' : 'var(--color-text-muted)',
                   border: `1px solid ${isCurrent ? 'var(--color-saffron)' : 'var(--color-border)'}`
                 }}
               >

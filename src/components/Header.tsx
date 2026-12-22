@@ -133,6 +133,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Search Bar with Integrated Amber Search Button */}
           <form onSubmit={handleSearchSubmit} className="header-search-wrap">
             <div
+              className="header-search-box"
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -164,13 +165,13 @@ export const Header: React.FC<HeaderProps> = ({
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Search deals across Amazon, Flipkart, Meesho... (e.g. kurti, shoes, under 500)"
                 aria-label="Search deals"
+                className="header-search-input"
                 style={{
                   flex: 1,
                   minWidth: 0,
                   height: '100%',
                   background: 'transparent',
                   border: 'none',
-                  outline: 'none',
                   color: '#ffffff',
                   fontSize: '0.88rem',
                   fontFamily: 'inherit'
@@ -234,7 +235,7 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <RefreshCw
                 size={15}
-                style={{ animation: isRefreshing ? 'spin 1s linear infinite' : 'none' }}
+                className={isRefreshing ? 'refresh-spin-icon' : undefined}
               />
               <span className="header-btn-text">{isRefreshing ? 'Syncing...' : 'Sync Deals'}</span>
             </button>

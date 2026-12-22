@@ -532,6 +532,34 @@ button {
   height: 32px;
 }
 
+.hero-nav-btn::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.hero-dot-pill {
+  transition: all 0.2s ease;
+}
+
+.hero-dot-hit {
+  min-width: 36px;
+  min-height: 44px;
+}
+
+.header-search-box:focus-within {
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 0 2.5px rgba(245, 158, 11, 0.35);
+}
+
+.header-search-input:focus-visible {
+  outline: none;
+}
+
+.refresh-spin-icon {
+  animation: spin 1s linear infinite;
+}
+
 .hero-nav-prev {
   left: 12px;
 }
@@ -644,6 +672,10 @@ button {
   .hero-nav-btn {
     width: 28px;
     height: 28px;
+  }
+
+  .hero-nav-btn::before {
+    inset: -8px;
   }
 
   .hero-nav-prev {
@@ -790,6 +822,12 @@ button {
   right: 10px;
   width: 32px;
   height: 32px;
+}
+
+.product-card-wishlist-btn::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
 }
 
 @media (max-width: 399px) {
@@ -1128,6 +1166,7 @@ textarea:focus-visible {
   }
 
   .skeleton-shimmer,
+  .refresh-spin-icon,
   .brand-loader-mascot-wrap,
   .brand-loader-leg-left,
   .brand-loader-leg-right,
@@ -1140,7 +1179,8 @@ textarea:focus-visible {
   .product-card-hover,
   .footer-portal-btn,
   .header-action-btn,
-  .store-filter-pill {
+  .store-filter-pill,
+  .hero-dot-pill {
     transition: none !important;
   }
 

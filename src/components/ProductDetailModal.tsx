@@ -41,13 +41,21 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 }) => {
   const [imgError, setImgError] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
   const [failedRelImages, setFailedRelImages] = useState<Set<string>>(() => new Set());
   const modalCardRef = useRef<HTMLDivElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
   const shareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isOpen = Boolean(product);
+
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     setImgError(false);
     setShareCopied(false);
+    setShareError(null);
     setFailedRelImages(new Set());
     modalCardRef.current?.scrollTo({ top: 0, behavior: 'auto' });
   }, [product]);
@@ -59,18 +67,62 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   }, []);
 
   useEffect(() => {
+    if (!isOpen) return;
+
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const focusTimer = window.setTimeout(() => {
+      closeBtnRef.current?.focus();
+    }, 0);
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key === 'Tab' && modalCardRef.current) {
+        const focusable = Array.from(
+          modalCardRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter(el => el.offsetParent !== null || el === document.activeElement);
+
+        if (focusable.length === 0) {
+          e.preventDefault();
+          modalCardRef.current.focus();
+          return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement;
+
+        if (e.shiftKey) {
+          if (active === first || !modalCardRef.current.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (active === last || !modalCardRef.current.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
-    if (product) {
-      document.body.style.overflow = 'hidden';
-      window.addEventListener('keydown', handleKeyDown);
-    }
+
+    window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = '';
+      window.clearTimeout(focusTimer);
+      document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
+      if (previousFocusRef.current && previousFocusRef.current.isConnected) {
+        previousFocusRef.current.focus();
+      }
+      previousFocusRef.current = null;
     };
-  }, [product, onClose]);
+  }, [isOpen]);
 
   const relatedProducts = useMemo(() => {
     if (!product || allProducts.length <= 1) return [];
@@ -129,6 +181,28 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const mrp = getParsedMrp(product);
   const savings = price !== null && mrp !== null && mrp > price ? mrp - price : null;
 
+  const showTransientShareError = (msg: string) => {
+    setShareCopied(false);
+    setShareError(msg);
+    if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+    shareTimerRef.current = setTimeout(() => setShareError(null), 3200);
+  };
+
+  const copyShareUrl = (shareUrl: string) => {
+    if (!navigator.clipboard?.writeText) {
+      showTransientShareError('Could not copy deal link on this browser. Please copy it from the address bar.');
+      return;
+    }
+    navigator.clipboard.writeText(shareUrl).then(() => {
+      setShareError(null);
+      setShareCopied(true);
+      if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+      shareTimerRef.current = setTimeout(() => setShareCopied(false), 2200);
+    }).catch(() => {
+      showTransientShareError('Could not copy deal link. Please copy it from the address bar.');
+    });
+  };
+
   const handleShare = () => {
     const shareUrl = `${window.location.origin}${getProductPath(product, productIndex)}`;
     if (navigator.share) {
@@ -136,13 +210,14 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         title: product.NAME || 'Great Deal on SAINIWALAA Deals',
         text: `Check out this deal: ${product.NAME} at ${priceStr}!`,
         url: shareUrl
-      }).catch(() => {});
-    } else if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(shareUrl).then(() => {
-        setShareCopied(true);
-        if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
-        shareTimerRef.current = setTimeout(() => setShareCopied(false), 2200);
-      }).catch(() => {});
+      }).catch((err: unknown) => {
+        if (err && typeof err === 'object' && 'name' in err && (err as { name?: string }).name === 'AbortError') {
+          return;
+        }
+        copyShareUrl(shareUrl);
+      });
+    } else {
+      copyShareUrl(shareUrl);
     }
   };
 
@@ -166,6 +241,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="product-modal-heading"
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className="product-modal-card"
         style={{
@@ -221,24 +297,37 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
             <button
               type="button"
               onClick={handleShare}
               title={shareCopied ? 'Link copied!' : 'Share Deal'}
               aria-label={shareCopied ? 'Deal link copied' : 'Share deal'}
               style={{
-                width: '36px',
-                height: '36px',
+                width: '44px',
+                height: '44px',
                 borderRadius: '50%',
-                backgroundColor: shareCopied ? '#dcfce7' : '#f1f5f9',
+                backgroundColor: 'transparent',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center',
-                color: shareCopied ? '#15803d' : '#475569'
+                justifyContent: 'center'
               }}
             >
-              {shareCopied ? <Check size={16} /> : <Share2 size={16} />}
+              <span
+                aria-hidden="true"
+                style={{
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '50%',
+                  backgroundColor: shareCopied ? '#dcfce7' : shareError ? '#fee2e2' : '#f1f5f9',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: shareCopied ? '#15803d' : shareError ? '#b91c1c' : '#475569'
+                }}
+              >
+                {shareCopied ? <Check size={16} /> : <Share2 size={16} />}
+              </span>
             </button>
             <button
               type="button"
@@ -247,38 +336,84 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               aria-label={isWishlisted ? 'Remove from Wishlist' : 'Save to Wishlist'}
               aria-pressed={isWishlisted}
               style={{
-                width: '36px',
-                height: '36px',
+                width: '44px',
+                height: '44px',
                 borderRadius: '50%',
-                backgroundColor: '#f1f5f9',
+                backgroundColor: 'transparent',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center',
-                color: isWishlisted ? '#E11D48' : '#475569'
+                justifyContent: 'center'
               }}
             >
-              <Heart size={16} fill={isWishlisted ? '#E11D48' : 'none'} />
+              <span
+                aria-hidden="true"
+                style={{
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '50%',
+                  backgroundColor: '#f1f5f9',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: isWishlisted ? '#E11D48' : '#475569'
+                }}
+              >
+                <Heart size={16} fill={isWishlisted ? '#E11D48' : 'none'} />
+              </span>
             </button>
             <button
+              ref={closeBtnRef}
               type="button"
               onClick={onClose}
               title="Close"
               aria-label="Close deal details"
               style={{
-                width: '36px',
-                height: '36px',
+                width: '44px',
+                height: '44px',
                 borderRadius: '50%',
-                backgroundColor: '#f1f5f9',
+                backgroundColor: 'transparent',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center',
-                color: '#475569'
+                justifyContent: 'center'
               }}
             >
-              <X size={18} />
+              <span
+                aria-hidden="true"
+                style={{
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '50%',
+                  backgroundColor: '#f1f5f9',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#475569'
+                }}
+              >
+                <X size={18} />
+              </span>
             </button>
           </div>
         </div>
+
+        {(shareError || shareCopied) && (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{
+              margin: '10px 20px 0',
+              padding: '8px 12px',
+              borderRadius: '8px',
+              fontSize: '0.78rem',
+              fontWeight: 600,
+              backgroundColor: shareError ? '#fef2f2' : '#f0fdf4',
+              color: shareError ? '#991b1b' : '#166534',
+              border: `1px solid ${shareError ? '#fecaca' : '#bbf7d0'}`
+            }}
+          >
+            {shareError || 'Deal link copied to clipboard.'}
+          </div>
+        )}
 
         {/* Modal Body */}
         <div className="product-modal-body">
@@ -462,7 +597,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 width: '100%',
                 height: '48px',
                 backgroundColor: 'var(--color-saffron)',
-                color: '#ffffff',
+                color: '#0f172a',
                 borderRadius: '12px',
                 fontSize: '1rem',
                 fontWeight: 800,

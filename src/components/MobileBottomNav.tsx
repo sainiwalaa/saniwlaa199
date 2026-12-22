@@ -157,7 +157,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       >
         <RefreshCw
           size={18}
-          style={{ animation: isRefreshing ? 'spin 1s linear infinite' : 'none' }}
+          className={isRefreshing ? 'refresh-spin-icon' : undefined}
         />
         <span>{isRefreshing ? 'Syncing' : 'Sync'}</span>
       </button>

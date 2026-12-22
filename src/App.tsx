@@ -615,7 +615,6 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
                       color: '#0f172a',
                       fontSize: '0.82rem',
                       fontWeight: 700,
-                      outline: 'none',
                       cursor: 'pointer',
                       minWidth: 0,
                       maxWidth: '100%'
@@ -787,7 +786,6 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
                       color: '#0f172a',
                       fontSize: '0.82rem',
                       fontWeight: 700,
-                      outline: 'none',
                       cursor: 'pointer',
                       minWidth: 0,
                       maxWidth: '100%'
@@ -903,9 +901,6 @@ export const App: React.FC<AppProps> = ({
   const isRestoringScrollRef = useRef<boolean>(false);
   const pendingRestoreRef = useRef<{ key: string; targetY: number; retried: boolean } | null>(null);
   const runRestoreRef = useRef<((key: string, targetY: number, isRetry?: boolean) => void) | null>(null);
-  const lastLocationKeyRef = useRef<string>(
-    typeof window !== 'undefined' ? getLocationKey() : resolvedInitialPath
-  );
 
   useEffect(() => {
     configureManualScrollRestoration();
@@ -943,7 +938,6 @@ export const App: React.FC<AppProps> = ({
 
     // Restore scroll position on full page reload if saved for this exact URL
     const initialKey = getLocationKey();
-    lastLocationKeyRef.current = initialKey;
     if (isReloadNavigation()) {
       const savedY = getSavedScrollForLocation(initialKey);
       if (savedY !== null && savedY > 0) {
@@ -990,7 +984,6 @@ export const App: React.FC<AppProps> = ({
       wasPopStateRef.current = true;
 
       const nextKey = getLocationKey();
-      lastLocationKeyRef.current = nextKey;
       setRoute(parseRouteFromPathname(window.location.pathname));
 
       const savedY = getSavedScrollForLocation(nextKey);
@@ -1075,7 +1068,6 @@ export const App: React.FC<AppProps> = ({
     const nextPath = getResourcesPath();
     clearSavedScrollForLocation(nextPath);
     navigateToPath(nextPath, false, undefined, true);
-    lastLocationKeyRef.current = nextPath;
     setRoute({ type: 'resources' });
     scrollToTopForNavigation('auto');
   };
@@ -1086,7 +1078,6 @@ export const App: React.FC<AppProps> = ({
     const nextPath = getSarkariKaamPath();
     clearSavedScrollForLocation(nextPath);
     navigateToPath(nextPath, false, undefined, true);
-    lastLocationKeyRef.current = nextPath;
     setRoute({ type: 'sarkari-kaam' });
     scrollToTopForNavigation('auto');
   };
@@ -1097,7 +1088,6 @@ export const App: React.FC<AppProps> = ({
     const nextPath = getBlogArticlePath(slug);
     clearSavedScrollForLocation(nextPath);
     navigateToPath(nextPath, false, undefined, true);
-    lastLocationKeyRef.current = nextPath;
     setRoute({ type: 'blog', slug });
     scrollToTopForNavigation('auto');
   };
@@ -1107,7 +1097,6 @@ export const App: React.FC<AppProps> = ({
     inAppHistoryRef.current += 1;
     clearSavedScrollForLocation('/');
     navigateToPath('/', false, undefined, true);
-    lastLocationKeyRef.current = '/';
     setRoute({ type: 'home' });
     scrollToTopForNavigation('auto');
   };
@@ -1119,7 +1108,6 @@ export const App: React.FC<AppProps> = ({
     const nextPath = getCommunityPath();
     clearSavedScrollForLocation(nextPath);
     navigateToPath(nextPath, false, undefined, true);
-    lastLocationKeyRef.current = nextPath;
     setRoute({ type: 'community', subRoute: { kind: 'hub' } });
     scrollToTopForNavigation('auto');
   };
@@ -1132,7 +1120,6 @@ export const App: React.FC<AppProps> = ({
     const nextPath = getCommunityProfilePath(clean);
     clearSavedScrollForLocation(nextPath);
     navigateToPath(nextPath, false, undefined, true);
-    lastLocationKeyRef.current = nextPath;
     setRoute({ type: 'community', subRoute: { kind: 'profile', username: clean } });
     scrollToTopForNavigation('auto');
   };
@@ -1144,7 +1131,6 @@ export const App: React.FC<AppProps> = ({
     const nextPath = getCommunityPostPath(postId);
     clearSavedScrollForLocation(nextPath);
     navigateToPath(nextPath, false, undefined, true);
-    lastLocationKeyRef.current = nextPath;
     setRoute({ type: 'community', subRoute: { kind: 'post', postId } });
     scrollToTopForNavigation('auto');
   };
@@ -1153,7 +1139,6 @@ export const App: React.FC<AppProps> = ({
     const parsed = parseRouteFromPathname(path);
     if (parsed.type === 'community' && parsed.subRoute.kind !== 'hub') {
       navigateToPath(path, true);
-      lastLocationKeyRef.current = path;
       setRoute(parsed);
     }
   };
@@ -1172,7 +1157,6 @@ export const App: React.FC<AppProps> = ({
 
     clearSavedScrollForLocation('/');
     navigateToPath('/', false, undefined, true);
-    lastLocationKeyRef.current = '/';
     setRoute({ type: 'home' });
     scrollToTopForNavigation('auto');
   };
