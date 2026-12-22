@@ -93,12 +93,10 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            overflowX: 'auto',
             flexWrap: 'wrap',
             minWidth: 0,
             maxWidth: '100%'
           }}
-          className="no-scrollbar"
         >
           {storeOptions.map(store => {
             const isSelected = selectedMarket.toLowerCase() === store.id.toLowerCase();
@@ -108,6 +106,7 @@ export const StoreFilterBar: React.FC<StoreFilterBarProps> = ({
               <button
                 type="button"
                 key={store.id}
+                aria-pressed={isSelected}
                 onClick={() => onSelectMarket(store.id)}
                 className="store-filter-pill"
                 style={{

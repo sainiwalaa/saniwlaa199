@@ -25,6 +25,7 @@ export const InfoPageView: React.FC<InfoPageViewProps> = ({
     <article style={{ maxWidth: '920px', margin: '24px auto', padding: '0 16px' }}>
       <div style={{ marginBottom: '16px' }}>
         <button
+          type="button"
           onClick={onBackHome}
           style={{
             display: 'inline-flex',
@@ -231,6 +232,7 @@ export const InfoPageView: React.FC<InfoPageViewProps> = ({
               <a
                 key={otherSlug}
                 href={getInfoPagePath(otherSlug)}
+                aria-current={isCurrent ? 'page' : undefined}
                 onClick={(e) => {
                   e.preventDefault();
                   onNavigatePage(otherSlug);

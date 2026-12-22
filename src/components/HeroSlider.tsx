@@ -48,6 +48,8 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
   const validItems = heroItems.filter(h => (h.IMAGE && h.IMAGE.trim()) || (h.TAXT && h.TAXT.trim()));
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [isTabHidden, setIsTabHidden] = useState(false);
 
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
@@ -56,18 +58,38 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
   const didSwipeRef = useRef<boolean>(false);
 
   useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setPrefersReducedMotion(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
+    if (mq.addEventListener) {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    return undefined;
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const handleVisibility = () => setIsTabHidden(document.hidden);
+    handleVisibility();
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, []);
+
+  useEffect(() => {
     if (validItems.length > 0 && currentIndex >= validItems.length) {
       setCurrentIndex(0);
     }
   }, [validItems.length, currentIndex]);
 
   useEffect(() => {
-    if (validItems.length <= 1 || isPaused) return;
+    if (validItems.length <= 1 || isPaused || prefersReducedMotion || isTabHidden) return;
     const timer = setInterval(() => {
       setCurrentIndex(prev => (prev + 1) % validItems.length);
     }, 4500);
     return () => clearInterval(timer);
-  }, [validItems.length, isPaused]);
+  }, [validItems.length, isPaused, prefersReducedMotion, isTabHidden]);
 
   if (validItems.length === 0) {
     // Royal Branded Fallback Hero
@@ -293,31 +315,50 @@ export const HeroSlider: React.FC<HeroSliderProps> = ({ heroItems, onExploreClic
             </button>
 
             {/* Dots */}
-            <div style={{
-              position: 'absolute',
-              bottom: '10px',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              display: 'flex',
-              gap: '6px'
-            }}>
+            <div
+              role="group"
+              aria-label="Banner slides"
+              style={{
+                position: 'absolute',
+                bottom: '4px',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '2px'
+              }}
+            >
               {validItems.map((_, idx) => (
-                <div
+                <button
+                  type="button"
                   key={idx}
+                  aria-label={`Go to banner ${idx + 1} of ${validItems.length}`}
+                  aria-current={idx === safeIndex ? 'true' : undefined}
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
                     setCurrentIndex(idx);
                   }}
+                  className="hero-dot-hit"
                   style={{
-                    width: idx === safeIndex ? '20px' : '6px',
-                    height: '6px',
-                    borderRadius: '3px',
-                    backgroundColor: idx === safeIndex ? (validColor || 'var(--color-saffron)') : 'rgba(255,255,255,0.5)',
-                    transition: 'all 0.2s ease',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '9px 4px',
                     cursor: 'pointer'
                   }}
-                />
+                >
+                  <span
+                    style={{
+                      display: 'block',
+                      width: idx === safeIndex ? '20px' : '6px',
+                      height: '6px',
+                      borderRadius: '3px',
+                      backgroundColor: idx === safeIndex ? (validColor || 'var(--color-saffron)') : 'rgba(255,255,255,0.55)',
+                      transition: 'all 0.2s ease'
+                    }}
+                  />
+                </button>
               ))}
             </div>
           </>

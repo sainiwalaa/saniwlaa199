@@ -30,6 +30,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     <nav aria-label="Mobile quick navigation" className="mobile-bottom-nav">
       <button
         type="button"
+        aria-current={isHomeActive ? 'page' : undefined}
         onClick={onHomeClick}
         style={{
           flex: 1,
@@ -50,6 +51,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
       <button
         type="button"
+        aria-pressed={onlyTopPicks}
         onClick={onToggleTopPicks}
         style={{
           flex: 1,
@@ -90,6 +92,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
       <button
         type="button"
+        aria-pressed={onlyWishlist}
+        aria-label={`Saved Wishlist (${wishlistCount} items)`}
         onClick={onToggleWishlist}
         style={{
           flex: 1,
@@ -135,6 +139,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
       <button
         type="button"
+        aria-label={isRefreshing ? 'Syncing deals' : 'Sync deals'}
         onClick={onRefresh}
         disabled={isRefreshing}
         style={{

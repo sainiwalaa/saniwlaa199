@@ -2,6 +2,7 @@ import { Product } from '../types/deals';
 import { CommunitySubRoute } from '../types/community';
 import { isValidUsernameFormat } from './communitySafeUtils';
 import { getStableId } from './productUtils';
+import { saveScrollForLocation } from './navigationState';
 
 export const SITE_ORIGIN = 'https://sainiwalaa-deals-27762.web.app';
 
@@ -234,12 +235,13 @@ export function isValidHomePathname(pathname: string): boolean {
 
 export function navigateToPath(path: string, replace = false): void {
   const target = path || '/';
-  const current = window.location.pathname + window.location.search;
+  const current = window.location.pathname + window.location.search + window.location.hash;
   if (current === target) return;
 
   if (replace) {
     window.history.replaceState({ path: target }, '', target);
   } else {
+    saveScrollForLocation(current);
     window.history.pushState({ path: target }, '', target);
   }
 }

@@ -515,7 +515,7 @@ export const Footer: React.FC<FooterProps> = ({
           }}
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700, color: '#e2e8f0' }}>
-            <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#10b981' }} />
+            <span aria-hidden="true" style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: '#10b981' }} />
             <span>Site Activity</span>
           </span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>

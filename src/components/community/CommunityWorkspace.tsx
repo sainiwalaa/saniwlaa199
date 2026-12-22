@@ -1656,10 +1656,10 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                   )
                 ) : activeTab === 'contributors' ? (
                   auxLoading && contributorRanking.length === 0 ? (
-                    <div className="community-card" style={{ textAlign: 'center', padding: '32px' }}>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#85819A' }}>
+                    <div className="community-card" role="status" aria-live="polite" style={{ textAlign: 'center', padding: '32px' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontWeight: 700, color: '#6D4AFF' }}>
                         <Loader2 size={18} className="comm-spin" />
-                        <span>योगदानकर्ता डेटा लोड हो रहा है...</span>
+                        <span>योगदानकर्ता सूची तैयार हो रही है…</span>
                       </div>
                     </div>
                   ) : auxError && contributorRanking.length === 0 ? (
@@ -1900,7 +1900,7 @@ export const CommunityWorkspace: React.FC<CommunityWorkspaceProps> = ({
                           onClick={() => loadFeed(false)}
                           className="community-secondary-btn"
                         >
-                          {loadingPosts ? 'लोड हो रहा है...' : 'और चर्चाएँ देखें'}
+                          {loadingPosts ? 'और चर्चाएँ लाई जा रही हैं…' : 'और चर्चाएँ देखें'}
                         </button>
                       </div>
                     )}

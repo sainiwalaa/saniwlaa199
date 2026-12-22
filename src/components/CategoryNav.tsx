@@ -61,6 +61,7 @@ export const CategoryNav: React.FC<CategoryNavProps> = ({
         {/* All Categories Link */}
         <a
           href="/"
+          aria-current={isAllActive ? 'page' : undefined}
           onClick={(e) => {
             e.preventDefault();
             if (onlyTopPicks) onToggleTopPicks();
@@ -88,6 +89,7 @@ export const CategoryNav: React.FC<CategoryNavProps> = ({
         {/* Top Picks Chip */}
         <button
           type="button"
+          aria-pressed={onlyTopPicks}
           onClick={onToggleTopPicks}
           style={{
             display: 'inline-flex',
@@ -129,6 +131,7 @@ export const CategoryNav: React.FC<CategoryNavProps> = ({
               <a
                 key={category}
                 href={categoryHref}
+                aria-current={isSelected ? 'page' : undefined}
                 title={textInfo || undefined}
                 onClick={(e) => {
                   e.preventDefault();

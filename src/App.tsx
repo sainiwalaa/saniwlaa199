@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDeals } from './hooks/useDeals';
 import { Header } from './components/Header';
 import { CategoryNav } from './components/CategoryNav';
@@ -14,8 +14,17 @@ import { Footer } from './components/Footer';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { LoadingSkeleton } from './components/LoadingSkeleton';
 import { EmptyState } from './components/EmptyState';
+import { BrandLoader, BrandLoaderVariant } from './components/BrandLoader';
 import { ApiResponse, Product, SortOption } from './types/deals';
 import { getStableId } from './utils/productUtils';
+import {
+  configureManualScrollRestoration,
+  getLocationKey,
+  getSavedScrollForLocation,
+  isReloadNavigation,
+  restoreScrollWhenStable,
+  saveScrollForLocation
+} from './utils/navigationState';
 import {
   AppRoute,
   getBlogArticlePath,
@@ -120,6 +129,7 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
     error,
     refresh,
     allProducts,
+    productIndexMap,
     filteredProducts,
     trendingDeals,
     topPicks,
@@ -245,14 +255,17 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleOpenProduct = (product: Product) => {
-    setSelectedProduct(product);
-    setActivityStats(recordProductView());
-  };
+  const handleOpenProduct = useCallback(
+    (product: Product) => {
+      setSelectedProduct(product);
+      setActivityStats(recordProductView());
+    },
+    [setSelectedProduct]
+  );
 
-  const handleAffiliateClick = () => {
+  const handleAffiliateClick = useCallback(() => {
     setActivityStats(recordMarketplaceClick());
-  };
+  }, []);
 
   const handleFocusSearch = () => {
     if (activeInfoPage) {
@@ -639,8 +652,8 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
               />
             ) : (
               <div className="products-grid">
-                {filteredProducts.map((product, idx) => {
-                  const globalIdx = Math.max(0, allProducts.indexOf(product));
+                {filteredProducts.map((product) => {
+                  const globalIdx = productIndexMap.get(product) ?? 0;
                   const id = getStableId(product, globalIdx);
                   return (
                     <ProductCard
@@ -677,6 +690,7 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
                 subtitle="Most popular offers on Amazon, Flipkart & Meesho right now"
                 products={trendingDeals}
                 allProducts={allProducts}
+                productIndexMap={productIndexMap}
                 onProductClick={handleOpenProduct}
                 wishlist={wishlist}
                 onToggleWishlist={toggleWishlist}
@@ -691,6 +705,7 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
                 subtitle="Handpicked verified high-value deals"
                 products={topPicks}
                 allProducts={allProducts}
+                productIndexMap={productIndexMap}
                 onProductClick={handleOpenProduct}
                 wishlist={wishlist}
                 onToggleWishlist={toggleWishlist}
@@ -706,6 +721,7 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
                 subtitle="Unbeatable price drops verified across partners"
                 products={bestDiscounts}
                 allProducts={allProducts}
+                productIndexMap={productIndexMap}
                 onProductClick={handleOpenProduct}
                 wishlist={wishlist}
                 onToggleWishlist={toggleWishlist}
@@ -778,8 +794,8 @@ const DealsWorkspace: React.FC<DealsWorkspaceProps> = ({
               </div>
 
               <div className="products-grid">
-                {filteredProducts.map((product, idx) => {
-                  const globalIdx = Math.max(0, allProducts.indexOf(product));
+                {filteredProducts.map((product) => {
+                  const globalIdx = productIndexMap.get(product) ?? 0;
                   const id = getStableId(product, globalIdx);
                   return (
                     <ProductCard
@@ -873,16 +889,100 @@ export const App: React.FC<AppProps> = ({
   const inAppHistoryRef = useRef<number>(0);
   const wasPopStateRef = useRef<boolean>(false);
 
+  const cancelScrollRestoreRef = useRef<(() => void) | null>(null);
+  const isRestoringScrollRef = useRef<boolean>(false);
+  const lastLocationKeyRef = useRef<string>(
+    typeof window !== 'undefined' ? getLocationKey() : resolvedInitialPath
+  );
+
   useEffect(() => {
-    const handlePopState = () => {
-      inAppHistoryRef.current = Math.max(0, inAppHistoryRef.current - 1);
-      wasPopStateRef.current = true;
-      setRoute(parseRouteFromPathname(window.location.pathname));
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+    configureManualScrollRestoration();
+
+    let scrollTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearScrollTimer = () => {
+      if (scrollTimer) {
+        clearTimeout(scrollTimer);
+        scrollTimer = null;
+      }
     };
 
+    const runRestore = (key: string, targetY: number) => {
+      cancelScrollRestoreRef.current?.();
+      isRestoringScrollRef.current = true;
+      const stop = restoreScrollWhenStable(
+        targetY,
+        () => getLocationKey() !== key,
+        () => {
+          isRestoringScrollRef.current = false;
+        }
+      );
+      cancelScrollRestoreRef.current = stop;
+    };
+
+    // Restore scroll position on full page reload if saved for this exact URL
+    const initialKey = getLocationKey();
+    lastLocationKeyRef.current = initialKey;
+    if (isReloadNavigation()) {
+      const savedY = getSavedScrollForLocation(initialKey);
+      if (savedY !== null && savedY > 0) {
+        runRestore(initialKey, savedY);
+      }
+    }
+
+    const handleScroll = () => {
+      if (isRestoringScrollRef.current) return;
+      clearScrollTimer();
+      const liveKey = getLocationKey();
+      scrollTimer = setTimeout(() => {
+        scrollTimer = null;
+        if (!isRestoringScrollRef.current && getLocationKey() === liveKey) {
+          saveScrollForLocation(liveKey);
+        }
+      }, 160);
+    };
+
+    const persistCurrentScroll = () => {
+      clearScrollTimer();
+      if (!isRestoringScrollRef.current) {
+        saveScrollForLocation(getLocationKey());
+      }
+    };
+
+    const handlePopState = () => {
+      clearScrollTimer();
+      cancelScrollRestoreRef.current?.();
+      cancelScrollRestoreRef.current = null;
+      isRestoringScrollRef.current = false;
+
+      inAppHistoryRef.current = Math.max(0, inAppHistoryRef.current - 1);
+      wasPopStateRef.current = true;
+
+      const nextKey = getLocationKey();
+      lastLocationKeyRef.current = nextKey;
+      setRoute(parseRouteFromPathname(window.location.pathname));
+
+      const savedY = getSavedScrollForLocation(nextKey);
+      if (savedY !== null && savedY > 0) {
+        runRestore(nextKey, savedY);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    window.addEventListener('pagehide', persistCurrentScroll);
+    window.addEventListener('beforeunload', persistCurrentScroll);
+    return () => {
+      clearScrollTimer();
+      cancelScrollRestoreRef.current?.();
+      cancelScrollRestoreRef.current = null;
+      isRestoringScrollRef.current = false;
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('pagehide', persistCurrentScroll);
+      window.removeEventListener('beforeunload', persistCurrentScroll);
+    };
   }, []);
 
   useEffect(() => {
@@ -910,55 +1010,84 @@ export const App: React.FC<AppProps> = ({
     };
   }, [route]);
 
+  const cancelPendingRestoreAndSave = () => {
+    cancelScrollRestoreRef.current?.();
+    cancelScrollRestoreRef.current = null;
+    isRestoringScrollRef.current = false;
+    if (typeof window !== 'undefined') {
+      saveScrollForLocation(getLocationKey());
+    }
+  };
+
   const navigateToResources = () => {
+    cancelPendingRestoreAndSave();
     inAppHistoryRef.current += 1;
-    navigateToPath(getResourcesPath());
+    const nextPath = getResourcesPath();
+    navigateToPath(nextPath);
+    lastLocationKeyRef.current = nextPath;
     setRoute({ type: 'resources' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const navigateToSarkariKaam = () => {
+    cancelPendingRestoreAndSave();
     inAppHistoryRef.current += 1;
-    navigateToPath(getSarkariKaamPath());
+    const nextPath = getSarkariKaamPath();
+    navigateToPath(nextPath);
+    lastLocationKeyRef.current = nextPath;
     setRoute({ type: 'sarkari-kaam' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const navigateToBlogArticle = (slug: string) => {
+    cancelPendingRestoreAndSave();
     inAppHistoryRef.current += 1;
-    navigateToPath(getBlogArticlePath(slug));
+    const nextPath = getBlogArticlePath(slug);
+    navigateToPath(nextPath);
+    lastLocationKeyRef.current = nextPath;
     setRoute({ type: 'blog', slug });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const navigateToDealsHome = () => {
+    cancelPendingRestoreAndSave();
     inAppHistoryRef.current += 1;
     navigateToPath('/');
+    lastLocationKeyRef.current = '/';
     setRoute({ type: 'home' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const navigateToCommunityHub = () => {
+    cancelPendingRestoreAndSave();
     wasPopStateRef.current = false;
     inAppHistoryRef.current += 1;
-    navigateToPath(getCommunityPath());
+    const nextPath = getCommunityPath();
+    navigateToPath(nextPath);
+    lastLocationKeyRef.current = nextPath;
     setRoute({ type: 'community', subRoute: { kind: 'hub' } });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const navigateToCommunityProfile = (username: string) => {
+    cancelPendingRestoreAndSave();
     wasPopStateRef.current = false;
     const clean = username.trim().replace(/^@+/, '').toLowerCase();
     inAppHistoryRef.current += 1;
-    navigateToPath(getCommunityProfilePath(clean));
+    const nextPath = getCommunityProfilePath(clean);
+    navigateToPath(nextPath);
+    lastLocationKeyRef.current = nextPath;
     setRoute({ type: 'community', subRoute: { kind: 'profile', username: clean } });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const navigateToCommunityPost = (postId: string) => {
+    cancelPendingRestoreAndSave();
     wasPopStateRef.current = false;
     inAppHistoryRef.current += 1;
-    navigateToPath(getCommunityPostPath(postId));
+    const nextPath = getCommunityPostPath(postId);
+    navigateToPath(nextPath);
+    lastLocationKeyRef.current = nextPath;
     setRoute({ type: 'community', subRoute: { kind: 'post', postId } });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -967,11 +1096,13 @@ export const App: React.FC<AppProps> = ({
     const parsed = parseRouteFromPathname(path);
     if (parsed.type === 'community' && parsed.subRoute.kind !== 'hub') {
       navigateToPath(path, true);
+      lastLocationKeyRef.current = path;
       setRoute(parsed);
     }
   };
 
   const handleBlogBack = () => {
+    cancelPendingRestoreAndSave();
     const hasSameOriginReferrer =
       typeof document !== 'undefined' &&
       Boolean(document.referrer) &&
@@ -983,19 +1114,18 @@ export const App: React.FC<AppProps> = ({
     }
 
     navigateToPath('/');
+    lastLocationKeyRef.current = '/';
     setRoute({ type: 'home' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const blogFallback = (
-    <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#475569', fontWeight: 700 }}>
-      लोड हो रहा है...
-    </div>
+  const renderRouteFallback = (variant: BrandLoaderVariant) => (
+    <BrandLoader variant={variant} fullHeight showSkeletonBars />
   );
 
   if (route.type === 'resources') {
     return (
-      <Suspense fallback={blogFallback}>
+      <Suspense fallback={renderRouteFallback('blog')}>
         <BlogLayoutShell
           onBack={handleBlogBack}
           onGoHomeDeals={navigateToDealsHome}
@@ -1014,7 +1144,7 @@ export const App: React.FC<AppProps> = ({
 
   if (route.type === 'sarkari-kaam') {
     return (
-      <Suspense fallback={blogFallback}>
+      <Suspense fallback={renderRouteFallback('sarkari')}>
         <BlogLayoutShell
           onBack={handleBlogBack}
           onGoHomeDeals={navigateToDealsHome}
@@ -1033,7 +1163,7 @@ export const App: React.FC<AppProps> = ({
 
   if (route.type === 'blog') {
     return (
-      <Suspense fallback={blogFallback}>
+      <Suspense fallback={renderRouteFallback('blog')}>
         <BlogLayoutShell
           onBack={handleBlogBack}
           onGoHomeDeals={navigateToDealsHome}
@@ -1055,7 +1185,7 @@ export const App: React.FC<AppProps> = ({
 
   if (route.type === 'community') {
     return (
-      <Suspense fallback={blogFallback}>
+      <Suspense fallback={renderRouteFallback('community')}>
         <CommunityWorkspace
           subRoute={route.subRoute}
           allowSubPathRestore={!wasPopStateRef.current && inAppHistoryRef.current > 0}

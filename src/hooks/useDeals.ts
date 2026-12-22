@@ -27,6 +27,14 @@ import {
   parseQueryFilterParams,
   parseRouteFromPathname
 } from '../utils/urlUtils';
+import {
+  clearDealsFilterState,
+  isReloadNavigation,
+  readDealsFilterState,
+  saveDealsFilterState
+} from '../utils/navigationState';
+
+const EMPTY_WISHLIST = new Set<string>();
 
 function decodeRouteLabel(param: string): string {
   let decoded = param;
@@ -198,13 +206,18 @@ export function useDeals(options: UseDealsOptions = {}) {
     }
   }, []);
 
+  const filterHydratedRef = useRef<boolean>(false);
+
   useEffect(() => {
     setWishlist(getWishlistIds());
 
     if (typeof window !== 'undefined') {
       const currentRoute = parseRouteFromPathname(window.location.pathname);
+      const queryFilters = parseQueryFilterParams(window.location.search);
+      const hasUrlQuery = Boolean(queryFilters.query);
+      const hasUrlStore = Boolean(queryFilters.store);
+
       if (currentRoute.type === 'home') {
-        const queryFilters = parseQueryFilterParams(window.location.search);
         if (queryFilters.query) {
           setSearchQueryState(queryFilters.query);
         }
@@ -218,7 +231,33 @@ export function useDeals(options: UseDealsOptions = {}) {
           pendingRouteRef.current = { type: 'category', param: queryFilters.category };
         }
       }
+
+      if (
+        isReloadNavigation() &&
+        (currentRoute.type === 'home' || currentRoute.type === 'category')
+      ) {
+        const saved = readDealsFilterState(window.location.pathname);
+        if (saved) {
+          if (!hasUrlQuery && saved.searchQuery) {
+            setSearchQueryState(saved.searchQuery);
+          }
+          if (!hasUrlStore && saved.selectedMarket && saved.selectedMarket !== 'All') {
+            setSelectedMarketState(saved.selectedMarket);
+          }
+          if (saved.sortOption && saved.sortOption !== 'smart') {
+            setSortOption(saved.sortOption);
+          }
+          if (saved.onlyTopPicks) {
+            setOnlyTopPicksState(true);
+          }
+          if (saved.onlyWishlist) {
+            setOnlyWishlistState(true);
+          }
+        }
+      }
     }
+
+    filterHydratedRef.current = true;
 
     const cached = getCachedApiResponse();
     if (cached) {
@@ -234,6 +273,14 @@ export function useDeals(options: UseDealsOptions = {}) {
   const allProducts = useMemo(() => {
     return (apiData?.products || []).filter(isVisible);
   }, [apiData]);
+
+  const productIndexMap = useMemo(() => {
+    const map = new Map<Product, number>();
+    for (let i = 0; i < allProducts.length; i++) {
+      map.set(allProducts[i], i);
+    }
+    return map;
+  }, [allProducts]);
 
   const heroItems = useMemo(() => {
     return (apiData?.hero || []).filter(h => String(h.SHOW).toUpperCase() !== 'NO');
@@ -402,6 +449,14 @@ export function useDeals(options: UseDealsOptions = {}) {
         setSelectedProductState(null);
         setSelectedCategoryState('All');
         setIsNotFoundRoute(false);
+        const queryFilters = parseQueryFilterParams(window.location.search);
+        setSearchQueryState(queryFilters.query || '');
+        if (queryFilters.store) {
+          const normalized = normalizeMarket(queryFilters.store);
+          setSelectedMarketState(normalized && normalized !== 'Online' ? normalized : 'All');
+        } else {
+          setSelectedMarketState('All');
+        }
       }
     };
 
@@ -409,7 +464,31 @@ export function useDeals(options: UseDealsOptions = {}) {
     return () => window.removeEventListener('popstate', handlePopState);
   }, [allProducts, categories, categoryCounts]);
 
-  // Filtered & Ranked Products
+  // Persist non-sensitive UI filters per route path for safe reload restoration
+  useEffect(() => {
+    if (!filterHydratedRef.current || activeInfoPage || isNotFoundRoute || selectedProduct) {
+      return;
+    }
+    saveDealsFilterState({
+      searchQuery,
+      selectedMarket,
+      sortOption,
+      onlyTopPicks,
+      onlyWishlist
+    });
+  }, [
+    searchQuery,
+    selectedMarket,
+    sortOption,
+    onlyTopPicks,
+    onlyWishlist,
+    activeInfoPage,
+    isNotFoundRoute,
+    selectedProduct
+  ]);
+
+  // Filtered & Ranked Products (skip wishlist dependency when not viewing wishlist)
+  const activeWishlistFilter = onlyWishlist ? wishlist : EMPTY_WISHLIST;
   const filteredProducts = useMemo(() => {
     return filterAndRankProducts(
       allProducts,
@@ -418,7 +497,7 @@ export function useDeals(options: UseDealsOptions = {}) {
       selectedMarket,
       sortOption,
       onlyTopPicks,
-      wishlist,
+      activeWishlistFilter,
       onlyWishlist
     );
   }, [
@@ -428,7 +507,7 @@ export function useDeals(options: UseDealsOptions = {}) {
     selectedMarket,
     sortOption,
     onlyTopPicks,
-    wishlist,
+    activeWishlistFilter,
     onlyWishlist
   ]);
 
@@ -535,6 +614,7 @@ export function useDeals(options: UseDealsOptions = {}) {
     setSelectedProductState(null);
     setSelectedFooterPage(null);
     setActiveInfoPage(slug);
+    clearDealsFilterState('/');
     navigateToPath(getInfoPagePath(slug));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
@@ -549,6 +629,8 @@ export function useDeals(options: UseDealsOptions = {}) {
     setOnlyWishlistState(false);
     setSelectedProductState(null);
     setActiveInfoPage(null);
+    clearDealsFilterState('/');
+    clearDealsFilterState();
     navigateToPath('/');
   }, []);
 
@@ -558,12 +640,12 @@ export function useDeals(options: UseDealsOptions = {}) {
 
   const selectedProductIndex = useMemo(() => {
     if (!selectedProduct) return 0;
-    const directIdx = allProducts.indexOf(selectedProduct);
-    if (directIdx >= 0) return directIdx;
+    const directIdx = productIndexMap.get(selectedProduct);
+    if (directIdx !== undefined) return directIdx;
     const targetId = getStableId(selectedProduct, 0);
     const matchedIdx = allProducts.findIndex((p, i) => getStableId(p, i) === targetId);
     return matchedIdx >= 0 ? matchedIdx : 0;
-  }, [allProducts, selectedProduct]);
+  }, [allProducts, productIndexMap, selectedProduct]);
 
   return {
     isLoading,
@@ -571,6 +653,7 @@ export function useDeals(options: UseDealsOptions = {}) {
     error,
     refresh,
     allProducts,
+    productIndexMap,
     filteredProducts,
     trendingDeals,
     topPicks,

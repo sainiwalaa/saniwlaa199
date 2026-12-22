@@ -2692,3 +2692,20 @@
   white-space: nowrap;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .comm-spin,
+  .community-post-image-frame img,
+  .community-public-social-card,
+  .community-post-type-card,
+  .community-platform-chip {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .community-post-image-frame:hover img,
+  .community-public-social-card:hover {
+    transform: none !important;
+  }
+}
+
+

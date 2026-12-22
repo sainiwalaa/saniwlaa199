@@ -10,6 +10,7 @@ interface DealSectionProps {
   subtitle: string;
   products: Product[];
   allProducts?: Product[];
+  productIndexMap?: Map<Product, number>;
   onProductClick: (p: Product) => void;
   wishlist: Set<string>;
   onToggleWishlist: (id: string) => void;
@@ -22,6 +23,7 @@ export const DealSection: React.FC<DealSectionProps> = ({
   subtitle,
   products,
   allProducts,
+  productIndexMap,
   onProductClick,
   wishlist,
   onToggleWishlist,
@@ -76,7 +78,9 @@ export const DealSection: React.FC<DealSectionProps> = ({
         className="no-scrollbar"
       >
         {products.map((product, idx) => {
-          const globalIdx = allProducts ? Math.max(0, allProducts.indexOf(product)) : idx;
+          const globalIdx = productIndexMap
+            ? (productIndexMap.get(product) ?? idx)
+            : (allProducts ? Math.max(0, allProducts.indexOf(product)) : idx);
           const id = getStableId(product, globalIdx);
           return (
             <div key={id} className="deal-shelf-card">

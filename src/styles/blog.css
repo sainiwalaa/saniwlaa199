@@ -609,4 +609,23 @@
   }
 }
 
+.blog-card-interactive:focus-visible,
+.blog-shell a:focus-visible,
+.blog-shell button:focus-visible {
+  outline: 2.5px solid #f59e0b;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blog-card-interactive,
+  .blog-card-media img {
+    transition: none !important;
+  }
+
+  .blog-card-interactive:hover {
+    transform: none !important;
+  }
+}
+
+
 

@@ -22,7 +22,7 @@ interface ProductCardProps {
   onAffiliateClick?: () => void;
 }
 
-export const ProductCard: React.FC<ProductCardProps> = ({
+const ProductCardBase: React.FC<ProductCardProps> = ({
   product,
   index,
   productPath,
@@ -87,6 +87,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <img
             src={product.IMAGE}
             alt={product.NAME || 'Product'}
+            width={300}
+            height={300}
             className="product-card-img"
             style={{ width: '100%', height: '100%', objectFit: 'contain' }}
             loading="lazy"
@@ -341,3 +343,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     </div>
   );
 };
+
+export const ProductCard = React.memo(ProductCardBase, (prev, next) => {
+  return (
+    prev.product === next.product &&
+    prev.index === next.index &&
+    prev.productPath === next.productPath &&
+    prev.isWishlisted === next.isWishlisted
+  );
+});
+

@@ -14,7 +14,7 @@ import {
   normalizeMarket
 } from '../utils/productUtils';
 import { getCategoryPath, getProductPath } from '../utils/urlUtils';
-import { X, Star, Heart, Share2, ExternalLink, ShieldCheck, Sparkles, ImageOff } from 'lucide-react';
+import { X, Star, Heart, Share2, ExternalLink, ShieldCheck, Sparkles, ImageOff, Check } from 'lucide-react';
 
 interface ProductDetailModalProps {
   product: Product | null;
@@ -40,12 +40,23 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   onSelectProduct
 }) => {
   const [imgError, setImgError] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
+  const [failedRelImages, setFailedRelImages] = useState<Set<string>>(() => new Set());
   const modalCardRef = useRef<HTMLDivElement>(null);
+  const shareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setImgError(false);
+    setShareCopied(false);
+    setFailedRelImages(new Set());
     modalCardRef.current?.scrollTo({ top: 0, behavior: 'auto' });
   }, [product]);
+
+  useEffect(() => {
+    return () => {
+      if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -127,8 +138,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         url: shareUrl
       }).catch(() => {});
     } else if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(shareUrl);
-      alert('Deal link copied to clipboard!');
+      navigator.clipboard.writeText(shareUrl).then(() => {
+        setShareCopied(true);
+        if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+        shareTimerRef.current = setTimeout(() => setShareCopied(false), 2200);
+      }).catch(() => {});
     }
   };
 
@@ -149,6 +163,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     >
       <div
         ref={modalCardRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="product-modal-heading"
         onClick={(e) => e.stopPropagation()}
         className="product-modal-card"
         style={{
@@ -206,24 +223,29 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
             <button
+              type="button"
               onClick={handleShare}
-              title="Share Deal"
+              title={shareCopied ? 'Link copied!' : 'Share Deal'}
+              aria-label={shareCopied ? 'Deal link copied' : 'Share deal'}
               style={{
                 width: '36px',
                 height: '36px',
                 borderRadius: '50%',
-                backgroundColor: '#f1f5f9',
+                backgroundColor: shareCopied ? '#dcfce7' : '#f1f5f9',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#475569'
+                color: shareCopied ? '#15803d' : '#475569'
               }}
             >
-              <Share2 size={16} />
+              {shareCopied ? <Check size={16} /> : <Share2 size={16} />}
             </button>
             <button
+              type="button"
               onClick={onToggleWishlist}
               title="Save to Wishlist"
+              aria-label={isWishlisted ? 'Remove from Wishlist' : 'Save to Wishlist'}
+              aria-pressed={isWishlisted}
               style={{
                 width: '36px',
                 height: '36px',
@@ -238,8 +260,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               <Heart size={16} fill={isWishlisted ? '#E11D48' : 'none'} />
             </button>
             <button
+              type="button"
               onClick={onClose}
               title="Close"
+              aria-label="Close deal details"
               style={{
                 width: '36px',
                 height: '36px',
@@ -322,7 +346,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             )}
           </div>
 
-          <h1 style={{ fontSize: '1.25rem', fontWeight: 700, lineHeight: 1.4, marginBottom: '14px', overflowWrap: 'anywhere' }}>
+          <h1 id="product-modal-heading" style={{ fontSize: '1.25rem', fontWeight: 700, lineHeight: 1.4, marginBottom: '14px', overflowWrap: 'anywhere' }}>
             {product.NAME || 'Untitled Product'}
           </h1>
 
@@ -533,12 +557,23 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                           flexShrink: 0
                         }}
                       >
-                        {rel.IMAGE ? (
+                        {rel.IMAGE && !failedRelImages.has(getStableId(rel, relIdx)) ? (
                           <img
                             src={rel.IMAGE}
                             alt={rel.NAME || 'Related Product'}
+                            width={54}
+                            height={54}
                             loading="lazy"
                             decoding="async"
+                            onError={() => {
+                              const relId = getStableId(rel, relIdx);
+                              setFailedRelImages(prev => {
+                                if (prev.has(relId)) return prev;
+                                const next = new Set(prev);
+                                next.add(relId);
+                                return next;
+                              });
+                            }}
                             style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '4px' }}
                           />
                         ) : (

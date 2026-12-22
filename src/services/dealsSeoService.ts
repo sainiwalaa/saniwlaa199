@@ -399,6 +399,7 @@ export function updateDocumentSeo({
       const rawNamePart = parsedWindowRoute.param.split('--')[0]?.replace(/-/g, ' ').trim();
       if (rawNamePart) {
         title = `${rawNamePart} – Deal | SAINIWALAA Deals`;
+        description = `View details and current store link for ${rawNamePart} on SAINIWALAA Deals.`;
       }
     }
   } else if (typeof window !== 'undefined' && !isValidHomePathname(window.location.pathname)) {

@@ -1,8 +1,13 @@
 import React from 'react';
+import { BrandLoader } from './BrandLoader';
 
 export const LoadingSkeleton: React.FC = () => {
   return (
-    <div style={{ maxWidth: '1440px', margin: '0 auto', padding: '16px' }}>
+    <div style={{ maxWidth: '1440px', margin: '0 auto', padding: '16px' }} aria-busy="true">
+      <div style={{ marginBottom: '14px' }}>
+        <BrandLoader variant="deals" compact />
+      </div>
+
       {/* Hero Banner Skeleton */}
       <div
         className="skeleton-shimmer"

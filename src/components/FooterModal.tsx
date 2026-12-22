@@ -40,6 +40,9 @@ export const FooterModal: React.FC<FooterModalProps> = ({ page, onClose }) => {
       }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="footer-modal-heading"
         onClick={(e) => e.stopPropagation()}
         className="product-modal-body"
         style={{
@@ -67,7 +70,7 @@ export const FooterModal: React.FC<FooterModalProps> = ({ page, onClose }) => {
             }}>
               <Info size={18} />
             </div>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, overflowWrap: 'anywhere' }}>{page['PAGE NAME']}</h3>
+            <h3 id="footer-modal-heading" style={{ fontSize: '1.2rem', fontWeight: 800, overflowWrap: 'anywhere' }}>{page['PAGE NAME']}</h3>
           </div>
           <button
             onClick={onClose}

@@ -215,6 +215,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={onRefresh}
               disabled={isRefreshing}
               title="Sync Deals from Google Sheets"
+              aria-label={isRefreshing ? 'Syncing deals' : 'Sync Deals from Google Sheets'}
               className="header-action-btn"
               style={{
                 display: 'inline-flex',
@@ -242,6 +243,8 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onToggleWishlist}
               title="Saved Wishlist"
+              aria-label={`Saved Wishlist (${wishlistCount} items)`}
+              aria-pressed={onlyWishlist}
               className="header-action-btn"
               style={{
                 position: 'relative',
